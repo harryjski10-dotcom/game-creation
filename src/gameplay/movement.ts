@@ -17,6 +17,7 @@ export const HEAVY: MovementProfile = {...BALANCED,speed:5.8,sprintSpeed:8,accel
 export const PLAYER_RADIUS = .44;
 export const PLAYER_HEIGHT = 1.72;
 const GRAVITY = 23;
+const MAX_STEP_UP = .28;
 const EPS = 1e-6;
 const approach = (from:number,to:number,amount:number) => from + Math.max(-amount, Math.min(amount,to-from));
 const overlap = (a:number,b:number,lo:number,hi:number) => a < hi-EPS && b > lo+EPS;
@@ -106,6 +107,12 @@ export class Movement {
       const lo=box[axis]-half-PLAYER_RADIUS, hi=box[axis]+half+PLAYER_RADIUS;
       if(delta>0 && start<=lo+EPS && end>lo) end=Math.min(end,lo);
       if(delta<0 && start>=hi-EPS && end<hi) end=Math.max(end,hi);
+    }
+    // Use the original foot height for both axes, including diagonal dashes.
+    // A jump must clear the lip before entering its footprint.
+    if(end!==start){
+      const nextFloor=axis==='x'?this.floor(end,p.z):this.floor(p.x,end);
+      if(nextFloor>p.y+(this.grounded?MAX_STEP_UP:0)+EPS)end=start;
     }
     p[axis]=end;
     if(Math.abs(end-start-delta)>EPS) {this.velocity[axis]=0;this.dashRemaining=0;}

@@ -1,0 +1,14 @@
+{
+  "name": "ashwrought-authoring",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@babylonjs/nge-mcp-server": "9.40.0",
+    "@babylonjs/nme-mcp-server": "9.40.0",
+    "@babylonjs/npe-mcp-server": "9.40.0",
+    "sculta-3d": "0.6.0"
+  },
+  "scripts": {
+    "test": "node check.mjs"
+  }
+}

@@ -31,7 +31,7 @@ The lab exports seal.json with positions, indices, normals and UVs. Run `node to
 
 ## Simulation and effects
 
-Use tests/movement.test.mjs for blocking, landing, jumps, profiles and dash. probe.mjs isolates a ramp and vertical discontinuity. The current floor accepts a 3 m rise. Define walkable angle and step height with design before changing it. Test diagonal approach, high-speed dash, downward snap, ledges, bridge undersides and knockback at fixed ticks. Crouch and slide need explicit intent, clearance and transitions. No second physics engine.
+Use tests/movement.test.mjs for blocking, landing, jumps, profiles and dash. probe.mjs isolates a ramp and vertical discontinuity. The settlement pass blocks the 3 m rise using a 0.28 m grounded step allowance per fixed tick. This is a discontinuity guard. A continuous slope-angle limit is still a separate design decision. Test diagonal approach, high-speed dash, downward snap, ledges, bridge undersides and knockback at fixed ticks. Crouch and slide need explicit intent, clearance and transitions. No second physics engine.
 
 Use the lab's procedural ring and ShaderMaterial as a starting point for runes. Keep phase deterministic. Compare effect off, normal and reduced motion, plus saturated combat when available. Use pooled CPU particles first, GPU only with capability checks and a fallback. Test trails and beams at the gameplay camera. Cap lights, transparency and distortion. Verify no shader errors or new resource growth after repeated disposal. Use Babylon animation groups for future clips and IK only where foot placement demands it.
 
@@ -46,3 +46,12 @@ Keep one short record of branch, aim, touched files, checks, measurements and bl
 ![Idle, jump and grounded poses from Chromium](rig-review.jpg)
 
 Typecheck, all 30 Node tests and production build passed. The final Chromium 158.0.8127.0 run reached every preview stop with no recorded browser errors. The 578-triangle seal round-tripped with 289 vertices. The repeat idle capture differed by 0 pixels and the jump by 26,710. Reducing the original ring from 4,802 triangles changed 1,700 pixels versus its earlier baseline. This measures geometry and image differences, not a frame rate improvement. The cloud browser's 40 South Bank samples in Classic measured 100.1 ms median and 133.4 ms p95. This is slow, not a target desktop benchmark. GPU performance, WebGPU, browser diversity, audio, imported character animation and swarm scale remain unverified.
+
+
+## Optional cloud authoring tools · settlement pass
+
+These four pinned packages are isolated in tools/author. Run only in the development workspace. They are excluded from the runtime dependency tree. With the approved lockfile, restore with `npm ci --prefix tools/author --ignore-scripts --no-audit`. Run `npm test --prefix tools/author` to check them. No global Codex registration is required. Never start a live editor server or send project assets externally without further approval.
+
+- Babylon 9.40.0 NGE, NME and NPE match the engine. Use check.mjs as the stdio client pattern. Use tools/list for schemas and work on local geometry, material or particle graphs. The smoke test creates and describes one empty graph per tool. Export and validate real graphs separately before gameplay integration.
+- Sculta 0.6.0 produces a bevelled masonry block in a temporary directory. Reuse the local CLI for hard-surface studies. Confirm GLB dimensions, scale, materials and licence before importing. The buildings use the game's existing procedural renderer. The test GLB is not shipped.
+- No API keys, subscription services or background daemons. To disable these checks omit the authoring step. Remove only the isolated tools/author/node_modules directory to reclaim space. Do not alter the game lockfile.
