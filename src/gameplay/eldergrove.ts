@@ -160,6 +160,14 @@ export function grove(seedValue=seed){
       add('cliff',u,v,5.5,5.5,4+(count-j)*1.6+rng()*3);
     }
   }
+  // Trim only the two foreground sightlines after generation to keep the seed stable.
+  const fronts=[[0,-118],[-51,-112]] as const;
+  for(let i=props.length-1;i>=0;i--){
+    const o=props[i]!;
+    if(o.style!=='oak'&&o.style!=='pine'&&o.style!=='rock')continue;
+    if(fronts.some(([x,z])=>o.z>z && o.z<z+16 && Math.abs(o.x-x)<7))
+      props.splice(i,1);
+  }
   return {ground,floor,props,heights};
 }
 

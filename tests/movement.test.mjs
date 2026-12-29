@@ -71,3 +71,17 @@ test('turn speed differs by movement profile',()=>{
  tick(light,1,{x:1});tick(heavy,1,{x:1});
  assert.ok(light.facing>heavy.facing);
 });
+test('heightfield ledges block walk, sprint and diagonal dash without blocking a small step',()=>{
+ for(const input of [{z:1},{z:1,sprint:true},{z:1,x:1,dash:true}]){
+   const m=new Movement(LIGHT,[],26,(_,z)=>z>=-11?3:0)
+   tick(m,36,input)
+   assert.ok(m.position.z < -11);near(m.position.y,0)
+ }
+ const small=new Movement(BALANCED,[],26,(_,z)=>z>=-11?.25:0)
+ tick(small,36,{z:1});near(small.position.y,.25)
+})
+test('jump clears a one metre ledge and lands on top',()=>{
+ const m=new Movement(BALANCED,[],26,(_,z)=>z>=-10?1:0)
+ tick(m,1,{z:1,jump:true});tick(m,60,{z:1})
+ assert.ok(m.position.z>-10 && m.grounded);near(m.position.y,1)
+})

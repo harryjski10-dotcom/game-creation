@@ -140,10 +140,15 @@ export function createMovementScene(engine: Engine) {
       for(const [shape,mesh] of forest.treeMeshes){
         if(Math.abs(shape.x-p.x)>12 || Math.abs(shape.z-p.z)>18){mesh.visibility=1;continue;}
         const o=(shape.style==='pine'||shape.style==='oak')?{...shape,width:shape.height*.58,depth:shape.height*.58}:shape;
-        const target=obstructsCamera(camera.position,{x:p.x,y:p.y+1.1,z:p.z},o)?.23:1;
+        // Layered roof boards compound opacity. Fade the house and sails together.
+        const house=shape.style==='lodge'||shape.style==='mill';
+        const bounds=house?{...o,width:o.width+1.2,depth:o.depth+1.5,height:o.height+1.7}:o;
+        const blocked=obstructsCamera(camera.position,{x:p.x,y:p.y+1.1,z:p.z},bounds);
+        const target=blocked?(house?.028:.23):1;
         mesh.visibility+=(target-mesh.visibility)*blend;
         if(mesh.visibility>.995)mesh.visibility=1;
       }
+      if(!gates.inside)forest.animate(dt);
       scene.render();
     },
   };

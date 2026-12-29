@@ -36,3 +36,11 @@ From South Bank press G to visit the court, then G to simulate unlocking it. Wal
 ![Sealed court](docs/sealed.png)
 ![Raised North Gate](docs/entrance.png)
 ![Arena exit](docs/exit.png)
+
+### Southern road landmarks
+
+From South Bank follow the road south past the fork to the terracotta roof of Ranger Lodge. For Windfall Mill, head southwest towards the fork near (-54, -72) and take the spur towards (-51, -112). The slate mill has turning cloth sails. Both exteriors use original batched geometry, shared materials and a camera fade. They remain scenery. Their interiors are not playable.
+
+![Mill and lodge from elevated inspection cameras](docs/settlements.jpg)
+
+The heightfield now checks a 0.28 m upward step at each fixed tick. Walk, sprint and dash cannot climb the three-metre synthetic ledge. A jump can clear the one-metre test ledge. A general continuous slope limit is still separate.

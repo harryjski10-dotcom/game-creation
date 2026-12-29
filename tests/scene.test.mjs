@@ -62,3 +62,28 @@ test('Ironclad animates independently of collision and switches inspection view'
    }finally{game.scene.dispose();}
  }finally{engine.dispose();await host.close();}
 });
+
+test('mill clears the player sightline, turns its sails and releases the rotor on unload',async()=>{
+ const host=await createServer({server:{middlewareMode:true},appType:'custom'});
+ const engine=new NullEngine()
+ try {
+  const {createMovementScene}=await host.ssrLoadModule('/src/rendering/movement-scene.ts')
+  const game=createMovementScene(engine)
+  try {
+   const visit=(x,z)=>{
+    Object.assign(game.movement.position,{x,y:0,z})
+    for(let i=0;i<7;i++)game.render(1,.1)
+   }
+   visit(-51,-106)
+   const sails=game.scene.getMeshByName('mill sails')
+   const mill=game.scene.getMeshByName('mill')
+   assert.ok(sails && mill && mill.visibility<.05)
+   assert.equal(sails.visibility,mill.visibility)
+   const angle=sails.rotation.z
+   visit(-45,-108)
+   assert.ok(mill.visibility>.99 && sails.rotation.z>angle)
+   visit(0,-12)
+   assert.ok(sails.isDisposed())
+  }finally{game.scene.dispose()}
+ }finally{engine.dispose();await host.close()}
+})
