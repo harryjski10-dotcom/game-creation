@@ -1,3 +1,5 @@
+import { Gates, arenaRadius, arenaX, north, exitZ } from '../gameplay/gates';
+import { gateways } from './gates';
 import type { Engine } from '@babylonjs/core/Engines/engine';
 import { Scene } from '@babylonjs/core/scene';
 import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
@@ -57,7 +59,15 @@ export function createMovementScene(engine: Engine) {
   const player=rig.root;
   for(const mesh of player.getChildMeshes())shadow.addShadowCaster(mesh);
   const nearby:typeof world.props=[];
-  const movement=new Movement(HEAVY,nearby,radius,world.floor);
+  const valley=new Movement(HEAVY,nearby,radius,world.floor);
+  const arena=new Movement(HEAVY,[],arenaRadius);
+  const gates=new Gates(), drawGates=gateways(scene);
+  let movement=valley;
+  const offset=()=>gates.inside?arenaX:0;
+  function relocate(m:Movement,z:number){
+    movement=m;m.reset();m.position.z=z;m.previous={...m.position};
+    inspect=false;collisionX=Infinity;snap();
+  }
   let collisionX=Infinity,collisionZ=Infinity;
   function refreshColliders(){
     const {x,z}=movement.position;
@@ -70,34 +80,62 @@ export function createMovementScene(engine: Engine) {
   let inspect=false;
   let yaw=0;
   const snap=()=>{
-    follow.set(movement.position.x,movement.position.y+.8,movement.position.z);
+    follow.set(movement.position.x+offset(),movement.position.y+.8,movement.position.z);
     camera.position.copyFrom(follow).addInPlaceFromFloats(0,11.8,-13.4);
     camera.setTarget(follow);
     yaw=movement.facing;
   };
   snap();
   return {
-    scene,movement,
+    scene,gates,get movement(){return movement;},
+    preview(){
+      if(gates.stage==='sealed'){
+        if(Math.hypot(movement.position.x,movement.position.z-north)>14)relocate(valley,north-7);
+        else gates.unlock(true);
+      }else if(gates.stage==='arena'){
+        relocate(arena,exitZ-7);
+        gates.victorious();
+      }
+    },
     toggleView(){inspect=!inspect;},
     update(dt:number,input:Intent){
-      refreshColliders();
+      if(input.reset){gates.reset();relocate(valley,SPAWN.z);}
+      if(!gates.inside)refreshColliders();
+      if(gates.stage==='complete')return;
       movement.update(dt,input);
+      const pos=movement.position;
+      if(gates.inside){
+        const distance=Math.hypot(pos.x,pos.z);
+        if(distance>34.1){pos.x*=34.1/distance;pos.z*=34.1/distance;}
+      }
+      const inside=gates.inside,line=inside?exitZ:north;
+      const active=gates.stage==='open'||gates.stage==='exit';
+      if(Math.abs(pos.x)<3.99 && Math.abs(pos.z-line)<1.25 && (!active||Math.abs(pos.x)>2.05)){
+        if(Math.abs(movement.previous.x)>=3.99)pos.x=Math.sign(movement.previous.x)*4;
+        else if(active&&Math.abs(movement.previous.x)<=2.05)pos.x=Math.sign(pos.x)*2.05;
+        else pos.z=line+(movement.previous.z<=line?-1.25:1.25);
+      }
+      gates.step(dt,pos.x,movement.previous.z,pos.z);
+      if(!inside&&gates.inside)relocate(arena,-22);
       rig.update(movement,dt,input.reset);
       if(input.reset) snap();
     },
     render(alpha:number,dt:number){
       const p=movement.sample(alpha);
+      p.x+=offset();drawGates(gates);
       player.position.set(p.x,p.y,p.z);
       const blend=1-Math.exp(-13*Math.min(.1,Math.max(0,dt)));
       const delta=Math.atan2(Math.sin(movement.facing-yaw),Math.cos(movement.facing-yaw));
       yaw+=delta*blend;player.rotation.y=yaw;
       follow.x+=(p.x-follow.x)*blend;follow.y+=(p.y+.8-follow.y)*blend;follow.z+=(p.z-follow.z)*blend;
-      camera.position.copyFrom(follow).addInPlaceFromFloats(0,11.8,-13.4);
+      const gateDistance=Math.hypot(p.x-offset(),p.z-(gates.inside?exitZ:north));
+      const zoom=1+.29*Math.min(1,Math.max(0,(18-gateDistance)/10));
+      camera.position.copyFrom(follow).addInPlaceFromFloats(0,11*zoom+.8,-13.4*zoom);
       if(inspect){
         camera.position.set(p.x+2.1,p.y+1.38,p.z+3.43);
         camera.setTarget(new Vector3(p.x,p.y+1.13,p.z));
       }else camera.setTarget(follow);
-      forest.refresh(p.x,p.z);
+      if(!gates.inside)forest.refresh(p.x,p.z);
       sun.position.set(p.x+15,p.y+26,p.z-13);
       for(const [shape,mesh] of forest.treeMeshes){
         if(Math.abs(shape.x-p.x)>12 || Math.abs(shape.z-p.z)>18){mesh.visibility=1;continue;}

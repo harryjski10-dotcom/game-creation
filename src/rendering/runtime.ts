@@ -56,7 +56,11 @@ export class GameRuntime {
       const { alpha } = this.clock.advance(dt, (step) => this.content.update(step, this.input.sample()));
       this.content.render(alpha, dt);
       const m=this.content.movement;
-      const name=placeName(m.position.x,m.position.z);
+      const stage=this.content.gates.stage;
+      const name=stage==='sealed'?(Math.hypot(m.position.x,m.position.z-123)<14?'North Gate · G to preview the unlock':placeName(m.position.x,m.position.z)):
+        stage==='rising'?'The North Gate rises…':stage==='open'?'Walk north through the amber gate':
+        stage==='arena'?'Hollow King arena · G to simulate victory':stage==='leaving'?'The return gate rises…':
+        stage==='exit'?'Walk north through the turquoise gate':'Realm complete · Preview ends here · R to reset';
       if(this.place && this.place.textContent!==name)this.place.textContent=name;
       if(this.speed) this.speed.textContent = Math.hypot(m.velocity.x,m.velocity.z).toFixed(1)+' m/s';
       if(this.dash) this.dash.textContent = m.cooldown>0 ? m.cooldown.toFixed(1)+'s' : 'Ready';
@@ -68,6 +72,7 @@ export class GameRuntime {
 
   private readonly view = (event: KeyboardEvent): void => {
     if(event.target===this.selector)return;
+    if(event.code==='KeyG' && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey)this.content.preview();
     if(event.code==='KeyC' && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey) this.content.toggleView();
   };
 

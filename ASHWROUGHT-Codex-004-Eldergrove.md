@@ -26,3 +26,13 @@ The aerial captures use the same seed with all chunks visible, fog disabled, a h
 The Blackwater has three staggered crossings. Branching paths lead through dense oak and pine groves and past Stag Meadow and Foxglove Downs. Look for Moonstone Circle, Hollow of the Cairns and Twin Beacons off the main paths. Each has a chest marker. Location names appear as you approach. No loot or discovery progress is saved yet.
 
 The visible perimeter follows an irregular radial curve with layered rock peaks. The corners of the simulation grid are outside the playable boundary. Tests check for reachable landmark approaches, perimeter leaks, the three bridge decks and water coverage. Full-map screenshots are for review only.
+
+### North Gate and arena preview
+
+The aerial images above predate this pass. The western woodland road and main north road converge at a permanent stone court between two towers. The southern roads finish at a lodge and a mill. The arch lies underground until the encounter unlocks. The intended trigger is wave progression plus Essence. Only victory over the Hollow King should raise the exit inside the 70 m arena.
+
+From South Bank press G to visit the court, then G to simulate unlocking it. Walk forward through the amber arch with W. In the arena press G to preview victory and walk through the turquoise exit. R resets the preview. Waves, Essence, the boss encounter and travel to the next realm remain future work.
+
+![Sealed court](docs/sealed.png)
+![Raised North Gate](docs/entrance.png)
+![Arena exit](docs/exit.png)

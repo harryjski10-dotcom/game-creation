@@ -122,6 +122,19 @@ export function woodland(scene:Scene,world:ReturnType<typeof grove>){
       b.form(x+.51,y+2.68,z+.31,.58,.16,.57,0x3a3943);
       b.form(x-.39,y+.86,z-.25,.51,.42,.34,0x272b37,.67);
       b.form(x-.39,y+1.25,z-.25,.87,.18,.4,0x404458);
+    }else if(style==='mill'||style==='lodge'){
+      b.form(x,y,z,w,.65,d,0x58566a);
+      b.form(x,y+.65,z,w,h-2,d,0xab906c);
+      for(const side of [-1,1]){
+        for(const i of [-1,0,1])b.form(x+i*w*.45,y+.6,z+side*d*.5,.22,h-1.9,.25,0x483324);
+        for(const i of [-1,1])b.form(x+i*w*.25,y+1.6,z+side*d*.51,.8,1.22,.2,0xf0a94c);
+      }
+      b.form(x,y,z+d*.53,1.2,2.4,.22,0x442c22);
+      for(let i=0;i<5;i++)b.form(x,y+h-1.4+i*.49,z,w+1-i*.19,.53,(d+1)*(1-i*.19),style==='mill'?0x394358:0x88472e,.93);
+      if(style==='mill')for(let i=0;i<4;i++)for(let j=0;j<9;j++){
+        const a=i*Math.PI/2+.5;
+        b.form(x+Math.cos(a)*j*.39,y+4+Math.sin(a)*j*.39,z+d*.63,.57,.57,.23,j<3?0x624332:0xdccaa0);
+      }
     }else if(style==='tower'){
       b.form(x,y-.14,z,w*1.4,.68,d*1.35,0x404051,.84,8);
       for(let i=0;i<12;i++){
@@ -221,7 +234,7 @@ export function woodland(scene:Scene,world:ReturnType<typeof grove>){
     }
     const inside=(x:number,z:number)=>x>=X&&x<X+20&&z>=Z&&z<Z+20;
     for(const o of world.props)if(inside(o.x,o.z)&&o.style!=='water'){
-      if(['watch','rune','pine','oak','tower','pillar','cliff','wall','rock'].includes(o.style)){
+      if(['mill','lodge','watch','rune','pine','oak','tower','pillar','cliff','wall','rock'].includes(o.style)){
         const b=new Batch();prop(o,b);const m=b.finish(scene,shared,o.style);
         treeMeshes.set(o,m);trees.push(o);meshes.push(m);
       }else prop(o,decor);
@@ -257,7 +270,7 @@ export function woodland(scene:Scene,world:ReturnType<typeof grove>){
         for(const s of [-1,1])for(const t of [-1,1])decor.form(b+2.33*s,0,channel(b)+3.83*t,.62,1.1,.62,0x676879);
       }
     }
-    if(inside(0,123))decor.form(0,6,123,6,.95,2,0x656579);
+
     if(inside(0,25)){
       for(const s of [-1,1])for(let i=0;i<6;i++)decor.form(s*(1.98-i*.34),3.64+i*.27,25,.54,.68,.98,0x797986);
       decor.form(0,5,25,.55,.78,1.13,0xab914e);
