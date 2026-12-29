@@ -6,7 +6,7 @@ Press C to toggle between the elevated course view and a fixed close-up facing t
 
 ## Stage 3.5 graphics
 
-Classic defaults to 320 vertical pixels, Retro to 200 and Smooth to the viewport size in CSS pixels. The first two use a nearest-sampled colour pass with stepped shading and contrast-sensitive outlines. The HTML interface stays at native resolution. Your selection is saved locally when browser storage is available.
+Classic defaults to 432 vertical pixels, Retro to 200 and Smooth to the viewport size in CSS pixels. The first two use a nearest-sampled colour pass with stepped shading and contrast-sensitive outlines. The HTML interface stays at native resolution. Your selection is saved locally when browser storage is available.
 
 ![Classic gameplay view](docs/ironclad-course.png)
 

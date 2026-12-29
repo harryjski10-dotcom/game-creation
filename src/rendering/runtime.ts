@@ -1,3 +1,4 @@
+import { placeName } from '../gameplay/eldergrove';
 import { modeFrom, preferenceKey, renderSize } from './graphics';
 import { pixelPass } from './pixel-pass';
 import { Engine } from '@babylonjs/core/Engines/engine';
@@ -18,6 +19,7 @@ export class GameRuntime {
   private readonly setPass: ReturnType<typeof pixelPass>;
   private lastFrame: number | null = null;
   private readonly input: KeyboardInput;
+  private readonly place = document.querySelector<HTMLElement>('#place');
   private readonly speed = document.querySelector<HTMLElement>('#speed');
   private readonly dash = document.querySelector<HTMLElement>('#dash-status');
 
@@ -54,6 +56,12 @@ export class GameRuntime {
       const { alpha } = this.clock.advance(dt, (step) => this.content.update(step, this.input.sample()));
       this.content.render(alpha, dt);
       const m=this.content.movement;
+      const stage=this.content.gates.stage;
+      const name=stage==='sealed'?(Math.hypot(m.position.x,m.position.z-123)<14?'North Gate · G to preview the unlock':placeName(m.position.x,m.position.z)):
+        stage==='rising'?'The North Gate rises…':stage==='open'?'Walk north through the amber gate':
+        stage==='arena'?'Hollow King arena · G to simulate victory':stage==='leaving'?'The return gate rises…':
+        stage==='exit'?'Walk north through the turquoise gate':'Realm complete · Preview ends here · R to reset';
+      if(this.place && this.place.textContent!==name)this.place.textContent=name;
       if(this.speed) this.speed.textContent = Math.hypot(m.velocity.x,m.velocity.z).toFixed(1)+' m/s';
       if(this.dash) this.dash.textContent = m.cooldown>0 ? m.cooldown.toFixed(1)+'s' : 'Ready';
     } catch (error) {
@@ -64,6 +72,7 @@ export class GameRuntime {
 
   private readonly view = (event: KeyboardEvent): void => {
     if(event.target===this.selector)return;
+    if(event.code==='KeyG' && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey)this.content.preview();
     if(event.code==='KeyC' && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey) this.content.toggleView();
   };
 
@@ -101,7 +110,7 @@ export class GameRuntime {
     this.clock.reset();
     this.resize();
     this.engine.runRenderLoop(this.frame);
-    this.hooks.status('Movement course · Ironclad test');
+    this.hooks.status('Eldergrove · Ironclad');
   }
 
   pause(): void {

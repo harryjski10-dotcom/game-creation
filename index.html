@@ -4,11 +4,11 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#151515" />
-    <title>ASHWROUGHT — Movement course</title>
+    <title>ASHWROUGHT — Eldergrove</title>
   </head>
   <body>
     <main id="app">
-      <canvas id="game-canvas" aria-label="ASHWROUGHT 3D movement course" tabindex="0"></canvas>
+      <canvas id="game-canvas" aria-label="ASHWROUGHT Eldergrove" tabindex="0"></canvas>
       <header class="hud">
         <h1>ASHWROUGHT</h1>
         <p id="status" role="status" aria-live="polite">Initialising renderer…</p>
@@ -17,7 +17,7 @@
       <label class="graphics">Graphics <select id="graphics">
         <option>Retro</option><option selected>Classic</option><option>Smooth</option>
       </select></label>
-      <aside class="notice"><div class="keys"><span><kbd>W A S D</kbd> Move</span><span><kbd>Shift</kbd> Sprint</span><span><kbd>Space</kbd> Jump</span><span><kbd>E</kbd> Dodge</span><span><kbd>C</kbd> Close-up</span><span><kbd>R</kbd> Reset</span></div><small>Test course · Keyboard required</small></aside>
+      <aside class="notice"><div class="keys"><span><kbd>W A S D</kbd> Move</span><span><kbd>Shift</kbd> Sprint</span><span><kbd>Space</kbd> Jump</span><span><kbd>E</kbd> Dodge</span><span><kbd>C</kbd> Close-up</span><span><kbd>G</kbd> Gate preview</span><span><kbd>R</kbd> Reset</span></div><small id="place">South Bank</small></aside>
       <section id="error" hidden role="alert" aria-labelledby="error-title" class="error-card">
         <h2 id="error-title">Unable to start the 3D renderer</h2>
         <p id="error-detail"></p>

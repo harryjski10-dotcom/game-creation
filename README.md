@@ -4,6 +4,8 @@
 
 Original single-player medieval fantasy survival roguelite. Task 001 established the technical foundation. Task 002 adds the movement course. Task 003 adds the original Ironclad rig and procedural animation. See [the model and browser capture](ASHWROUGHT-Codex-003-Ironclad.md).
 
+Stage 4 opens in [Eldergrove](ASHWROUGHT-Codex-004-Eldergrove.md). Walk north to cross the bridge and visit the ruined chapel.
+
 ## Run in the remote development environment
 
 Node 24+ and npm. These commands run inside Codex's remote environment, not on the player's computer.
@@ -28,7 +30,7 @@ Vite produces static files in `dist/`. The relative base supports a repository s
 - C: toggle character close-up.
 - R: reset to the starting position.
 
-Try jumping onto the staggered platforms, sprinting into the ruins, dodging away from a wall, and moving behind a tall obstruction. The course is temporary. Controls and movement values are tuning defaults, not locked balance.
+Explore the three river crossings and woodland paths. The landmarks are currently scenery.
 
 ## Structure
 

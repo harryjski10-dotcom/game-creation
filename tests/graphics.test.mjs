@@ -6,7 +6,7 @@ test('Classic is the default and invalid preferences recover safely',()=>{
  for(const mode of ['Retro','Smooth']) assert.equal(modeFrom(mode),mode);
 });
 test('graphics limits preserve viewport shape without upscaling small buffers',()=>{
- assert.deepEqual(renderSize(960,640,'Classic'),{width:480,height:320});
+ assert.deepEqual(renderSize(960,640,'Classic'),{width:648,height:432});
  assert.deepEqual(renderSize(960,640,'Retro'),{width:300,height:200});
  assert.deepEqual(renderSize(960,640,'Smooth'),{width:960,height:640});
  assert.deepEqual(renderSize(300,150,'Classic'),{width:300,height:150});

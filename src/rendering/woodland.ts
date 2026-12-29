@@ -1,0 +1,312 @@
+import { river } from './river';
+import type { Scene } from '@babylonjs/core/scene';
+import { Mesh } from '@babylonjs/core/Meshes/mesh';
+import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
+import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture';
+import { Texture } from '@babylonjs/core/Materials/Textures/texture';
+import { Color3 } from '@babylonjs/core/Maths/math.color';
+import { bridges, channel, inland, randomStream, seed, trail } from '../gameplay/eldergrove';
+import type { grove, Feature } from '../gameplay/eldergrove';
+
+class Batch {
+  pos:number[]=[];idx:number[]=[];rgb:number[]=[];uv:number[]=[];
+  point(x:number,y:number,z:number,c:number,k=1){
+    this.pos.push(x,y,z);this.rgb.push((c>>16)*k/255,((c>>8)&255)*k/255,(c&255)*k/255,1);
+  }
+  // Faceted polygon rings, shared by stonework, plants and architecture.
+  form(x:number,y:number,z:number,w:number,h:number,d:number,c:number,t=1,n=4,dx=0,dz=0){
+    const r=n===4?.707107:.5;
+    for(let i=0;i<n;i++){
+      const a=(i+.5)*Math.PI*2/n,b=(i+1.5)*Math.PI*2/n;
+      const u=Math.sin(a)*w*r,v=Math.cos(a)*d*r,U=Math.sin(b)*w*r,V=Math.cos(b)*d*r;
+      const j=this.pos.length/3;
+      this.point(x+u,y,z+v,c,.78);this.point(x+u*t+dx,y+h,z+v*t+dz,c);
+      this.point(x+U*t+dx,y+h,z+V*t+dz,c);this.point(x+U,y,z+V,c,.78);
+      this.point(x+dx,y+h,z+dz,c);
+      this.idx.push(j,j+1,j+2,j,j+2,j+3,j+4,j+2,j+1);
+    }
+  }
+  // Offset, irregular rings give each crown and outcrop a different silhouette.
+  crown(x:number,y:number,z:number,w:number,h:number,d:number,base:number,top:number,rand:()=>number){
+    const n=7,start=this.pos.length/3,rotation=rand()*6;
+    for(let ring=0;ring<4;ring++)for(let i=0;i<n;i++){
+      const a=rotation+i*Math.PI*2/n+ring*.24,r=[.19,.51,.46,.18][ring]!*(.82+rand()*.34);
+      this.point(x+w*r*Math.cos(a),y+h*([-.5,-.24,.19,.43][ring]!+.1*rand()),z+d*r*Math.sin(a),
+        ring<2?base:top,.79+rand()*.34);
+      const k=start+ring*n+i,l=start+ring*n+(i+1)%n;
+      if(ring)this.idx.push(k-n,l,k,k-n,l-n,l);
+      if(i>0&&i<n-1)this.idx.push(start,start+i+1,start+i,start+3*n,start+3*n+i,start+3*n+i+1);
+    }
+  }
+  finish(scene:Scene,material:StandardMaterial,name:string){
+    const mesh=new Mesh(name,scene),v=new VertexData(),normal:number[]=[];
+    VertexData.ComputeNormals(this.pos,this.idx,normal);
+    v.positions=this.pos;v.indices=this.idx;v.normals=normal;v.colors=this.rgb;
+    if(this.uv.length)v.uvs=this.uv;
+    v.applyToMesh(mesh);mesh.material=material;mesh.freezeWorldMatrix();return mesh;
+  }
+}
+export function woodland(scene:Scene,world:ReturnType<typeof grove>){
+  river(scene);
+  const shared=new StandardMaterial('woodland palette',scene);
+  shared.specularColor=Color3.Black();shared.backFaceCulling=false;
+  const treeMeshes=new Map<Feature,Mesh>();
+  function prop(o:Feature,b:Batch){
+    const {x,z,bottom:y,height:h,width:w,depth:d,style}=o;
+    const random=randomStream(Math.round(x*724+z*271));
+    if(style==='oak'||style==='pine'){
+      const oak=style==='oak',lean=(random()-.5)*.78;
+      const bark=oak?0x65442f:0x473833;
+      b.form(x,y-.5,z,1.04,h*.36+.5,.97,bark,.56,8,lean,0);
+      b.form(x+lean,y+h*.36,z,.60,h*.43,.58,bark,.37,7,-lean*.6,.12);
+      for(let i=0;i<6;i++){
+        const a=i*1.047;
+        b.form(x+Math.cos(a)*.66,y-.34,z+Math.sin(a)*.66,.42,.95,.44,bark,.44,5,-Math.cos(a)*.6,-Math.sin(a)*.6);
+      }
+      if(oak){
+        const leaves=random()<.16?[0x6a4025,0x9c5425,0xb5742a,0xce9139]:
+          random()<.5?[0x193e32,0x2e5938,0x46743d,0x769443]:[0x203e30,0x425a2c,0x62803a,0x899e49];
+        for(let i=0;i<10;i++){
+          const a=i*2.4,r=i===9?0:h*(.19+random()*.115)*(1-i*.042);
+          const dx=Math.cos(a)*r,dz=Math.sin(a)*r,dy=h*(.51+i*.044+random()*.065);
+          const size=h*(.32+random()*.17);
+          b.form(x+lean,y+h*.31,z,.31,dy-h*.31,.32,bark,.32,6,dx-lean,dz);
+          const shade=i<4?0:i<8?1:2;
+          b.crown(x+dx,y+dy,z+dz,size,size*.76,size*.93,leaves[shade]!,leaves[shade+1]!,random);
+          if(i%2===0)b.crown(x+dx*1.35,y+dy+.18,z+dz*1.35,size*.57,size*.52,size*.56,leaves[shade]!,leaves[shade+1]!,random);
+        }
+      }else{
+        for(let i=0;i<7;i++){
+          const a=i*2.4,level=h*(.31+i*.092),spread=h*(.57-.055*i);
+          const green=[0x143832,0x17483a,0x205843,0x286349,0x31684f,0x407651,0x558259][i]!;
+          const cx=x+lean*.6+Math.sin(a)*.16;
+          b.form(cx,y+level,z,spread*.84,h*.23,spread*.8,green,.035,8);
+          for(let j=0;j<4;j++){
+            const angle=j*1.571+a,r=spread*(.32+.12*random());
+            b.form(cx+Math.sin(angle)*r,y+level-.34*random(),z+Math.cos(angle)*r,
+              spread*.34,h*(.09+.07*random()),spread*.34,green,.03,5,-Math.sin(angle)*r*.64,-Math.cos(angle)*r*.64);
+          }
+        }
+      }
+    }else if(style==='cliff'){
+      const span=.88+random()*.59, dx=w*(random()-.5)*.74,dz=d*(random()-.5)*.74;
+      const granite=random()>.45?0x535666:0x656266;
+      b.crown(x,y+h*.14,z,w*1.74,h*1.09,d*1.78,0x343e46,granite,random);
+      const cap=.05+random()*.46,faces=5+Math.floor(random()*4);
+      b.form(x,y+h*.19,z,w*1.46*span,h*.88,d*1.59,granite,cap,faces,dx,dz);
+      if(h>18){
+        const line=.61+random()*.28,ratio=1-line*(1-cap);
+        b.form(x+dx*line,y+h*(.19+.88*line),z+dz*line,w*1.49*span*ratio,h*.89*(1-line),d*1.62*ratio,0xb3c2ca,cap/ratio,faces,dx*(1-line),dz*(1-line));
+      }
+      for(let j=0;j<3;j++){
+        const a=random()*6.28;
+        b.crown(x+w*.64*Math.cos(a),y+h*.13,z+d*.61*Math.sin(a),w*.87,h*(.36+random()*.5),d*.93,0x353f45,h<12?0x535c46:granite,random);
+      }
+    }else if(style==='rock'){
+      const base=style==='rock'?0x484957:0x414552;
+      b.crown(x,y+h*.25,z,w*1.49,h*1.65,d*1.45,base,0x777985,random);
+      b.crown(x-w*.3,y+h*.33,z+d*.19,w*.91,h*1.46,d*.91,0x414351,0x676876,random);
+      b.crown(x+w*.32,y+.12,z-d*.38,w*.94,h*.65,d*.86,0x43474c,0x656e49,random);
+    }else if(style==='fountain'){
+      b.form(x,y,z,2,.33,2,0x616573,.92,10);
+      b.form(x,y+.33,z,1.76,.13,1.76,0x277487,1,10);
+      b.form(x,y+.43,z,.57,1,.57,0x969286,.47,8);
+      b.form(x,y+1.38,z,.46,.25,.46,0xb0ada6,2.3,8);
+      b.form(x,y+1.63,z,.98,.04,.98,0x56b6bc,1,8);
+      for(let i=0;i<6;i++)b.form(x+.57*Math.cos(i*1.047),y+.43,z+.57*Math.sin(i*1.047),.055,1.2,.055,0x72b8c5);
+    }else if(style==='forge'){
+      b.form(x,y,z,1.6,.8,1.2,0x534851);
+      b.form(x,y+.8,z,1.24,.08,.86,0xed5524);
+      b.form(x+.51,y+.75,z+.31,.63,2,.62,0x766055,.7);
+      b.form(x+.51,y+2.68,z+.31,.58,.16,.57,0x3a3943);
+      b.form(x-.39,y+.86,z-.25,.51,.42,.34,0x272b37,.67);
+      b.form(x-.39,y+1.25,z-.25,.87,.18,.4,0x404458);
+    }else if(style==='mill'||style==='lodge'){
+      b.form(x,y,z,w,.65,d,0x58566a);
+      b.form(x,y+.65,z,w,h-2,d,0xab906c);
+      for(const side of [-1,1]){
+        for(const i of [-1,0,1])b.form(x+i*w*.45,y+.6,z+side*d*.5,.22,h-1.9,.25,0x483324);
+        for(const i of [-1,1])b.form(x+i*w*.25,y+1.6,z+side*d*.51,.8,1.22,.2,0xf0a94c);
+      }
+      b.form(x,y,z+d*.53,1.2,2.4,.22,0x442c22);
+      for(let i=0;i<5;i++)b.form(x,y+h-1.4+i*.49,z,w+1-i*.19,.53,(d+1)*(1-i*.19),style==='mill'?0x394358:0x88472e,.93);
+      if(style==='mill')for(let i=0;i<4;i++)for(let j=0;j<9;j++){
+        const a=i*Math.PI/2+.5;
+        b.form(x+Math.cos(a)*j*.39,y+4+Math.sin(a)*j*.39,z+d*.63,.57,.57,.23,j<3?0x624332:0xdccaa0);
+      }
+    }else if(style==='tower'){
+      b.form(x,y-.14,z,w*1.4,.68,d*1.35,0x404051,.84,8);
+      for(let i=0;i<12;i++){
+        const span=w*(i%3===0?1.18:1.10);
+        b.form(x,y+.42+i*(h-.42)/12,z,span,(h-.42)/12+.005,span,i%3===0?0x797979:0x656678,.97,8);
+      }
+      for(const side of [-1,1]){
+        b.form(x+side*w*.39,y+.4,z-w*.35,.23,h*.68,.27,0x777572,.74);
+        b.form(x+side*w*.39,y+h*.74,z-w*.35,.25,.44,.3,0x434359,.06);
+      }
+      b.form(x,y+h*.62,z-w*.509,.26,.93,.078,0x191e2e,.8);
+      b.form(x,y+h*.63,z-w*.55,.067,.78,.04,0xe5a847);
+      b.form(x,y+h-.23,z,w*1.19,.31,w*1.19,0x86858a,1.1,8);
+      for(let j=0;j<3;j++)b.form(x,y+h+j*.65,z,w*(1.49-j*.45),.79,w*(1.49-j*.45),[0x293449,0x34435a,0x40536c][j]!,j===2?.04:.61,8);
+      b.form(x,y+h+2,z,.1,.74,.1,0xc28a46,.2,6);
+      b.form(x+.4,y+h+2.21,z,.8,.29,.05,0xa52636,.86,4,.08);
+    }else if(style==='chest'){
+      b.form(x,y,z,1.22,.52,.82,0x8a3e20);
+      for(let j=0;j<4;j++)b.form(x,y+.51+j*.081,z,1.26,.087,.86-j*j*.043,j%2?0x964724:0xb1622d,.98);
+      for(const h of [.04,.47])b.form(x,y+h,z,1.27,.069,.88,0x513836);
+      for(const s of [-1,1]) b.form(x+s*.42,y,z,.11,.84,.88,0xd49f43);
+      b.form(x,y+.36,z-.43,.22,.24,.1,0xffca58);
+      b.form(x,y+.41,z-.49,.063,.109,.02,0x30252a);
+    }else if(style==='merchant'){
+      b.form(x,y,z,1.6,1,.9,0x77412c);
+      for(const s of [-1,1])b.form(x+s*.65,y,z,.12,2.2,.12,0x603526);
+      for(let i=-3;i<=3;i++)b.form(x+i*.31,y+2,z,.31,.56,1.8,i%2?0xa42737:0xe2bf7b,.42);
+    }else if(style==='shrine'){
+      b.form(x,y,z,1.4,.45,1.4,0x5d606b,.75,8);
+      b.form(x,y+.45,z,.85,.89,.85,0x9297a0,.7,8);
+      b.form(x,y+1.5,z,.63,1.12,.63,0x52d9dd,.02,6);
+    }else if(style!=='water'){
+      const rows=Math.ceil(h/.46),cols=Math.ceil(Math.max(w,d)/1.4);
+      for(let i=0;i<rows;i++)for(let j=0;j<cols;j++){
+        const k=(j+.5)/cols-.5;
+        b.form(x+(w>d?w*k:0),y+i*h/rows,z+(w>d?0:d*k),w/(w>d?cols:1)*(.961+random()*.054),h/rows*.99,d/(w>d?1:cols)*(.961+random()*.054),
+          [0x696678,0x737480,0x858284,0x66697a][Math.floor(random()*4)]!);
+      }
+      b.form(x,y+h-.08,z,w+.14,.13,d+.14,0x657936,.94);
+      if(style==='wall'){
+        for(let j=0;j<4;j++)b.form(x+(random()-.5)*w,y+h-.02,z+(random()-.5)*d,.39,.14+random()*.28,.35,0x707568,.84);
+        for(let j=0;j<7;j++){
+          const u=(random()-.5)*w;
+          b.form(x+u,y+h-.29,z-d*.5,.17,.34,.12,0x426336,.92,5);
+        }
+      }
+      if(style==='pillar'){
+        b.form(x,y+h,z,.75,.26,.75,0x424256,.62);
+        b.form(x,y+h+.26,z,.4,.64,.4,0xff9223,.04,7);
+        b.form(x,y+h+.29,z-.1,.27,.39,.27,0xffdf6b,.03,6);
+        b.form(x,y+h-1.48,z-.445,.54,1.28,.045,0x9d2437,.99);
+        b.form(x,y+h-1.24,z-.475,.09,.79,.04,0xeeb352);
+      }
+    }
+  }
+  const chunks=new Map<string,{meshes:Mesh[],mat:StandardMaterial,trees:Feature[]}>();
+  function build(X:number,Z:number){
+    const ground=new Batch(),decor=new Batch(),trees:Feature[]=[],meshes:Mesh[]=[];
+    const rand=randomStream(seed+X*91+Z*747);
+    const mat=new StandardMaterial('sward',scene);
+    mat.specularColor=Color3.Black();
+    const pixels=new Uint8Array(160*160*4);
+    for(let j=0;j<160;j++)for(let i=0;i<160;i++){
+      const x=X+(i+.5)/8,z=Z+(j+.5)/8;
+      const dist=trail(x,z)+.17*Math.sin(z*2+x)+rand()*.29;
+      const patch=Math.sin(x*1.3+Math.sin(z*2))+Math.cos(z*1.4)+Math.sin(x*.49-z*.67);
+      const bank=Math.abs(z-channel(x))<4.32+rand()*.32+.28*Math.sin(x*2.2);
+      const road=dist<1.62+.16*patch, rut=Math.abs(dist-.82)<.19;
+      const altitude=world.ground(x,z);
+      const meadow=altitude>7.8+patch*.46?0x65685b:altitude>5+patch*.6?0x68713f:patch>1?0x668443:patch<-.9?0x42663a:0x55753e;
+      const path=rut?0x816343:dist>1.28?0x78633e:0x96774e;
+      const col=bank?0x504f42:road?path:meadow;
+      const k=(.88+rand()*.14)*(rand()<.025?1.18:1);
+      pixels.set([(col>>16)*k,((col>>8)&255)*k,(col&255)*k,255],(j*160+i)*4);
+    }
+    // Bake contact shadows into the terrain, including trees across chunk seams.
+    for(const o of world.props){
+      if(o.style==='water'||Math.abs(o.x-X-10)>20||Math.abs(o.z-Z-10)>20)continue;
+      const pine=o.style==='pine'||o.style==='oak',r=pine?o.height*.35:Math.max(o.width,o.depth)*.62;
+      const cx=(o.x-X-o.height*.19)*8,cz=(o.z-Z+o.height*.16)*8;
+      for(let j=Math.max(0,Math.floor(cz-r*12));j<Math.min(160,cz+r*12);j++)
+        for(let i=Math.max(0,Math.floor(cx-r*12));i<Math.min(160,cx+r*12);i++){
+          const u=(i-cx)/(8*r),v=(j-cz)/(8*r),dist=u*u+v*v+.55*u*v;
+          if(dist>1)continue;
+          const k=(j*160+i)*4;
+          pixels[k]=pixels[k]!*.56;pixels[k+1]=pixels[k+1]!*.68;pixels[k+2]=pixels[k+2]!*.91;
+        }
+    }
+    mat.diffuseTexture=RawTexture.CreateRGBATexture(pixels,160,160,scene,false,false,Texture.NEAREST_SAMPLINGMODE);
+    for(let j=0;j<=20;j++)for(let i=0;i<=20;i++){
+      const x=X+i,z=Z+j,k=ground.pos.length/3;
+      ground.point(x,world.ground(x,z),z,0xffffff);ground.uv.push(i/20,j/20);
+      if(i&&j&&inland(x-.5,z-.5))ground.idx.push(k-22,k-21,k-1,k-1,k-21,k);
+    }
+    if(ground.idx.length){
+      const land=ground.finish(scene,mat,'meadow');land.receiveShadows=true;meshes.push(land);
+    }
+    const inside=(x:number,z:number)=>x>=X&&x<X+20&&z>=Z&&z<Z+20;
+    for(const o of world.props)if(inside(o.x,o.z)&&o.style!=='water'){
+      if(['mill','lodge','watch','rune','pine','oak','tower','pillar','cliff','wall','rock'].includes(o.style)){
+        const b=new Batch();prop(o,b);const m=b.finish(scene,shared,o.style);
+        treeMeshes.set(o,m);trees.push(o);meshes.push(m);
+      }else prop(o,decor);
+    }
+    for(let i=0;i<310;i++){
+      const x=X+rand()*20,z=Z+rand()*20,y=world.ground(x,z);
+      if(!inland(x,z)||Math.abs(z-channel(x))<4.08)continue;
+      if(trail(x,z)<1.7){
+        if(rand()<.25)decor.form(x,y-.04,z,.22+rand()*.34,.067,.21,0x876c53,.8,6);
+        continue;
+      }
+      const flower=rand()<.14;
+      for(let j=0;j<3;j++){
+        const k=decor.pos.length/3,a=x+rand()*.36,h=.12+rand()*.29;
+        decor.point(a,y-.07,z,0x294921);decor.point(a+.084,y+h,z+.095,0x99b542);
+        decor.point(a+.13,y-.07,z,0x446525);decor.idx.push(k,k+1,k+2);
+      }
+      if(flower)decor.form(x,y+.17,z,.131,.115,.13,[0xf8d349,0xefe7be,0xbd86e2][i%3]!,.83);
+    }
+    if(Z<36&&Z+20> -29){
+      for(let i=0;i<68;i++){
+        const x=X+rand()*20,side=i%2?1:-1,z=channel(x)+(3.53+rand()*.88)*side;
+        if(!inside(x,z)||!inland(x,z))continue;
+        if(bridges.some(b=>Math.abs(x-b)<2.79))continue;
+        const size=.14+rand()*.56;
+        decor.crown(x,world.ground(x,z)-.035,z,size,size*.8,size*.84,0x3b4146,0x717164,rand);
+        if(i%3===0)for(let j=0;j<5;j++)
+          decor.form(x+rand()*.28,-.4,z,.048,.7+rand()*.48,.048,0x8c8b3d,.06,4,.13*rand(),.13*side);
+      }
+      for(const b of bridges)if(inside(b,channel(b))){
+        for(let j=0;j<16;j++)for(let i=0;i<5;i++)
+          decor.form(b+i-2,-1.32,channel(b)+j*.5-3.75,.998,1.32,.497,(i+j)%3?0x6d6d71:0x807c76);
+        for(const s of [-1,1])for(const t of [-1,1])decor.form(b+2.33*s,0,channel(b)+3.83*t,.62,1.1,.62,0x676879);
+      }
+    }
+
+    if(inside(0,25)){
+      for(const s of [-1,1])for(let i=0;i<6;i++)decor.form(s*(1.98-i*.34),3.64+i*.27,25,.54,.68,.98,0x797986);
+      decor.form(0,5,25,.55,.78,1.13,0xab914e);
+      decor.form(0,5.25,24.4,.26,.26,.09,0x46c9be);
+    }
+    if(decor.idx.length)meshes.push(decor.finish(scene,shared,'wildflowers and masonry'));
+    return {meshes,mat,trees};
+  }
+  let last='';
+  const pending=new Map<string,[number,number]>();
+  function loadOne(){
+    const first=pending.entries().next().value;
+    if(!first)return;
+    const [key,[a,b]]=first;
+    chunks.set(key,build(a*20-150,b*20-150));pending.delete(key);
+  }
+  return {treeMeshes,refresh(x:number,z:number){
+    const i=Math.floor((x+150)/20),j=Math.floor((z+150)/20);
+    // Keep only nearby chunks active. The next ring is prebuilt for camera travel.
+    if(last===i+','+j){loadOne();return;}
+    pending.clear();
+    last=i+','+j;
+    const keep=new Set<string>();
+    for(let a=Math.max(0,i-2);a<=Math.min(14,i+2);a++)for(let b=Math.max(0,j-2);b<=Math.min(14,j+2);b++){
+      const key=a+','+b;keep.add(key);
+      if(!chunks.has(key)){
+        if(Math.abs(i-a)<=1 && Math.abs(j-b)<=1)chunks.set(key,build(a*20-150,b*20-150));
+        else if(b>=j-1)pending.set(key,[a,b]);
+      }
+      const c=chunks.get(key);
+      if(c)for(const m of c.meshes)m.setEnabled(b>=j-1);
+    }
+    for(const [key,c] of chunks)if(!keep.has(key)){
+      for(const t of c.trees)treeMeshes.delete(t);
+      for(const m of c.meshes)m.dispose();
+      c.mat.dispose(false,true);chunks.delete(key);
+    }
+  }};
+}
