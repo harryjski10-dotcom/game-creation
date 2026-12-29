@@ -66,7 +66,7 @@ export function createMovementScene(engine: Engine) {
   const offset=()=>gates.inside?arenaX:0;
   function relocate(m:Movement,z:number){
     movement=m;m.reset();m.position.z=z;m.previous={...m.position};
-    inspect=false;collisionX=Infinity;snap();
+    closeView=false;collisionX=Infinity;snap();
   }
   let collisionX=Infinity,collisionZ=Infinity;
   function refreshColliders(){
@@ -77,13 +77,21 @@ export function createMovementScene(engine: Engine) {
   }
   refreshColliders();
   const follow=new Vector3(SPAWN.x,SPAWN.y+.8,SPAWN.z);
-  let inspect=false;
+  let closeView=false;
   let yaw=0;
+  // Preserve the elevated main angle. Close view trails the rendered facing,
+  // leaving movement and gate directions in their original world coordinates.
+  const placeCamera=(gateScale:number)=>{
+    const back=(closeView?11.2:15.8)*gateScale;
+    const heading=closeView?yaw:0;
+    camera.position.copyFrom(follow).addInPlaceFromFloats(
+      -Math.sin(heading)*back,(closeView?8.45:13.9)*gateScale,-Math.cos(heading)*back);
+    camera.setTarget(follow);
+  };
   const snap=()=>{
     follow.set(movement.position.x+offset(),movement.position.y+.8,movement.position.z);
-    camera.position.copyFrom(follow).addInPlaceFromFloats(0,11.8,-13.4);
-    camera.setTarget(follow);
     yaw=movement.facing;
+    placeCamera(1);
   };
   snap();
   return {
@@ -97,7 +105,7 @@ export function createMovementScene(engine: Engine) {
         gates.victorious();
       }
     },
-    toggleView(){inspect=!inspect;},
+    toggleView(){closeView=!closeView;},
     update(dt:number,input:Intent){
       if(input.reset){gates.reset();relocate(valley,SPAWN.z);}
       if(!gates.inside)refreshColliders();
@@ -130,15 +138,11 @@ export function createMovementScene(engine: Engine) {
       follow.x+=(p.x-follow.x)*blend;follow.y+=(p.y+.8-follow.y)*blend;follow.z+=(p.z-follow.z)*blend;
       const gateDistance=Math.hypot(p.x-offset(),p.z-(gates.inside?exitZ:north));
       const zoom=1+.29*Math.min(1,Math.max(0,(18-gateDistance)/10));
-      camera.position.copyFrom(follow).addInPlaceFromFloats(0,11*zoom+.8,-13.4*zoom);
-      if(inspect){
-        camera.position.set(p.x+2.1,p.y+1.38,p.z+3.43);
-        camera.setTarget(new Vector3(p.x,p.y+1.13,p.z));
-      }else camera.setTarget(follow);
-      if(!gates.inside)forest.refresh(p.x,p.z);
+      placeCamera(zoom);
+      if(!gates.inside)forest.refresh(p.x,p.z,closeView);
       sun.position.set(p.x+15,p.y+26,p.z-13);
       for(const [shape,mesh] of forest.treeMeshes){
-        if(Math.abs(shape.x-p.x)>12 || Math.abs(shape.z-p.z)>18){mesh.visibility=1;continue;}
+        if(Math.abs(shape.x-p.x)>(closeView?22:12) || Math.abs(shape.z-p.z)>27){mesh.visibility=1;continue;}
         const o=(shape.style==='pine'||shape.style==='oak')?{...shape,width:shape.height*.58,depth:shape.height*.58}:shape;
         // Layered roof boards compound opacity. Fade the house and sails together.
         const house=shape.style==='lodge'||shape.style==='mill';

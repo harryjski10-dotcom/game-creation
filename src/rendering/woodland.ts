@@ -359,21 +359,22 @@ export function woodland(scene:Scene,world:ReturnType<typeof grove>){
       rotor.visibility=body.visibility;
       if(rotor.isEnabled())rotor.rotation.z+=Math.min(.1,dt)*.32;
     }
-  },refresh(x:number,z:number){
+  },refresh(x:number,z:number,allDirections=false){
     const i=Math.floor((x+150)/20),j=Math.floor((z+150)/20);
     // Keep only nearby chunks active. The next ring is prebuilt for camera travel.
-    if(last===i+','+j){loadOne();return;}
+    const region=i+','+j+','+allDirections;
+    if(last===region){loadOne();return;}
     pending.clear();
-    last=i+','+j;
+    last=region;
     const keep=new Set<string>();
     for(let a=Math.max(0,i-2);a<=Math.min(14,i+2);a++)for(let b=Math.max(0,j-2);b<=Math.min(14,j+2);b++){
       const key=a+','+b;keep.add(key);
       if(!chunks.has(key)){
         if(Math.abs(i-a)<=1 && Math.abs(j-b)<=1)chunks.set(key,build(a*20-150,b*20-150));
-        else if(b>=j-1)pending.set(key,[a,b]);
+        else if(allDirections||b>=j-1)pending.set(key,[a,b]);
       }
       const c=chunks.get(key);
-      if(c)for(const m of c.meshes)m.setEnabled(b>=j-1);
+      if(c)for(const m of c.meshes)m.setEnabled(allDirections||b>=j-1);
     }
     for(const [key,c] of chunks)if(!keep.has(key)){
       for(const t of c.trees)treeMeshes.delete(t);
