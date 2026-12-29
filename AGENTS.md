@@ -1,0 +1,7 @@
+# ASHWROUGHT / Game Creation
+- Read ASHWROUGHT-Master-Specification.md and the numbered task for each phase. Respect approved scope and review gates.
+- Original single-player medieval fantasy roguelite, browser first; Babylon.js, TypeScript, Vite. No user-local installation, Blender, multiplayer, or backend in the vertical slice.
+- Old SHIFT prototype is unrelated. Never use protected music, copied game assets, or unlicensed textures. Track original asset provenance and dependency licenses.
+- Use remote npm workflow with pinned dependencies and committed lockfile. Add approved libraries only at their relevant phase after compatibility tests.
+- Keep simulation separated from rendering/UI; bounded timestep, responsive input, pooled entities and measured performance when gameplay arrives.
+- Run typecheck, tests and production build for each phase. Browser QA if available; report limitations honestly. Keep changes on a review branch. Do not merge or deploy unapproved changes.

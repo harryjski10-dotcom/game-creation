@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#151515" />
+    <title>ASHWROUGHT — Engine test</title>
+  </head>
+  <body>
+    <main id="app">
+      <canvas id="game-canvas" aria-label="ASHWROUGHT 3D technical test" tabindex="0"></canvas>
+      <header class="hud">
+        <h1>ASHWROUGHT</h1>
+        <p id="status" role="status" aria-live="polite">Initialising renderer…</p>
+      </header>
+      <p class="notice">Task 001 · Technical scene · Not final game art</p>
+      <section id="error" hidden role="alert" aria-labelledby="error-title" class="error-card">
+        <h2 id="error-title">Unable to start the 3D renderer</h2>
+        <p id="error-detail"></p>
+        <p>Check that WebGL is enabled in a supported desktop browser, then refresh.</p>
+      </section>
+      <noscript><p class="error-card">JavaScript is required to run ASHWROUGHT.</p></noscript>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

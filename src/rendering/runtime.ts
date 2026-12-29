@@ -1,0 +1,88 @@
+import { Engine } from '@babylonjs/core/Engines/engine';
+import { FixedStepClock } from '../core/fixed-step';
+import { RuntimeLifecycle } from '../core/lifecycle';
+import { createSmokeScene } from './smoke-scene';
+
+type Hooks = { status: (message: string) => void; error: (message: string) => void };
+
+export class GameRuntime {
+  private readonly engine: Engine;
+  private readonly content: ReturnType<typeof createSmokeScene>;
+  private readonly clock = new FixedStepClock();
+  private readonly lifecycle = new RuntimeLifecycle();
+  private readonly hooks: Hooks;
+  private lastFrame: number | null = null;
+
+  constructor(canvas: HTMLCanvasElement, hooks: Hooks) {
+    this.hooks = hooks;
+    if (!Engine.isSupported()) throw new Error('WebGL is unavailable on this browser or device.');
+    const engine = new Engine(canvas, true, { preserveDrawingBuffer: false, stencil: true });
+    this.engine = engine;
+    try {
+      this.content = createSmokeScene(engine);
+    } catch (error) {
+      engine.dispose();
+      throw error;
+    }
+    window.addEventListener('resize', this.resize);
+    document.addEventListener('visibilitychange', this.visibility);
+    window.addEventListener('pagehide', this.pagehide);
+    window.addEventListener('pageshow', this.visibility);
+  }
+
+  private readonly frame = (): void => {
+    const now = performance.now();
+    const dt = this.lastFrame === null ? 0 : (now - this.lastFrame) / 1000;
+    this.lastFrame = now;
+    try {
+      this.clock.advance(dt, (step) => this.content.update(step));
+      this.content.scene.render();
+    } catch (error) {
+      this.dispose();
+      this.hooks.error(error instanceof Error ? error.message : 'Rendering failed.');
+    }
+  };
+
+  private readonly resize = (): void => {
+    if (this.lifecycle.state !== 'disposed') this.engine.resize();
+  };
+
+  private readonly visibility = (): void => {
+    if (document.hidden) this.pause();
+    else this.start();
+  };
+
+  private readonly pagehide = (event: PageTransitionEvent): void => {
+    if (event.persisted) this.pause();
+    else this.dispose();
+  };
+
+  start(): void {
+    if (document.hidden || !this.lifecycle.start()) return;
+    this.lastFrame = null;
+    this.clock.reset();
+    this.resize();
+    this.engine.runRenderLoop(this.frame);
+    this.hooks.status('Renderer active · Technical engine test');
+  }
+
+  pause(): void {
+    if (!this.lifecycle.pause()) return;
+    this.engine.stopRenderLoop(this.frame);
+    this.lastFrame = null;
+    this.clock.reset();
+    this.hooks.status('Renderer paused');
+  }
+
+  dispose(): void {
+    if (!this.lifecycle.dispose()) return;
+    this.engine.stopRenderLoop(this.frame);
+    window.removeEventListener('resize', this.resize);
+    document.removeEventListener('visibilitychange', this.visibility);
+    window.removeEventListener('pagehide', this.pagehide);
+    window.removeEventListener('pageshow', this.visibility);
+    this.clock.reset();
+    this.content.scene.dispose();
+    this.engine.dispose();
+  }
+}
