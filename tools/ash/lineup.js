@@ -23,7 +23,7 @@ const rim=new DirectionalLight('edge',new Vector3(.75,-.2,1),scene)
 rim.diffuse=new Color3(.43,.74,.97);rim.intensity=1
 const hero=createIronclad(scene);hero.update(new Movement(),0,true)
 const figs=[...kinds.map(k=>enemyRig(scene,k)),hero]
-const sizes=[1.23,2.97,1.94,1.42,1.405,1.77,1.74,2.1]
+const sizes=[1.33,3.09,2.04,1.47,1.47,1.89,1.87,2.1]
 const names=[...kinds,'Ironclad']
 const actions=['Pack rush  /  Knife cut','Heavy stride  /  Ground slam','Backstep  /  Thorn arrow','Line charge  /  Tusk ram','Hover  /  Rally pulse','Waddle  /  Spore cloud','Flank  /  Twin lunge','Player  /  Scale reference']
 figs.forEach((f,i)=>{f.root.rotation.y=[-.41,.34,-.48,-.87,.35,-.37,.33,-.36][i]})
@@ -59,7 +59,7 @@ async function draw(){
    const x=66+i%4*572,y=134+Math.floor(i/4)*560
    halo(x+275,y+213,310);ctx.fillRect(x,y,550,536)
    text(i===7?'REF':'0'+(i+1),x+22,y+38,'bold 21px monospace','#d8b476')
-   render(i,x+275,406,[1.59,3.4,2.34,2.78,1.78,2.18,2.15,2.38][i],y+386)
+   render(i,x+275,406,[1.65,3.57,2.43,2.78,1.85,2.29,2.29,2.38][i],y+386)
    text(names[i],x+275,y+449,'bold 44px Georgia','#f4ead2','center')
    text(actions[i],x+275,y+493,'25px sans-serif','#b0c9c5','center')
  }
