@@ -5,3 +5,4 @@
 - Use remote npm workflow with pinned dependencies and committed lockfile. Add approved libraries only at their relevant phase after compatibility tests.
 - Keep simulation separated from rendering/UI; bounded timestep, responsive input, pooled entities and measured performance when gameplay arrives.
 - Run typecheck, tests and production build for each phase. Browser QA if available; report limitations honestly. Keep changes on a review branch. Do not merge or deploy unapproved changes.
+- For development diagnostics read docs/TOOLKIT.md and tools/ash/AGENTS.md. Check docs/CANDIDATES.md before recommending dependencies. Use the isolated lab for visual work. Never ship lab files or silently install missing tools.
