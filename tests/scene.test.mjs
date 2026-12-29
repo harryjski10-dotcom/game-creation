@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createServer } from 'vite';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine.js';
 test('headless Babylon scene renders, follows player, resets and checks occluders',async()=>{
- const host=await createServer({server:{middlewareMode:true},appType:'custom'});
+ const host=await createServer({server:{middlewareMode:true,hmr:false},appType:'custom'});
  const engine=new NullEngine({renderWidth:640,renderHeight:480});
  try {
    const {createMovementScene,obstructsCamera}=await host.ssrLoadModule('/src/rendering/movement-scene.ts');
@@ -28,7 +28,7 @@ test('headless Babylon scene renders, follows player, resets and checks occluder
 });
 
 test('Ironclad animates independently of collision and switches between elevated and trailing cameras',async()=>{
- const host=await createServer({server:{middlewareMode:true},appType:'custom'});
+ const host=await createServer({server:{middlewareMode:true,hmr:false},appType:'custom'});
  const engine=new NullEngine();
  try {
    const {createMovementScene}=await host.ssrLoadModule('/src/rendering/movement-scene.ts');
@@ -75,7 +75,7 @@ test('Ironclad animates independently of collision and switches between elevated
 });
 
 test('mill clears the player sightline, turns its sails and releases the rotor on unload',async()=>{
- const host=await createServer({server:{middlewareMode:true},appType:'custom'});
+ const host=await createServer({server:{middlewareMode:true,hmr:false},appType:'custom'});
  const engine=new NullEngine()
  try {
   const {createMovementScene}=await host.ssrLoadModule('/src/rendering/movement-scene.ts')
@@ -97,4 +97,21 @@ test('mill clears the player sightline, turns its sails and releases the rotor o
    assert.ok(sails.isDisposed())
   }finally{game.scene.dispose()}
  }finally{engine.dispose();await host.close()}
+})
+
+test('swarm preview is isolated, spawns seven types and resets without touching the gate',async()=>{
+ const host=await createServer({server:{middlewareMode:true,hmr:false},appType:'custom'});
+ const engine=new NullEngine({renderWidth:640,renderHeight:480});
+ try{
+  const {createMovementScene}=await host.ssrLoadModule('/src/rendering/movement-scene.ts');
+  const g=createMovementScene(engine),idle={x:0,z:0,sprint:false,jump:false,dash:false};
+  assert.equal(g.swarmActive,false);
+  g.toggleSwarm();g.update(1/60,idle);g.render(1,1/60);
+  assert.equal(g.swarmActive,true);assert.equal(g.swarmCount,7);
+  assert.equal(g.gates.stage,'sealed');
+  g.toggleSwarm();assert.equal(g.swarmCount,0);
+  g.toggleSwarm();g.update(1/60,idle);
+  g.update(1/60,{...idle,reset:true});assert.equal(g.swarmActive,false);
+  assert.equal(g.gates.stage,'sealed');g.scene.dispose();
+ }finally{engine.dispose();await host.close();}
 })

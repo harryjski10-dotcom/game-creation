@@ -21,7 +21,7 @@ export class EnemyMotion {
   private stun=0
   constructor(readonly kind:Enemy,public x=0,public z=0,readonly side:1|-1=1){}
   private start(phase:Phase){this.phase=phase;this.elapsed=0}
-  tick(dt:number,targetX:number,targetZ:number,blocked=false){
+  tick(dt:number,targetX:number,targetZ:number,blocked=false,route?:{x:number,z:number},canAttack=true){
     const k=this.kind,p=profiles[k]
     const dx=targetX-this.x,dz=targetZ-this.z,d=Math.hypot(dx,dz)
     this.elapsed+=dt
@@ -37,8 +37,12 @@ export class EnemyMotion {
         if(k==='Thornstalker'&&d<8){forward=d<5?-.8:0;lateral=.56}
         if(k==='Blightwisp'&&d<7){forward=d>5?.5:0;lateral=.85}
         const delay=k==='Duskfang'?.53:k==='Blightwisp'?.9:k==='Thornstalker'?.48:0
-        if(d<=p.range&&this.elapsed>=delay){
+        if(canAttack&&d<=p.range&&this.elapsed>=delay){
           this.start('prepare');forward=lateral=0
+        }
+        if(route&&forward>0){
+          const rx=route.x-this.x,rz=route.z-this.z
+          if(Math.hypot(rx,rz)>.05)this.yaw=Math.atan2(rx,rz)
         }
         this.walk=blocked?0:Math.hypot(forward,lateral)
         forward=blocked?0:forward*p.speed

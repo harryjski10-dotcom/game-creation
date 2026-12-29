@@ -11,8 +11,10 @@ import { createIronclad } from './ironclad';
 import '@babylonjs/core/Rendering/depthRendererSceneComponent';
 import '@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent';
 import { ShadowGenerator } from '@babylonjs/core/Lights/Shadows/shadowGenerator';
-import { grove, radius } from '../gameplay/eldergrove';
+import { grove, radius, inland, randomStream } from '../gameplay/eldergrove';
 import { woodland } from './woodland';
+import {Swarm} from '../gameplay/swarm';
+import {createSwarmView} from './swarm-view';
 import { SPAWN } from '../gameplay/course';
 import type { Box } from '../gameplay/course';
 import { Movement, HEAVY } from '../gameplay/movement';
@@ -62,10 +64,19 @@ export function createMovementScene(engine: Engine) {
   const valley=new Movement(HEAVY,nearby,radius,world.floor);
   const arena=new Movement(HEAVY,[],arenaRadius);
   const gates=new Gates(), drawGates=gateways(scene);
+  let swarm:Swarm|undefined;
+  let swarmView:ReturnType<typeof createSwarmView>|undefined;
+  function clearSwarm(){swarm?.clear();swarm=undefined;swarmView?.clear();}
+  function toggleSwarm(){
+    if(swarm){clearSwarm();return;}
+    if(gates.inside||gates.stage!=='sealed')return;
+    swarm=new Swarm(world.floor,world.props,inland,randomStream(314159));
+    swarmView??=createSwarmView(scene);
+  }
   let movement=valley;
   const offset=()=>gates.inside?arenaX:0;
   function relocate(m:Movement,z:number){
-    movement=m;m.reset();m.position.z=z;m.previous={...m.position};
+    clearSwarm();movement=m;m.reset();m.position.z=z;m.previous={...m.position};
     closeView=false;collisionX=Infinity;snap();
   }
   let collisionX=Infinity,collisionZ=Infinity;
@@ -95,7 +106,7 @@ export function createMovementScene(engine: Engine) {
   };
   snap();
   return {
-    scene,gates,get movement(){return movement;},
+    scene,gates,get movement(){return movement;},toggleSwarm,get swarmCount(){return swarm?.actors.length??0;},get swarmActive(){return !!swarm;},
     preview(){
       if(gates.stage==='sealed'){
         if(Math.hypot(movement.position.x,movement.position.z-north)>14)relocate(valley,north-7);
@@ -125,6 +136,8 @@ export function createMovementScene(engine: Engine) {
       }
       gates.step(dt,pos.x,movement.previous.z,pos.z);
       if(!inside&&gates.inside)relocate(arena,-22);
+      if(gates.stage!=='sealed'&&swarm)clearSwarm();
+      swarm?.step(dt,pos);
       rig.update(movement,dt,input.reset);
       if(input.reset) snap();
     },
@@ -153,6 +166,7 @@ export function createMovementScene(engine: Engine) {
         if(mesh.visibility>.995)mesh.visibility=1;
       }
       if(!gates.inside)forest.animate(dt);
+      if(swarm)swarmView?.render(swarm,alpha,dt,p.x,p.z);
       scene.render();
     },
   };

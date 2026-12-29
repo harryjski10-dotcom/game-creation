@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {createServer} from 'vite'
 import {NullEngine} from '@babylonjs/core/Engines/nullEngine.js'
 import {Scene} from '@babylonjs/core/scene.js'
-const host=await createServer({server:{middlewareMode:true},appType:'custom'})
+const host=await createServer({server:{middlewareMode:true,hmr:false},appType:'custom'})
 after(()=>host.close())
 const {enemyRig,kinds}=await host.ssrLoadModule('/src/rendering/enemies.ts')
 const {EnemyMotion,profiles}=await host.ssrLoadModule('/src/gameplay/enemy-behavior.ts')
@@ -18,7 +18,7 @@ test('seven different silhouettes use shared geometry and independent joints',()
    sizes.add(size.asArray().map(v=>v.toFixed(2)).join(','))
    const m=a.root.getChildMeshes(),n=b.root.getChildMeshes()
    assert.ok(m.length>=3)
-   a.pose(1,0,1,0)
+   a.pose(1,1,1,0)
    assert.ok(m.some((mesh,i)=>!mesh.rotation.equals(n[i].rotation)))
    m.forEach((mesh,i)=>assert.equal(mesh.sourceMesh,n[i].sourceMesh))
    a.root.dispose();assert.ok(!n[0].isDisposed());b.root.dispose()

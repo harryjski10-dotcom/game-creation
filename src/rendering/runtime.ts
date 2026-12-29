@@ -22,6 +22,7 @@ export class GameRuntime {
   private readonly place = document.querySelector<HTMLElement>('#place');
   private readonly speed = document.querySelector<HTMLElement>('#speed');
   private readonly dash = document.querySelector<HTMLElement>('#dash-status');
+  private readonly crowd = document.querySelector<HTMLElement>('#swarm-status');
 
   constructor(canvas: HTMLCanvasElement, hooks: Hooks) {
     this.hooks = hooks;
@@ -63,6 +64,7 @@ export class GameRuntime {
         stage==='exit'?'Walk north through the turquoise gate':'Realm complete · Preview ends here · R to reset';
       if(this.place && this.place.textContent!==name)this.place.textContent=name;
       if(this.speed) this.speed.textContent = Math.hypot(m.velocity.x,m.velocity.z).toFixed(1)+' m/s';
+      if(this.crowd)this.crowd.textContent=this.content.swarmActive?String(this.content.swarmCount):'Off';
       if(this.dash) this.dash.textContent = m.cooldown>0 ? m.cooldown.toFixed(1)+'s' : 'Ready';
     } catch (error) {
       this.dispose();
@@ -73,6 +75,7 @@ export class GameRuntime {
   private readonly view = (event: KeyboardEvent): void => {
     if(event.target===this.selector)return;
     if(event.code==='KeyG' && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey)this.content.preview();
+    if(event.code==='KeyH' && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey) this.content.toggleSwarm();
     if(event.code==='KeyC' && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey) this.content.toggleView();
   };
 

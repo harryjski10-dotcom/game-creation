@@ -386,17 +386,16 @@ export function enemyRig(scene:Scene,k:Kind){
     const bob=k==='Blightwisp'?.103*Math.sin(beat*.75):.016*Math.sin(t*3)+.05*walk*Math.abs(Math.sin(beat))
     for(const {mesh,name,sign} of pieces){
       const body=name==='body',arm=name.startsWith('arm')
-      mesh.position.y=model!.parts[name]!.position.y+bob
+      mesh.position.y=model!.parts[name]!.position.y+bob-wind*(k==='Sporekeeper'?.12:.035)
       mesh.rotation.x=body?0:Math.sin(beat)*sign*walk*(arm?-.49:.58)
       mesh.rotation.z=0
       if(body){
-        mesh.position.y-=wind*(k==='Sporekeeper'?.24:.065)
-        mesh.rotation.x=(k==='Ruinboar'?.24:.079)*wind-.04*strike
+        mesh.rotation.x=0
       }else if(arm){
         if(k==='Blightwisp')mesh.rotation.z=sign*(.35*Math.sin(beat)+wind-.72*strike)
         else if(k==='Barkbound')mesh.rotation.x+=-2.4*wind-.75*strike
         else if(k==='Duskfang')mesh.rotation.z=sign*(wind-.82*strike)
-        else if(k==='Thornstalker')mesh.rotation.x=-.15*wind+.19*strike
+        else if(k==='Thornstalker')mesh.rotation.x=0
         else if(k==='Sporekeeper')mesh.rotation.z=sign*(1.31*strike-.16*wind)
         else if(k==='Hollowling'&&sign>0)mesh.rotation.x+=-1.6*wind-.4*strike
       }

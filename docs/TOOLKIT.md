@@ -55,3 +55,7 @@ These four pinned packages are isolated in tools/author. Run only in the develop
 - Babylon 9.40.0 NGE, NME and NPE match the engine. Use check.mjs as the stdio client pattern. Use tools/list for schemas and work on local geometry, material or particle graphs. The smoke test creates and describes one empty graph per tool. Export and validate real graphs separately before gameplay integration.
 - Sculta 0.6.0 produces a bevelled masonry block in a temporary directory. Reuse the local CLI for hard-surface studies. Confirm GLB dimensions, scale, materials and licence before importing. The buildings use the game's existing procedural renderer. The test GLB is not shipped.
 - No API keys, subscription services or background daemons. To disable these checks omit the authoring step. Remove only the isolated tools/author/node_modules directory to reclaim space. Do not alter the game lockfile.
+
+## Stage 5 character authoring and crowds
+
+See [Character workflow](CHARACTER-WORKFLOW.md) for the approved remote Blender and isolated GLB toolchain. See [Stage 5 swarm preview](STAGE-5-SWARM.md) for the opt-in swarm prototype and checks. Neither the Blender toolchain nor GLB loader is a runtime requirement.
