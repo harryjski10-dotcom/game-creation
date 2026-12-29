@@ -54,3 +54,17 @@ Rig creatures with transform hierarchies first. For imported skeletons evaluate 
 ## Dependency and security boundary
 
 Checked local package metadata. Babylon core 9.40.0 and FastNoise Lite 1.1.1 declare no direct runtime dependencies. Development uses TypeScript 5.9.3 and Vite 8.4.6. Host Playwright 1.62.1 uses playwright-core, outside the game lockfile. It is above the fixed version for [GHSA-7mvr-c777-76hp](https://github.com/advisories/GHSA-7mvr-c777-76hp). No blanket vulnerability clearance. For any subsequent addition check ownership, current maintenance, precise release, licence and notices, lockfile changes, postinstall hooks, runtime network calls and advisories. Obtain approval before installing. Prove standalone benefit and rollback before integration. Do not give an MCP server credentials or unrestricted execution.
+
+### Character authoring follow-up
+
+The user identified five tools for future character modelling. Keep the browser game and the authoring environment separate. No third-party code was installed in this follow-up.
+
+| Tool | Recommendation |
+|---|---|
+| [MCP for Blender](https://github.com/ahujasid/mcp-for-blender) | Optional bridge for an interactive Blender session; review the add-on, permissions and scripts before enabling. Direct background Blender Python is sufficient for an isolated authoring experiment. |
+| [Blender Skills](https://github.com/EL4CTEO/blender-skills) | High-priority reference for modelling, UVs, rigging, export and QA. Current README targets Blender 5.2/5.3; existing remote 4.3.2 needs version-specific API checks. Review and pin the relevant skills before use. |
+| [AutoRemesher](https://github.com/huxingyi/autoremesher) | Optional quad retopology tool. Test only for heavy meshes. Compare Blender native remeshing first; inspect edge loops and bending around shoulders, hips, knees and elbows. |
+| [xatlas](https://github.com/jpcy/xatlas) | Optional MIT UV unwrapping and packing library. Blender native UV tools are the first option; consider xatlas for repeatable atlas generation. |
+| [meshoptimizer](https://github.com/zeux/meshoptimizer) | Prioritise offline GLB optimisation once imported assets exist. Check silhouette, scale, bones, animation and loading before enabling compression. |
+
+Verified in the existing remote environment: Blender 4.3.2 is available, and exported an uncompressed test cube as GLB using factory settings and disabled autoexec. Draco compression was unavailable in that test. Babylon animated import, external add-ons, and revised character rigs are not verified. Do not replace the seven approved V3 models automatically or add paid services. First review one original skinned prototype with the approved art direction, then evaluate game-sized render, joint deformation, UVs, and browser loading.

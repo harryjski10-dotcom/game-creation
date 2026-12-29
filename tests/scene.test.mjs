@@ -27,7 +27,7 @@ test('headless Babylon scene renders, follows player, resets and checks occluder
  } finally {engine.dispose();await host.close();}
 });
 
-test('Ironclad animates independently of collision and switches inspection view',async()=>{
+test('Ironclad animates independently of collision and switches between elevated and trailing cameras',async()=>{
  const host=await createServer({server:{middlewareMode:true},appType:'custom'});
  const engine=new NullEngine();
  try {
@@ -47,9 +47,20 @@ test('Ironclad animates independently of collision and switches inspection view'
      assert.equal(game.scene.meshes.filter(m=>m.name==='visor flute').length,7);
      assert.equal(game.scene.meshes.filter(m=>m.name==='swept plume').length,3);
      const start={...game.movement.position};
-     game.toggleView();step();assert.ok(camera.position.z>start.z);
+     const main=camera.position.clone();
+     assert.ok(start.z-main.z>13.4 && main.y-start.y>12);
+     game.toggleView();step();
+     assert.ok(camera.position.z<start.z && start.z-camera.position.z<13.4);
+     assert.ok(camera.position.y<main.y && camera.position.y>start.y+6);
+     assert.ok(Math.abs(camera.position.x-start.x)<.001);
      assert.deepEqual(game.movement.position,start);
-     game.toggleView();step();assert.ok(camera.position.z<start.z);
+     game.toggleView();step();assert.ok(camera.position.equalsWithEpsilon(main,.001));
+     game.toggleView();
+     for(let i=0;i<50;i++)step({x:1});
+     assert.ok(camera.position.x<game.movement.position.x-9);
+     for(let i=0;i<50;i++)step({z:-1});
+     assert.ok(camera.position.z>game.movement.position.z+9);
+     step({reset:true});assert.ok(camera.position.equalsWithEpsilon(main,.001));
      for(let i=0;i<25;i++)step({z:1,sprint:true});
      assert.ok(Math.abs(legs[0].rotation.x-legs[1].rotation.x)>.05);
      step({jump:true});assert.ok(!game.movement.grounded);
