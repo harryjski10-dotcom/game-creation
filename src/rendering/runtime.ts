@@ -101,7 +101,7 @@ export class GameRuntime {
     this.clock.reset();
     this.resize();
     this.engine.runRenderLoop(this.frame);
-    this.hooks.status('Movement course · Ironclad test');
+    this.hooks.status('Eldergrove · Ironclad');
   }
 
   pause(): void {

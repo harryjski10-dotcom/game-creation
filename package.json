@@ -3,7 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "engines": {"node": ">=24"},
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
     "dev": "vite",
     "typecheck": "tsc --noEmit",
@@ -11,6 +13,12 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview"
   },
-  "dependencies": {"@babylonjs/core": "9.40.0"},
-  "devDependencies": {"typescript": "5.9.3", "vite": "8.4.6"}
+  "dependencies": {
+    "@babylonjs/core": "9.40.0",
+    "fastnoise-lite": "1.1.1"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3",
+    "vite": "8.4.6"
+  }
 }

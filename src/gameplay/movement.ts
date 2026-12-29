@@ -39,7 +39,9 @@ export class Movement {
   readonly profile: MovementProfile;
   readonly obstacles: readonly Box[];
   readonly radius: number;
-  constructor(profile: MovementProfile = BALANCED, obstacles: readonly Box[] = COURSE, radius = COURSE_RADIUS) {
+  readonly floor:(x:number,z:number)=>number;
+  constructor(profile: MovementProfile = BALANCED, obstacles: readonly Box[] = COURSE, radius = COURSE_RADIUS, floor:(x:number,z:number)=>number=()=>0) {
+    this.floor=floor;
     this.profile=profile;this.obstacles=obstacles;this.radius=radius;
   }
   reset() {
@@ -111,8 +113,10 @@ export class Movement {
   private vertical(delta:number) {
     const p=this.position, start=p.y;
     let end=start+delta;
+    const floor=this.floor(p.x,p.z);
+    const walking=this.grounded && Math.abs(start-this.floor(this.previous.x,this.previous.z))<EPS;
     this.grounded=false;
-    if(delta<=0 && end<=0) {end=0;this.grounded=true;}
+    if(delta<=0 && (end<=floor || (walking && start-floor<.28))) {end=floor;this.grounded=true;}
     for(const box of this.obstacles) {
       if(!overlap(p.x-PLAYER_RADIUS,p.x+PLAYER_RADIUS,box.x-box.width/2,box.x+box.width/2) ||
          !overlap(p.z-PLAYER_RADIUS,p.z+PLAYER_RADIUS,box.z-box.depth/2,box.z+box.depth/2)) continue;

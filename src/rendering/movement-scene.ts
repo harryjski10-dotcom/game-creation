@@ -5,15 +5,13 @@ import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
 import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
-import { CreateGround } from '@babylonjs/core/Meshes/Builders/groundBuilder';
-import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
 import { createIronclad } from './ironclad';
-import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
-import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import '@babylonjs/core/Rendering/depthRendererSceneComponent';
 import '@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent';
 import { ShadowGenerator } from '@babylonjs/core/Lights/Shadows/shadowGenerator';
-import { COURSE, COURSE_RADIUS, SPAWN } from '../gameplay/course';
+import { grove, radius } from '../gameplay/eldergrove';
+import { woodland } from './woodland';
+import { SPAWN } from '../gameplay/course';
 import type { Box } from '../gameplay/course';
 import { Movement, HEAVY } from '../gameplay/movement';
 import type { Intent, Position } from '../gameplay/movement';
@@ -38,7 +36,6 @@ export function obstructsCamera(a: Position, b: Position, box: Box): boolean {
 
 export function createMovementScene(engine: Engine) {
   const scene=new Scene(engine);
-  scene.clearColor=new Color4(.085,.115,.10,1);
   scene.ambientColor=new Color3(.38,.38,.38);
   const camera=new FreeCamera('elevated-follow',new Vector3(0,13,-23),scene);
   camera.minZ=.1;camera.maxZ=105;camera.fov=.88;
@@ -50,36 +47,25 @@ export function createMovementScene(engine: Engine) {
   const shadow=new ShadowGenerator(1024,sun);
   shadow.usePercentageCloserFiltering=true;
   shadow.bias=.002;shadow.normalBias=.045;
-  const mat=(name:string,hex:string)=>{
-    const m=new StandardMaterial(name,scene);
-    m.diffuseColor=Color3.FromHexString(hex);m.specularColor=Color3.Black();return m;
-  };
-  const grass=mat('grass-test','#476044'), path=mat('path-test','#897456');
-  const stone=mat('stone-test','#797D75'), mossStone=mat('moss-test','#706C55');
-  const trim=mat('trim','#C4A36C');
-  const ground=CreateGround('course-ground',{width:COURSE_RADIUS*2,height:COURSE_RADIUS*2},scene);
-  ground.material=grass;ground.receiveShadows=true;
-  const box=(name:string,x:number,y:number,z:number,w:number,h:number,d:number,material:StandardMaterial,parent?:TransformNode)=>{
-    const m=CreateBox(name,{width:w,height:h,depth:d},scene);
-    if(parent)m.parent=parent;
-    m.position.set(x,y,z);m.material=material;m.receiveShadows=true;return m;
-  };
-  box('road',0,.012,2,3,.025,42,path);
-  for(let i=-20;i<=20;i+=5) box('trail-mark-'+i,0,.033,i,2.65,.019,.10,trim);
-  // Low boundary strips are visual markers of the actual simulation bounds.
-  for(const sign of [-1,1]){
-    box('border-x'+sign,sign*(COURSE_RADIUS-.10),.075,0,.20,.15,COURSE_RADIUS*2,trim);
-    box('border-z'+sign,0,.075,sign*(COURSE_RADIUS-.10),COURSE_RADIUS*2,.15,.20,trim);
-  }
-  const occluders=COURSE.map((o,i)=>{
-    const mesh=box('course-obstacle-'+i,o.x,o.bottom+o.height/2,o.z,o.width,o.height,o.depth,o.kind==='step'?mossStone:stone);
-    shadow.addShadowCaster(mesh);
-    return {o,mesh};
-  });
+  const world=grove(), forest=woodland(scene,world);
+  scene.fogMode=Scene.FOGMODE_LINEAR;
+  scene.fogStart=21;scene.fogEnd=46;
+  scene.fogColor=new Color3(.61,.76,.72);
+  scene.clearColor=new Color4(.61,.76,.72,1);
+  forest.refresh(SPAWN.x,SPAWN.z);
   const rig=createIronclad(scene);
   const player=rig.root;
   for(const mesh of player.getChildMeshes())shadow.addShadowCaster(mesh);
-  const movement=new Movement(HEAVY);
+  const nearby:typeof world.props=[];
+  const movement=new Movement(HEAVY,nearby,radius,world.floor);
+  let collisionX=Infinity,collisionZ=Infinity;
+  function refreshColliders(){
+    const {x,z}=movement.position;
+    if(Math.abs(x-collisionX)<5 && Math.abs(z-collisionZ)<5)return;
+    collisionX=x;collisionZ=z;nearby.length=0;
+    for(const o of world.props)if(Math.abs(o.x-x)<o.width/2+9 && Math.abs(o.z-z)<o.depth/2+9)nearby.push(o);
+  }
+  refreshColliders();
   const follow=new Vector3(SPAWN.x,SPAWN.y+.8,SPAWN.z);
   let inspect=false;
   let yaw=0;
@@ -94,6 +80,7 @@ export function createMovementScene(engine: Engine) {
     scene,movement,
     toggleView(){inspect=!inspect;},
     update(dt:number,input:Intent){
+      refreshColliders();
       movement.update(dt,input);
       rig.update(movement,dt,input.reset);
       if(input.reset) snap();
@@ -110,9 +97,14 @@ export function createMovementScene(engine: Engine) {
         camera.position.set(p.x+2.1,p.y+1.38,p.z+3.43);
         camera.setTarget(new Vector3(p.x,p.y+1.13,p.z));
       }else camera.setTarget(follow);
-      for(const {o,mesh} of occluders){
+      forest.refresh(p.x,p.z);
+      sun.position.set(p.x+15,p.y+26,p.z-13);
+      for(const [shape,mesh] of forest.treeMeshes){
+        if(Math.abs(shape.x-p.x)>12 || Math.abs(shape.z-p.z)>18){mesh.visibility=1;continue;}
+        const o=shape.style==='pine'?{...shape,width:shape.height*.58,depth:shape.height*.58}:shape;
         const target=obstructsCamera(camera.position,{x:p.x,y:p.y+1.1,z:p.z},o)?.23:1;
         mesh.visibility+=(target-mesh.visibility)*blend;
+        if(mesh.visibility>.995)mesh.visibility=1;
       }
       scene.render();
     },
