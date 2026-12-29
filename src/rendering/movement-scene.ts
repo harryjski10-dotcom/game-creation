@@ -41,17 +41,17 @@ export function createMovementScene(engine: Engine) {
   camera.minZ=.1;camera.maxZ=105;camera.fov=.88;
   scene.activeCamera=camera;
   const ambient=new HemisphericLight('sky',new Vector3(0,1,0),scene);
-  ambient.intensity=.75;
+  ambient.intensity=.61;ambient.diffuse=new Color3(.82,.91,1);ambient.groundColor=new Color3(.16,.17,.24);
   const sun=new DirectionalLight('sun',new Vector3(-.55,-1,.45),scene);
-  sun.position.set(15,26,-13);sun.intensity=1.08;sun.diffuse=Color3.FromHexString('#FFE0B0');
-  const shadow=new ShadowGenerator(1024,sun);
-  shadow.usePercentageCloserFiltering=true;
+  sun.position.set(15,26,-13);sun.intensity=.89;sun.diffuse=Color3.FromHexString('#FFE0B0');
+  const shadow=new ShadowGenerator(512,sun);
+  shadow.usePoissonSampling=true;
   shadow.bias=.002;shadow.normalBias=.045;
   const world=grove(), forest=woodland(scene,world);
   scene.fogMode=Scene.FOGMODE_LINEAR;
-  scene.fogStart=21;scene.fogEnd=46;
-  scene.fogColor=new Color3(.61,.76,.72);
-  scene.clearColor=new Color4(.61,.76,.72,1);
+  scene.fogStart=24;scene.fogEnd=46;
+  scene.fogColor=new Color3(.32,.45,.51);
+  scene.clearColor=new Color4(.32,.45,.51,1);
   forest.refresh(SPAWN.x,SPAWN.z);
   const rig=createIronclad(scene);
   const player=rig.root;
@@ -71,7 +71,7 @@ export function createMovementScene(engine: Engine) {
   let yaw=0;
   const snap=()=>{
     follow.set(movement.position.x,movement.position.y+.8,movement.position.z);
-    camera.position.copyFrom(follow).addInPlaceFromFloats(0,13,-12);
+    camera.position.copyFrom(follow).addInPlaceFromFloats(0,11.8,-13.4);
     camera.setTarget(follow);
     yaw=movement.facing;
   };
@@ -92,7 +92,7 @@ export function createMovementScene(engine: Engine) {
       const delta=Math.atan2(Math.sin(movement.facing-yaw),Math.cos(movement.facing-yaw));
       yaw+=delta*blend;player.rotation.y=yaw;
       follow.x+=(p.x-follow.x)*blend;follow.y+=(p.y+.8-follow.y)*blend;follow.z+=(p.z-follow.z)*blend;
-      camera.position.copyFrom(follow).addInPlaceFromFloats(0,13,-12);
+      camera.position.copyFrom(follow).addInPlaceFromFloats(0,11.8,-13.4);
       if(inspect){
         camera.position.set(p.x+2.1,p.y+1.38,p.z+3.43);
         camera.setTarget(new Vector3(p.x,p.y+1.13,p.z));
@@ -101,7 +101,7 @@ export function createMovementScene(engine: Engine) {
       sun.position.set(p.x+15,p.y+26,p.z-13);
       for(const [shape,mesh] of forest.treeMeshes){
         if(Math.abs(shape.x-p.x)>12 || Math.abs(shape.z-p.z)>18){mesh.visibility=1;continue;}
-        const o=shape.style==='pine'?{...shape,width:shape.height*.58,depth:shape.height*.58}:shape;
+        const o=(shape.style==='pine'||shape.style==='oak')?{...shape,width:shape.height*.58,depth:shape.height*.58}:shape;
         const target=obstructsCamera(camera.position,{x:p.x,y:p.y+1.1,z:p.z},o)?.23:1;
         mesh.visibility+=(target-mesh.visibility)*blend;
         if(mesh.visibility>.995)mesh.visibility=1;

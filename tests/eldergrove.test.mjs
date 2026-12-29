@@ -39,3 +39,18 @@ test('the chapel has a traversable north exit',()=>{
  for(let i=0;i<420;i++)m.update(1/60,{x:0,z:1,sprint:true,jump:false,dash:false});
  assert.ok(m.position.z>40);
 });
+test('planned landmark counts and mountain relief',()=>{
+ const count=type=>world.props.filter(o=>o.style===type).length;
+ assert.equal(count('chest'),18);
+ assert.equal(count('shrine'),4);
+ assert.equal(count('merchant'),2);
+ assert.equal(count('fountain'),3);
+ assert.equal(count('forge'),2);
+ assert.ok(Math.max(...world.heights)>10);
+ for(let z=-149;z<150;z++)for(let x=-149;x<150;x++){
+   if(Math.abs(z)<5)continue;
+   const h=world.ground(x,z);
+   assert.ok(Math.abs(h-world.ground(x+1,z))<.521);
+   assert.ok(Math.abs(h-world.ground(x,z+1))<.521);
+ }
+});
