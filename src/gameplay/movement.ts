@@ -1,0 +1,133 @@
+import { COURSE, COURSE_RADIUS, SPAWN } from './course.ts';
+import type { Box } from './course.ts';
+
+export type Position = { x: number; y: number; z: number };
+export type Intent = { x: number; z: number; sprint: boolean; jump: boolean; dash: boolean; reset?: boolean };
+export type MovementProfile = {
+  speed: number; sprintSpeed: number; acceleration: number; braking: number;
+  airControl: number; jumpSpeed: number; dashSpeed: number; dashDuration: number; dashCooldown: number;
+  knockbackResistance: number; turnRate: number;
+};
+export const BALANCED: MovementProfile = {
+  speed: 7, sprintSpeed: 10, acceleration: 44, braking: 52, airControl: .42,
+  jumpSpeed: 9, dashSpeed: 19, dashDuration: .18, dashCooldown: .95, knockbackResistance: .4, turnRate: 15,
+};
+export const LIGHT: MovementProfile = {...BALANCED,speed:8.3,sprintSpeed:11.8,acceleration:56,airControl:.68,jumpSpeed:10,dashSpeed:22,knockbackResistance:.15,turnRate:20};
+export const HEAVY: MovementProfile = {...BALANCED,speed:5.8,sprintSpeed:8,acceleration:30,airControl:.3,jumpSpeed:7.6,dashSpeed:15,knockbackResistance:.75,turnRate:11};
+export const PLAYER_RADIUS = .44;
+export const PLAYER_HEIGHT = 1.72;
+const GRAVITY = 23;
+const EPS = 1e-6;
+const approach = (from:number,to:number,amount:number) => from + Math.max(-amount, Math.min(amount,to-from));
+const overlap = (a:number,b:number,lo:number,hi:number) => a < hi-EPS && b > lo+EPS;
+const norm = (x:number,z:number) => {
+  const length=Math.hypot(x,z);
+  return length>1 ? {x:x/length,z:z/length} : {x,z};
+};
+
+export class Movement {
+  position: Position = {...SPAWN};
+  previous: Position = {...SPAWN};
+  velocity: Position = {x:0,y:0,z:0};
+  facing = 0;
+  grounded = true;
+  dashRemaining = 0;
+  cooldown = 0;
+  private dashDirection = {x:0,z:1};
+  private coyote = .10;
+  private jumpBuffer = 0;
+  readonly profile: MovementProfile;
+  readonly obstacles: readonly Box[];
+  readonly radius: number;
+  constructor(profile: MovementProfile = BALANCED, obstacles: readonly Box[] = COURSE, radius = COURSE_RADIUS) {
+    this.profile=profile;this.obstacles=obstacles;this.radius=radius;
+  }
+  reset() {
+    this.position={...SPAWN}; this.previous={...SPAWN}; this.velocity={x:0,y:0,z:0};
+    this.facing=0; this.grounded=true; this.dashRemaining=0; this.cooldown=0;
+    this.coyote=.10; this.jumpBuffer=0;
+  }
+  applyKnockback(x:number,z:number) {
+    this.dashRemaining=0;
+    this.velocity.x+=x*(1-this.profile.knockbackResistance);
+    this.velocity.z+=z*(1-this.profile.knockbackResistance);
+  }
+  update(dt:number, input:Intent) {
+    if (input.reset) {this.reset();return;}
+    this.previous={...this.position};
+    const move = norm(input.x,input.z);
+    const moving=Math.hypot(move.x,move.z)>EPS;
+    this.cooldown=Math.max(0,this.cooldown-dt);
+    this.coyote=this.grounded ? .10 : Math.max(0,this.coyote-dt);
+    this.jumpBuffer=input.jump ? .12 : Math.max(0,this.jumpBuffer-dt);
+    if (this.jumpBuffer>0 && this.coyote>0) {
+      this.velocity.y=this.profile.jumpSpeed; this.grounded=false; this.coyote=0; this.jumpBuffer=0;
+    }
+    if (input.dash && this.cooldown<=EPS) {
+      this.dashDirection = moving ? move : {x:Math.sin(this.facing),z:Math.cos(this.facing)};
+      this.dashRemaining=this.profile.dashDuration;
+      this.cooldown=this.profile.dashCooldown;
+    }
+    if (this.dashRemaining>0) {
+      this.velocity.x=this.dashDirection.x*this.profile.dashSpeed;
+      this.velocity.z=this.dashDirection.z*this.profile.dashSpeed;
+      this.facing=Math.atan2(this.dashDirection.x,this.dashDirection.z);
+      this.dashRemaining=Math.max(0,this.dashRemaining-dt);
+    } else {
+      const target = input.sprint ? this.profile.sprintSpeed : this.profile.speed;
+      const rate=(moving?this.profile.acceleration:this.profile.braking)*(this.grounded?1:this.profile.airControl);
+      // Limit the length of the acceleration vector, not each diagonal axis.
+      const dx=move.x*target-this.velocity.x, dz=move.z*target-this.velocity.z;
+      const delta=Math.hypot(dx,dz), ratio=delta>EPS?Math.min(1,rate*dt/delta):0;
+      this.velocity.x+=dx*ratio;this.velocity.z+=dz*ratio;
+      if(moving) {
+        const targetAngle=Math.atan2(move.x,move.z);
+        const diff=Math.atan2(Math.sin(targetAngle-this.facing),Math.cos(targetAngle-this.facing));
+        this.facing+=approach(0,diff,this.profile.turnRate*dt);
+      }
+    }
+    this.moveAxis('x',this.velocity.x*dt);
+    this.moveAxis('z',this.velocity.z*dt);
+    this.velocity.y-=GRAVITY*dt;
+    this.vertical(this.velocity.y*dt);
+  }
+  private moveAxis(axis:'x'|'z', delta:number) {
+    const other=axis==='x'?'z':'x';
+    const p=this.position;
+    const start=p[axis];
+    let end=Math.max(-this.radius+PLAYER_RADIUS,Math.min(this.radius-PLAYER_RADIUS,start+delta));
+    for(const box of this.obstacles) {
+      if(!overlap(p.y,p.y+PLAYER_HEIGHT,box.bottom,box.bottom+box.height)) continue;
+      const half=axis==='x'?box.width/2:box.depth/2;
+      const crossHalf=axis==='x'?box.depth/2:box.width/2;
+      if(!overlap(p[other]-PLAYER_RADIUS,p[other]+PLAYER_RADIUS,box[other]-crossHalf,box[other]+crossHalf)) continue;
+      const lo=box[axis]-half-PLAYER_RADIUS, hi=box[axis]+half+PLAYER_RADIUS;
+      if(delta>0 && start<=lo+EPS && end>lo) end=Math.min(end,lo);
+      if(delta<0 && start>=hi-EPS && end<hi) end=Math.max(end,hi);
+    }
+    p[axis]=end;
+    if(Math.abs(end-start-delta)>EPS) {this.velocity[axis]=0;this.dashRemaining=0;}
+  }
+  private vertical(delta:number) {
+    const p=this.position, start=p.y;
+    let end=start+delta;
+    this.grounded=false;
+    if(delta<=0 && end<=0) {end=0;this.grounded=true;}
+    for(const box of this.obstacles) {
+      if(!overlap(p.x-PLAYER_RADIUS,p.x+PLAYER_RADIUS,box.x-box.width/2,box.x+box.width/2) ||
+         !overlap(p.z-PLAYER_RADIUS,p.z+PLAYER_RADIUS,box.z-box.depth/2,box.z+box.depth/2)) continue;
+      const top=box.bottom+box.height;
+      if(delta<=0 && start>=top-EPS && end<=top){
+        end=Math.max(end,top);this.grounded=true;
+      } else if(delta>0 && start+PLAYER_HEIGHT<=box.bottom+EPS && end+PLAYER_HEIGHT>box.bottom) {
+        end=Math.min(end,box.bottom-PLAYER_HEIGHT);
+      }
+    }
+    if(Math.abs(end-start-delta)>EPS || this.grounded) this.velocity.y=0;
+    p.y=end;
+  }
+  sample(alpha:number):Position {
+    const a=Math.max(0,Math.min(1,alpha));
+    return {x:this.previous.x+(this.position.x-this.previous.x)*a,y:this.previous.y+(this.position.y-this.previous.y)*a,z:this.previous.z+(this.position.z-this.previous.z)*a};
+  }
+}
