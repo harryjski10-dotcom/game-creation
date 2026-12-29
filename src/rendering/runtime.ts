@@ -1,3 +1,4 @@
+import { placeName } from '../gameplay/eldergrove';
 import { modeFrom, preferenceKey, renderSize } from './graphics';
 import { pixelPass } from './pixel-pass';
 import { Engine } from '@babylonjs/core/Engines/engine';
@@ -18,6 +19,7 @@ export class GameRuntime {
   private readonly setPass: ReturnType<typeof pixelPass>;
   private lastFrame: number | null = null;
   private readonly input: KeyboardInput;
+  private readonly place = document.querySelector<HTMLElement>('#place');
   private readonly speed = document.querySelector<HTMLElement>('#speed');
   private readonly dash = document.querySelector<HTMLElement>('#dash-status');
 
@@ -54,6 +56,8 @@ export class GameRuntime {
       const { alpha } = this.clock.advance(dt, (step) => this.content.update(step, this.input.sample()));
       this.content.render(alpha, dt);
       const m=this.content.movement;
+      const name=placeName(m.position.x,m.position.z);
+      if(this.place && this.place.textContent!==name)this.place.textContent=name;
       if(this.speed) this.speed.textContent = Math.hypot(m.velocity.x,m.velocity.z).toFixed(1)+' m/s';
       if(this.dash) this.dash.textContent = m.cooldown>0 ? m.cooldown.toFixed(1)+'s' : 'Ready';
     } catch (error) {

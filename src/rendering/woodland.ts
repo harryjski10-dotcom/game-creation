@@ -6,7 +6,7 @@ import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
-import { bridges, randomStream, seed, trail } from '../gameplay/eldergrove';
+import { bridges, channel, inland, randomStream, seed, trail } from '../gameplay/eldergrove';
 import type { grove, Feature } from '../gameplay/eldergrove';
 
 class Batch {
@@ -89,7 +89,21 @@ export function woodland(scene:Scene,world:ReturnType<typeof grove>){
           }
         }
       }
-    }else if(style==='rock'||style==='cliff'){
+    }else if(style==='cliff'){
+      const span=.88+random()*.59, dx=w*(random()-.5)*.74,dz=d*(random()-.5)*.74;
+      const granite=random()>.45?0x535666:0x656266;
+      b.crown(x,y+h*.14,z,w*1.74,h*1.09,d*1.78,0x343e46,granite,random);
+      const cap=.05+random()*.46,faces=5+Math.floor(random()*4);
+      b.form(x,y+h*.19,z,w*1.46*span,h*.88,d*1.59,granite,cap,faces,dx,dz);
+      if(h>18){
+        const line=.61+random()*.28,ratio=1-line*(1-cap);
+        b.form(x+dx*line,y+h*(.19+.88*line),z+dz*line,w*1.49*span*ratio,h*.89*(1-line),d*1.62*ratio,0xb3c2ca,cap/ratio,faces,dx*(1-line),dz*(1-line));
+      }
+      for(let j=0;j<3;j++){
+        const a=random()*6.28;
+        b.crown(x+w*.64*Math.cos(a),y+h*.13,z+d*.61*Math.sin(a),w*.87,h*(.36+random()*.5),d*.93,0x353f45,h<12?0x535c46:granite,random);
+      }
+    }else if(style==='rock'){
       const base=style==='rock'?0x484957:0x414552;
       b.crown(x,y+h*.25,z,w*1.49,h*1.65,d*1.45,base,0x777985,random);
       b.crown(x-w*.3,y+h*.33,z+d*.19,w*.91,h*1.46,d*.91,0x414351,0x676876,random);
@@ -174,9 +188,10 @@ export function woodland(scene:Scene,world:ReturnType<typeof grove>){
       const x=X+(i+.5)/8,z=Z+(j+.5)/8;
       const dist=trail(x,z)+.17*Math.sin(z*2+x)+rand()*.29;
       const patch=Math.sin(x*1.3+Math.sin(z*2))+Math.cos(z*1.4)+Math.sin(x*.49-z*.67);
-      const bank=Math.abs(z)<4.32+rand()*.32+.28*Math.sin(x*2.2);
+      const bank=Math.abs(z-channel(x))<4.32+rand()*.32+.28*Math.sin(x*2.2);
       const road=dist<1.62+.16*patch, rut=Math.abs(dist-.82)<.19;
-      const meadow=patch>1?0x668443:patch<-.9?0x42663a:0x55753e;
+      const altitude=world.ground(x,z);
+      const meadow=altitude>7.8+patch*.46?0x65685b:altitude>5+patch*.6?0x68713f:patch>1?0x668443:patch<-.9?0x42663a:0x55753e;
       const path=rut?0x816343:dist>1.28?0x78633e:0x96774e;
       const col=bank?0x504f42:road?path:meadow;
       const k=(.88+rand()*.14)*(rand()<.025?1.18:1);
@@ -199,19 +214,21 @@ export function woodland(scene:Scene,world:ReturnType<typeof grove>){
     for(let j=0;j<=20;j++)for(let i=0;i<=20;i++){
       const x=X+i,z=Z+j,k=ground.pos.length/3;
       ground.point(x,world.ground(x,z),z,0xffffff);ground.uv.push(i/20,j/20);
-      if(i&&j)ground.idx.push(k-22,k-21,k-1,k-1,k-21,k);
+      if(i&&j&&inland(x-.5,z-.5))ground.idx.push(k-22,k-21,k-1,k-1,k-21,k);
     }
-    const land=ground.finish(scene,mat,'meadow');land.receiveShadows=true;meshes.push(land);
+    if(ground.idx.length){
+      const land=ground.finish(scene,mat,'meadow');land.receiveShadows=true;meshes.push(land);
+    }
     const inside=(x:number,z:number)=>x>=X&&x<X+20&&z>=Z&&z<Z+20;
     for(const o of world.props)if(inside(o.x,o.z)&&o.style!=='water'){
-      if(['pine','oak','tower','pillar','cliff','wall','rock'].includes(o.style)){
+      if(['watch','rune','pine','oak','tower','pillar','cliff','wall','rock'].includes(o.style)){
         const b=new Batch();prop(o,b);const m=b.finish(scene,shared,o.style);
         treeMeshes.set(o,m);trees.push(o);meshes.push(m);
       }else prop(o,decor);
     }
     for(let i=0;i<310;i++){
       const x=X+rand()*20,z=Z+rand()*20,y=world.ground(x,z);
-      if(Math.abs(z)<4.08)continue;
+      if(!inland(x,z)||Math.abs(z-channel(x))<4.08)continue;
       if(trail(x,z)<1.7){
         if(rand()<.25)decor.form(x,y-.04,z,.22+rand()*.34,.067,.21,0x876c53,.8,6);
         continue;
@@ -224,28 +241,29 @@ export function woodland(scene:Scene,world:ReturnType<typeof grove>){
       }
       if(flower)decor.form(x,y+.17,z,.131,.115,.13,[0xf8d349,0xefe7be,0xbd86e2][i%3]!,.83);
     }
-    if(Z<=0&&Z+20>0){
+    if(Z<36&&Z+20> -29){
       for(let i=0;i<68;i++){
-        const x=X+rand()*20,side=i%2?1:-1,z=(3.53+rand()*.88)*side;
+        const x=X+rand()*20,side=i%2?1:-1,z=channel(x)+(3.53+rand()*.88)*side;
+        if(!inside(x,z)||!inland(x,z))continue;
         if(bridges.some(b=>Math.abs(x-b)<2.79))continue;
         const size=.14+rand()*.56;
         decor.crown(x,world.ground(x,z)-.035,z,size,size*.8,size*.84,0x3b4146,0x717164,rand);
         if(i%3===0)for(let j=0;j<5;j++)
           decor.form(x+rand()*.28,-.4,z,.048,.7+rand()*.48,.048,0x8c8b3d,.06,4,.13*rand(),.13*side);
       }
-      for(const b of bridges)if(inside(b,0)){
+      for(const b of bridges)if(inside(b,channel(b))){
         for(let j=0;j<16;j++)for(let i=0;i<5;i++)
-          decor.form(b+i-2,-1.32,j*.5-3.75,.998,1.32,.497,(i+j)%3?0x6d6d71:0x807c76);
-        for(const s of [-1,1])for(const t of [-1,1])decor.form(b+2.33*s,0,3.83*t,.62,1.1,.62,0x676879);
+          decor.form(b+i-2,-1.32,channel(b)+j*.5-3.75,.998,1.32,.497,(i+j)%3?0x6d6d71:0x807c76);
+        for(const s of [-1,1])for(const t of [-1,1])decor.form(b+2.33*s,0,channel(b)+3.83*t,.62,1.1,.62,0x676879);
       }
     }
-    if(inside(0,132))decor.form(0,6,132,6,.95,2,0x656579);
+    if(inside(0,123))decor.form(0,6,123,6,.95,2,0x656579);
     if(inside(0,25)){
       for(const s of [-1,1])for(let i=0;i<6;i++)decor.form(s*(1.98-i*.34),3.64+i*.27,25,.54,.68,.98,0x797986);
       decor.form(0,5,25,.55,.78,1.13,0xab914e);
       decor.form(0,5.25,24.4,.26,.26,.09,0x46c9be);
     }
-    meshes.push(decor.finish(scene,shared,'wildflowers and masonry'));
+    if(decor.idx.length)meshes.push(decor.finish(scene,shared,'wildflowers and masonry'));
     return {meshes,mat,trees};
   }
   let last='';

@@ -4,23 +4,62 @@ export const radius=150, bridges=[-90,0,90], seed=7341;
 export function randomStream(n:number){
   return ()=>((n=Math.imul(1664525,n)+1013904223>>>0)/4294967296);
 }
-export function trail(x:number,z:number){
-  const bends=Math.sin(z*.082)*Math.min(6,Math.max(0,(Math.abs(z)-37)*.29));
-  const cross=Math.sin(.091*x)*3.2+Math.sin(.21*x)*.68;
-  const main=Math.abs(x-bends-.62*Math.sin(z*.41)*Math.min(1,Math.max(0,(Math.abs(z)-4)/4)));
-  return Math.min(main,Math.abs(Math.abs(x-bends)-90),
-    Math.abs(z+12-cross*.63),Math.abs(z-30+cross),Math.abs(z+85-cross),Math.abs(z-94+cross));
+type XY=[number,number];
+const bends:XY[]=[[-150,9],[-122,-6],[-94,-22],[-86,-22],[-57,-9],[-33,9],[-4,0],[4,0],[30,15],[52,29],[86,13],[94,13],[120,-2],[150,-16]];
+export function channel(x:number){
+  for(let i=1;i<bends.length;i++){
+    const [a,u]=bends[i-1]!,[b,v]=bends[i]!;
+    if(x<=b){const t=Math.max(0,(x-a)/(b-a));return u+(v-u)*t*t*(3-2*t);}
+  }
+  return -16;
 }
-export const clearings=[{x:-44,z:44},{x:50,z:-58}];
-export const sites=[
-  {x:0,z:30,type:'chapel'},{x:0,z:132,type:'gate'},
-  ...[-90,0,90].flatMap(x=>[-85,-12,30,94].map(z=>({x:x+5,z:z+3,type:'chest'}))),
-  ...[-90,0,90].map(x=>({x:x-5,z:94,type:'shrine'})),
-  ...[[-63,66],[67,50],[-122,-104],[114,113],[37,-120],[-34,-39]].map(([x,z])=>({x:x!,z:z!,type:'chest'})),
-  {x:-40,z:-80,type:'forge'},{x:61,z:91,type:'forge'},
-  {x:34,z:25,type:'fountain'},{x:-48,z:-15,type:'fountain'},{x:-95,z:65,type:'fountain'},
-  {x:43,z:-89,type:'shrine'},{x:-85,z:-16,type:'merchant'},{x:85,z:26,type:'merchant'}
+export function rim(a:number){
+  return 135+6*Math.sin(3*a+.5)+5*Math.cos(7*a)+3*Math.sin(13*a)+2*Math.cos(19*a);
+}
+export const inland=(x:number,z:number)=>Math.hypot(x,z)<rim(Math.atan2(z,x));
+// Sample a network of Catmull-Rom paths once. Rasterise only near each curve.
+const roads:XY[][]=[
+ [[0,-115],[-19,-90],[-14,-64],[6,-43],[0,-12],[0,0],[1,12],[0,25],[0,36],[8,51],[28,73],[19,89],[-3,109],[0,123]],
+ [[-90,-22],[-90,-34],[-77,-56],[-54,-72],[-19,-90]],
+ [[-90,-22],[-90,-11],[-75,15],[-46,31],[-27,22],[1,12]],
+ [[0,-12],[-23,-21],[-44,-25],[-77,-56]],
+ [[6,-43],[31,-37],[63,-49],[83,-23],[90,4],[90,13],[90,25],[76,47],[50,53],[28,73]],
+ [[-46,31],[-65,43],[-72,66],[-51,87],[-25,80],[8,51]],
+ [[90,25],[103,43],[91,71],[61,86],[28,73]],
+ [[-54,-72],[-64,-95],[-48,-110]],
+ [[63,-49],[75,-74],[52,-94],[20,-91],[-14,-64]]
 ];
+const distances=new Float32Array(601*601).fill(12);
+for(const road of roads)for(let i=1;i<road.length;i++){
+  const a=road[i-2]??road[0]!,b=road[i-1]!,c=road[i]!,d=road[i+1]??c;
+  for(let j=0;j<=100;j++){
+    const t=j/100;
+    function axis(k:0|1){
+      return 300+2*b[k]+t*((c[k]-a[k])+t*((2*a[k]-5*b[k]+4*c[k]-d[k])+t*(3*(b[k]-c[k])+d[k]-a[k])));
+    }
+    const x=axis(0),z=axis(1);
+    for(let v=Math.floor(z)-10;v<=z+10;v++)for(let u=Math.floor(x)-10;u<=x+10;u++){
+      const k=v*601+u;
+      distances[k]=Math.min(distances[k]!,Math.sqrt((x-u)**2+(z-v)**2)/2);
+    }
+  }
+}
+export function trail(x:number,z:number){
+  const u=300+x*2,v=300+z*2,i=Math.floor(u),j=Math.floor(v),k=j*601+i;
+  const a=u-i,b=v-j;
+  return (1-b)*((1-a)*distances[k]!+a*(distances[k+1]??12))+b*((1-a)*(distances[k+601]??12)+a*(distances[k+602]??12));
+}
+export const clearings=[{x:-41,z:44},{x:48,z:-62}];
+const locations=(type:string,list:XY[])=>list.map(([x,z])=>({type,x,z}));
+export const sites=[
+  {x:0,z:30,type:'chapel'},{x:0,z:123,type:'gate'},
+  ...locations('chest',[[5,-9],[-23,31],[36,53],[77,42],[-99,17],[88,-43],[-66,-79],[-5,-102],[-60,66],[99,53],[-92,-60],[50,93],[36,-107],[-34,-39],[-109,34],[71,-84],[-16,94],[19,-62]]),
+  ...locations('shrine',[[-48,87],[3,101],[85,68],[43,-89]]),
+  ...locations('forge',[[-40,-80],[61,91]]),
+  ...locations('fountain',[[34,34],[-48,-25],[-95,65]]),
+  ...locations('merchant',[[-85,-35],[85,26]])
+];
+export const discoveries=locations('discovery',[[-109,34],[36,-107],[-16,94]]);
 export type Feature=Box & {style:string};
 export function grove(seedValue=seed){
   const noise=new Noise(seedValue);noise.SetFrequency(.022);
@@ -28,23 +67,24 @@ export function grove(seedValue=seed){
   const index=(x:number,z:number)=>(z+150)*301+x+150;
   for(let z=-150;z<=150;z++)for(let x=-150;x<=150;x++){
     // Cap ridge height by distance to protected routes and combat spaces.
-    const d=Math.min(Math.abs(z)-4,Math.hypot(x,z+12)-3,
+    const water=Math.abs(z-channel(x));
+    const d=Math.min(water-4,Math.hypot(x,z+12)-3,
       ...clearings.map(s=>Math.hypot(x-s.x,z-s.z)-15),
       ...sites.map(s=>Math.hypot(x-s.x,z-s.z)-(s.type==='chapel'?9:s.type==='gate'?6:2.6)));
     const n=noise.GetNoise(x*.68,z*.68);
     const spine=1-Math.abs(noise.GetNoise(x*1.16,z*.87));
-    const height=2.4+4.1*n+12*spine**3+1.5*noise.GetNoise(x*2,z*2);
-    const cap=Math.max(0,Math.min(d*.48,Math.max(0,trail(x,z)-1.6)*.49));
+    const height=4.1+6*n+18*spine**2+1.5*noise.GetNoise(x*2,z*2);
+    const cap=Math.max(0,Math.min(d*.34,Math.max(0,trail(x,z)-1.85)*2.45));
     const h=Math.min(cap,Math.max(0,height));
-    heights[index(x,z)]=Math.abs(z)<4?-1.15:h;
+    heights[index(x,z)]=water<4?-1.15*Math.min(1,4-water):h;
   }
   // Two distance passes only lower peaks. Flat pads never get lifted.
   for(const sign of [1,-1])for(let j=-150;j<=150;j++)for(let i=-150;i<=150;i++){
     const x=i*sign,z=j*sign;
-    if(Math.abs(z)<5)continue;
+    if(Math.abs(z-channel(x))<4)continue;
     const p=index(x,z);
-    if(i>-150)heights[p]=Math.min(heights[p]!,heights[index(x-sign,z)]!+.52);
-    if(j>-150)heights[p]=Math.min(heights[p]!,heights[index(x,z-sign)]!+.52);
+    if(i>-150)heights[p]=Math.min(heights[p]!,Math.max(0,heights[index(x-sign,z)]!)+.52);
+    if(j>-150)heights[p]=Math.min(heights[p]!,Math.max(0,heights[index(x,z-sign)]!)+.52);
   }
   function ground(x:number,z:number){
     const i=Math.min(149,Math.max(-150,Math.floor(x))),j=Math.min(149,Math.max(-150,Math.floor(z)));
@@ -52,19 +92,32 @@ export function grove(seedValue=seed){
     const h=heights[k]!,r=heights[k+1]!,t=heights[k+301]!,q=heights[k+302]!;
     return a+b<=1?h+(r-h)*a+(t-h)*b:q+(r-q)*(1-b)+(t-q)*(1-a);
   }
-  const floor=(x:number,z:number)=>Math.abs(z)<=4 && bridges.some(b=>Math.abs(x-b)<=2.6)?0:ground(x,z);
+  const floor=(x:number,z:number)=>bridges.some(b=>Math.abs(x-b)<=2.6 && Math.abs(z-channel(b))<=4)?0:ground(x,z);
   const props:Feature[]=[];
   function add(style:string,x:number,z:number,width:number,depth:number,height:number,bottom=ground(x,z)){
     props.push({style,x,z,width,depth,height,bottom,kind:'ruin'});
   }
-  let left=-150;
-  for(const x of [...bridges,152.5]){
-    add('water',(left+x-2.5)/2,0,x-2.5-left,7.1,30,-3);
-    left=x+2.5;
+  for(let x=-149.5;x<150;x++){
+    if(bridges.some(b=>Math.abs(x-b)<=2.5))continue;
+    const a=channel(x-.5),b=channel(x+.5);
+    add('water',x,(a+b)/2,1,7.28+Math.abs(a-b),35,-4);
   }
-  for(const b of bridges)for(const sign of [-1,1])add('rail',b+sign*2.34,0,.38,8,.69,0);
+  for(const b of bridges)for(const sign of [-1,1])add('rail',b+sign*2.34,channel(b),.38,8,.69,0);
+  // An open stone circle, a hillside cache and a ruined observatory.
+  for(let i=0;i<11;i++){
+    const a=i*2*Math.PI/12;
+    add('rune',-16+7*Math.cos(a),94+7*Math.sin(a),1.35,1.35,2.5+1.6*Math.cos(a*3)**2);
+  }
+  for(let i=0;i<9;i++){
+    const a=-.26+i*.445;
+    add('rock',-109+5.7*Math.cos(a),34+5.7*Math.sin(a),2.55,2.55,3+rng()*3);
+  }
   for(const s of [-1,1]){
-    add('tower',s*3,132,2,3,7);
+    add('watch',36+s*4,-106,2.6,2.6,s<0?9:5);
+    add('wall',36+s*2,-102,3.8,1,1.9);
+  }
+  for(const s of [-1,1]){
+    add('tower',s*3,123,2,3,7);
     for(let i=0;i<5;i++)add('wall',s*4,27+i*2,1,1.98,[3,5,2,1,4][i]!);
     add('tower',s*2.7,25,1.35,1.35,5);
     add('wall',s*2.65,36,2.8,1,3.6);
@@ -74,16 +127,45 @@ export function grove(seedValue=seed){
     add('rock',s*6.7,-5.25,1.6,1.7,1.55);
   }
   for(const site of sites)if(!['gate','chapel'].includes(site.type))add(site.type,site.x,site.z,1.3,1,site.type==='chest'?.85:2.55);
-  for(let z=-146;z<148;z+=5)for(let x=-146;x<148;x+=5){
+  for(let z=-146;z<148;z+=3.75)for(let x=-146;x<148;x+=3.75){
     const a=x+rng()*3,b=z+rng()*3;
-    if(clearings.some(c=>Math.hypot(a-c.x,b-c.z)<15)||Math.abs(b)<6 || trail(a,b)<4 || sites.some(s=>Math.hypot(a-s.x,b-s.z)<6) || Math.hypot(a,b+12)<13)continue;
-    const density=noise.GetNoise(a*1.8,b*1.8);
-    if(rng()>.37+density*.52)continue;
-    if(rng()<.19||ground(a,b)>6)add('rock',a,b,2.25,2.1,1.4+rng()*3.4);
+    if(Math.hypot(a,b)>rim(Math.atan2(b,a))-6||discoveries.some(c=>Math.hypot(a-c.x,b-c.z)<10)||clearings.some(c=>Math.hypot(a-c.x,b-c.z)<15)||Math.abs(b-channel(a))<6 || trail(a,b)<4 || sites.some(s=>Math.hypot(a-s.x,b-s.z)<6) || Math.hypot(a,b+12)<13)continue;
+    const density=noise.GetNoise(a*.73+42,b*.73-23);
+    if(rng()>(density>.04?.73:.055))continue;
+    if(rng()<.08||ground(a,b)>8)add('rock',a,b,2.25,2.1,1.6+rng()*4.7);
     else add(rng()<.59?'oak':'pine',a,b,.78,.78,4.4+rng()*3.8);
   }
-  for(let n=-148;n<=148;n+=4)for(const s of [-1,1]){
-    add('cliff',s*149,n,4,4,7+rng()*11);add('cliff',n,s*149,4,4,7+rng()*11);
+  for(let i=0;i<244;i++){
+    const a=i*2*Math.PI/244,r=rim(a),x=r*Math.cos(a),z=r*Math.sin(a);
+    const massif=(.5+.5*Math.sin(5*a+.6))**2;
+    const h=5+massif*(12+14*rng())+rng()*5+4*Math.sin(23*a)**4;
+    add('cliff',x,z,9,9,h);
+    if(i%3===0 && h>12){
+      const q=r-5-rng()*6,u=q*Math.cos(a),v=q*Math.sin(a);
+      if(!sites.some(s=>Math.hypot(u-s.x,v-s.z)<11)&&trail(u,v)>4.5)
+        add('cliff',u,v,6,6,h*.61);
+    }
+  }
+  // Broken granite spurs mark the high ground without closing the passes.
+  for(const [x,z,angle,count] of [[-108,77,-.6,6],[104,-47,2.76,6],[-90,-84,.32,4],[58,105,-2.3,5],[8,-128,1.2,5]] as const){
+    for(let j=0;j<count;j++){
+      const u=x+4*j*Math.cos(angle)+rng()*1.8,v=z+4*j*Math.sin(angle)+rng()*1.8;
+      if(trail(u,v)<5||Math.abs(v-channel(u))<9||sites.some(s=>Math.hypot(s.x-u,s.z-v)<10)||
+         clearings.some(c=>Math.hypot(c.x-u,c.z-v)<18))continue;
+      add('cliff',u,v,5.5,5.5,4+(count-j)*1.6+rng()*3);
+    }
   }
   return {ground,floor,props,heights};
+}
+
+const places:[number,number,number,string][]=[
+  [-109,34,8,'Hollow of the Cairns'],[36,-107,9,'Twin Beacons'],[-16,94,10,'Moonstone Circle'],
+  [0,123,10,'The North Gate'],[0,30,10,'Chapel of the Ash'],
+  [-41,44,14,'Stag Meadow'],[48,-62,14,'Foxglove Downs'],
+  [-90,-22,7,'West Crossing'],[0,0,6,'Blackwater Bridge'],[90,13,7,'East Crossing'],
+  [0,-12,9,'South Bank · Cross the bridge to reach the chapel']
+];
+export function placeName(x:number,z:number){
+  for(const [a,b,r,name] of places)if((x-a)**2+(z-b)**2<r*r)return name;
+  return 'Eldergrove';
 }
