@@ -107,8 +107,8 @@ export function createMovementScene(engine: Engine) {
       follow.x+=(p.x-follow.x)*blend;follow.y+=(p.y+.8-follow.y)*blend;follow.z+=(p.z-follow.z)*blend;
       camera.position.copyFrom(follow).addInPlaceFromFloats(0,13,-12);
       if(inspect){
-        camera.position.set(p.x+1.65,p.y+1.48,p.z+3.3);
-        camera.setTarget(new Vector3(p.x,p.y+.98,p.z));
+        camera.position.set(p.x+2.1,p.y+1.38,p.z+3.43);
+        camera.setTarget(new Vector3(p.x,p.y+1.13,p.z));
       }else camera.setTarget(follow);
       for(const {o,mesh} of occluders){
         const target=obstructsCamera(camera.position,{x:p.x,y:p.y+1.1,z:p.z},o)?.23:1;

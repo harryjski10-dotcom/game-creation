@@ -43,6 +43,9 @@ test('Ironclad animates independently of collision and switches inspection view'
      assert.equal(legs.length,2);
      assert.ok(game.scene.getTransformNodeByName('Bastion Blade'));
      assert.ok(game.scene.getTransformNodeByName('heater shield'));
+     assert.equal(game.scene.getTransformNodeByName('mantle'),null);
+     assert.equal(game.scene.meshes.filter(m=>m.name==='visor flute').length,7);
+     assert.equal(game.scene.meshes.filter(m=>m.name==='swept plume').length,3);
      const start={...game.movement.position};
      game.toggleView();step();assert.ok(camera.position.z>start.z);
      assert.deepEqual(game.movement.position,start);
