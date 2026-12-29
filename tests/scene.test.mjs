@@ -26,3 +26,39 @@ test('headless Babylon scene renders, follows player, resets and checks occluder
    } finally {game.scene.dispose();}
  } finally {engine.dispose();await host.close();}
 });
+
+test('Ironclad animates independently of collision and switches inspection view',async()=>{
+ const host=await createServer({server:{middlewareMode:true},appType:'custom'});
+ const engine=new NullEngine();
+ try {
+   const {createMovementScene}=await host.ssrLoadModule('/src/rendering/movement-scene.ts');
+   const game=createMovementScene(engine);
+   try {
+     const idle={x:0,z:0,sprint:false,jump:false,dash:false};
+     const step=(input={})=>{game.update(1/60,{...idle,...input});game.render(1,1/60);};
+     step();
+     const camera=game.scene.activeCamera;
+     const body=game.scene.getTransformNodeByName('cuirass');
+     const legs=game.scene.transformNodes.filter(n=>n.name==='thigh');
+     assert.equal(legs.length,2);
+     assert.ok(game.scene.getTransformNodeByName('Bastion Blade'));
+     assert.ok(game.scene.getTransformNodeByName('heater shield'));
+     assert.equal(game.scene.getTransformNodeByName('mantle'),null);
+     assert.equal(game.scene.meshes.filter(m=>m.name==='visor flute').length,7);
+     assert.equal(game.scene.meshes.filter(m=>m.name==='swept plume').length,3);
+     const start={...game.movement.position};
+     game.toggleView();step();assert.ok(camera.position.z>start.z);
+     assert.deepEqual(game.movement.position,start);
+     game.toggleView();step();assert.ok(camera.position.z<start.z);
+     for(let i=0;i<25;i++)step({z:1,sprint:true});
+     assert.ok(Math.abs(legs[0].rotation.x-legs[1].rotation.x)>.05);
+     step({jump:true});assert.ok(!game.movement.grounded);
+     for(let i=0;i<55;i++)step();
+     assert.ok(game.movement.grounded);
+     step({dash:true});for(let i=0;i<5;i++)step();
+     assert.ok(body.rotation.x>.5);
+     step({reset:true});assert.deepEqual(game.movement.position,start);
+     assert.ok(body.rotation.x<.1);
+   }finally{game.scene.dispose();}
+ }finally{engine.dispose();await host.close();}
+});

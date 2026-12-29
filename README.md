@@ -2,7 +2,7 @@
 
 ## ASHWROUGHT
 
-Original single-player medieval fantasy survival roguelite. Task 001 established the technical foundation. Task 002 adds a temporary Ironclad movement and camera course, not final gameplay or artwork.
+Original single-player medieval fantasy survival roguelite. Task 001 established the technical foundation. Task 002 adds the movement course. Task 003 adds the original Ironclad rig and procedural animation. See [the model and browser capture](ASHWROUGHT-Codex-003-Ironclad.md).
 
 ## Run in the remote development environment
 
@@ -25,9 +25,10 @@ Vite produces static files in `dist/`. The relative base supports a repository s
 - Shift: sprint.
 - Space: jump.
 - E: directional dodge (cooldown).
+- C: toggle character close-up.
 - R: reset to the starting position.
 
-Try jumping onto the staggered platforms, sprinting into the ruins, dodging away from a wall, and moving behind a tall obstruction. The placeholder armour silhouette and course are intentionally temporary. Controls and movement values are tuning defaults, not locked balance.
+Try jumping onto the staggered platforms, sprinting into the ruins, dodging away from a wall, and moving behind a tall obstruction. The course is temporary. Controls and movement values are tuning defaults, not locked balance.
 
 ## Structure
 
@@ -38,4 +39,4 @@ Try jumping onto the staggered platforms, sprinting into the ruins, dodging away
 - `tests/`: unit tests and headless Babylon scene integration test.
 - Future gameplay, content data and persistence modules will be introduced in their approved phases.
 
-Read `ASHWROUGHT-Master-Specification.md`, `ASHWROUGHT-Codex-001-Architecture.md` and `ASHWROUGHT-Codex-002-Movement.md` for scope. No additional runtime dependencies are installed yet. Real WebGL and human movement feel need verification before declaring the controller final. Do not merge until reviewed.
+Read `ASHWROUGHT-Master-Specification.md`, `ASHWROUGHT-Codex-001-Architecture.md` and `ASHWROUGHT-Codex-002-Movement.md` for scope. No additional runtime dependencies are installed yet. Chromium WebGL smoke testing passed. Human movement feel needs verification before declaring the controller final. Do not merge until reviewed.
