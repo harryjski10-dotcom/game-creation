@@ -29,6 +29,7 @@ export class GameRuntime {
       throw error;
     }
     this.input = new KeyboardInput();
+    window.addEventListener('keydown', this.view);
     window.addEventListener('resize', this.resize);
     document.addEventListener('visibilitychange', this.visibility);
     window.addEventListener('pagehide', this.pagehide);
@@ -49,6 +50,10 @@ export class GameRuntime {
       this.dispose();
       this.hooks.error(error instanceof Error ? error.message : 'Rendering failed.');
     }
+  };
+
+  private readonly view = (event: KeyboardEvent): void => {
+    if(event.code==='KeyC' && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey) this.content.toggleView();
   };
 
   private readonly resize = (): void => {
@@ -86,6 +91,7 @@ export class GameRuntime {
   dispose(): void {
     if (!this.lifecycle.dispose()) return;
     this.engine.stopRenderLoop(this.frame);
+    window.removeEventListener('keydown', this.view);
     window.removeEventListener('resize', this.resize);
     document.removeEventListener('visibilitychange', this.visibility);
     window.removeEventListener('pagehide', this.pagehide);
