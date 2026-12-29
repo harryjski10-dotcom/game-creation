@@ -1,3 +1,5 @@
+import { modeFrom, preferenceKey, renderSize } from './graphics';
+import { pixelPass } from './pixel-pass';
 import { Engine } from '@babylonjs/core/Engines/engine';
 import { FixedStepClock } from '../core/fixed-step';
 import { RuntimeLifecycle } from '../core/lifecycle';
@@ -12,6 +14,8 @@ export class GameRuntime {
   private readonly clock = new FixedStepClock();
   private readonly lifecycle = new RuntimeLifecycle();
   private readonly hooks: Hooks;
+  private readonly selector = document.querySelector<HTMLSelectElement>('#graphics');
+  private readonly setPass: ReturnType<typeof pixelPass>;
   private lastFrame: number | null = null;
   private readonly input: KeyboardInput;
   private readonly speed = document.querySelector<HTMLElement>('#speed');
@@ -20,15 +24,21 @@ export class GameRuntime {
   constructor(canvas: HTMLCanvasElement, hooks: Hooks) {
     this.hooks = hooks;
     if (!Engine.isSupported()) throw new Error('WebGL is unavailable on this browser or device.');
-    const engine = new Engine(canvas, true, { preserveDrawingBuffer: false, stencil: true });
+    const engine = new Engine(canvas, false, { preserveDrawingBuffer: false, stencil: true });
     this.engine = engine;
     try {
       this.content = createMovementScene(engine);
+      this.setPass = pixelPass(this.content.scene.activeCamera!);
     } catch (error) {
       engine.dispose();
       throw error;
     }
     this.input = new KeyboardInput();
+    if (this.selector) {
+      try { this.selector.value = modeFrom(localStorage.getItem(preferenceKey)); }
+      catch { this.selector.value = 'Classic'; }
+      this.selector.addEventListener('change', this.changeGraphics);
+    }
     window.addEventListener('keydown', this.view);
     window.addEventListener('resize', this.resize);
     document.addEventListener('visibilitychange', this.visibility);
@@ -53,11 +63,26 @@ export class GameRuntime {
   };
 
   private readonly view = (event: KeyboardEvent): void => {
+    if(event.target===this.selector)return;
     if(event.code==='KeyC' && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey) this.content.toggleView();
   };
 
   private readonly resize = (): void => {
-    if (this.lifecycle.state !== 'disposed') this.engine.resize();
+    if (this.lifecycle.state === 'disposed') return;
+    const canvas = this.engine.getRenderingCanvas();
+    if (!canvas) return;
+    const mode = modeFrom(this.selector?.value ?? null);
+    this.setPass(mode);
+    const size = renderSize(canvas.clientWidth, canvas.clientHeight, mode);
+    this.engine.setSize(size.width, size.height);
+    canvas.style.imageRendering = mode === 'Smooth' ? 'auto' : 'pixelated';
+  };
+
+  private readonly changeGraphics = (): void => {
+    this.resize();
+    try { localStorage.setItem(preferenceKey, modeFrom(this.selector?.value ?? null)); }
+    catch { /* Rendering still works with browser storage disabled. */ }
+    this.engine.getRenderingCanvas()?.focus({preventScroll:true});
   };
 
   private readonly visibility = (): void => {
@@ -97,6 +122,7 @@ export class GameRuntime {
     window.removeEventListener('pagehide', this.pagehide);
     window.removeEventListener('pageshow', this.visibility);
     this.clock.reset();
+    this.selector?.removeEventListener('change', this.changeGraphics);
     this.input.dispose();
     this.content.scene.dispose();
     this.engine.dispose();

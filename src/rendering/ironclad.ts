@@ -24,7 +24,9 @@ export function createIronclad(scene:Scene) {
       const x=i%16,y=i>>4;
       const chip=(x*73+y*43+x*y*7)%29;
       const c=Color3.FromHexString(hex);
-      const shade=chip<3?.77:chip>26?1.15:1;
+      const seam = (y===1 || y===14) && x%4!==0;
+      const glint = (x+y*2)%16<2 && y>7;
+      const shade=seam?.79:glint?1.19:chip<2?.85:chip>26?1.11:1;
       data.set([c.r,c.g,c.b].map(v=>Math.min(255,Math.round(255*v*shade))).concat(255),i*4);
     }
     m.diffuseTexture=RawTexture.CreateRGBATexture(data,16,16,scene,false,false,Texture.NEAREST_SAMPLINGMODE);

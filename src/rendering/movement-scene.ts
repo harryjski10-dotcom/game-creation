@@ -44,17 +44,17 @@ export function createMovementScene(engine: Engine) {
   camera.minZ=.1;camera.maxZ=105;camera.fov=.88;
   scene.activeCamera=camera;
   const ambient=new HemisphericLight('sky',new Vector3(0,1,0),scene);
-  ambient.intensity=.83;
+  ambient.intensity=.75;
   const sun=new DirectionalLight('sun',new Vector3(-.55,-1,.45),scene);
-  sun.position.set(15,26,-13);sun.intensity=1.25;sun.diffuse=Color3.FromHexString('#FFE0B0');
+  sun.position.set(15,26,-13);sun.intensity=1.08;sun.diffuse=Color3.FromHexString('#FFE0B0');
   const shadow=new ShadowGenerator(1024,sun);
   shadow.usePercentageCloserFiltering=true;
-  shadow.bias=.001;
+  shadow.bias=.002;shadow.normalBias=.045;
   const mat=(name:string,hex:string)=>{
     const m=new StandardMaterial(name,scene);
     m.diffuseColor=Color3.FromHexString(hex);m.specularColor=Color3.Black();return m;
   };
-  const grass=mat('grass-test','#56634A'), path=mat('path-test','#9B8B67');
+  const grass=mat('grass-test','#476044'), path=mat('path-test','#897456');
   const stone=mat('stone-test','#797D75'), mossStone=mat('moss-test','#706C55');
   const trim=mat('trim','#C4A36C');
   const ground=CreateGround('course-ground',{width:COURSE_RADIUS*2,height:COURSE_RADIUS*2},scene);

@@ -4,6 +4,12 @@ Press C to toggle between the elevated course view and a fixed close-up facing t
 
 ![Chromium WebGL capture of Ironclad](docs/ironclad.png)
 
+## Stage 3.5 graphics
+
+Classic defaults to 320 vertical pixels, Retro to 200 and Smooth to the viewport size in CSS pixels. The first two use a nearest-sampled colour pass with stepped shading and contrast-sensitive outlines. The HTML interface stays at native resolution. Your selection is saved locally when browser storage is available.
+
+![Classic gameplay view](docs/ironclad-course.png)
+
 ## Original asset manifest
 
 All character geometry, silver plate armour, fluted visor, shield, Bastion Blade, swept red plume and movement poses are generated in src/rendering/ironclad.ts. The 16 × 16 textures use nearest sampling. There are no imported art files or new game dependencies. The screenshot is a capture from the production build.
