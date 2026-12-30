@@ -1,0 +1,55 @@
+# Phase 12.5 — Major UI overhaul
+Status: owner selections recorded, planning only; no code authorised by the selections alone. 30 December 2026.
+
+## Scope and references
+Phase 12 is the verified playable baseline (120/120 automated tests, deployed privately). Implement this UI pass before Phase 13 graphics, models, animations, VFX and audio. Preserve Eldergrove, Ironclad, run upgrades every third level, permanent character mastery, existing abilities and shrine/chest economy, wave and boss mechanics, movement and camera modes. Do not implement future realms, forms, abilities or Phase 13 assets in this pass. Use original ASHWROUGHT graphics and layouts: Megabonk is the functional reference for run progression and build visibility; Elden Ring is the secondary reference for readable boss health and serious fantasy presentation. No copied assets or near-identical proprietary interfaces.
+- Megabonk: https://store.steampowered.com/app/3405340/ and https://steamcommunity.com/app/3405340/allnews/
+- Elden Ring official interface guide: https://en.bandainamcoent.eu/elden-ring/news/elden-ring-starter-guide-tips-know-playing-the-game
+
+## Owner-approved selections
+| Decision | Answer | Requirement |
+|---|---|---|
+| 1 | B | Player health bottom centre |
+| 2 | A | Run level and XP bar across top |
+| 3 | A | Acquired ability section bottom left |
+| 4 | B | Ability icons and names |
+| 5 | A | Wave objective top centre with countdown and remaining enemies |
+| 6 | A | Large boss health bar at bottom |
+| 7 | B | Small health bars above damaged enemies only |
+| 8 | B | Map on Tab, not a permanent minimap |
+| 9 | B | Permanent Ironclad mastery in menus only |
+| 10 | C | Main menu combines animated selected character with cinematic Eldergrove background |
+| 11 | A | Character grid with live 3D character preview |
+| 12 | B | Compact horizontal level-up upgrade cards |
+| 13 | B | Simple readable upgrade descriptions, no dense before/after comparison |
+| 14 | B | Animated chest reveal followed by choices |
+| 15 | A | Pause menu displays entire build and detailed run statistics |
+| 16 | A | Ability encyclopedia includes undiscovered abilities |
+| 17 | A | Detailed end-of-run statistics and earned rewards |
+| 18 | C | Combined dark fantasy pixel-art presentation and medieval metal frames |
+| 19 | A | Smooth, satisfying UI transitions |
+| 20 | A | Graphics, audio, controls, camera, HUD and accessibility settings |
+
+## Screen layout and behaviour
+- Top: a full-width run XP indicator with clear current run level, followed by a compact centred wave objective/countdown. Show completed wave prominently; boss encounter name and phase remain readable.
+- Bottom centre: player health and vital controls; when a boss is active, place its wide health/phase bar immediately above the player bar with a visible gap. Never obscure the player, telegraphs or the ability section. Use responsive stacking when the viewport is narrow. Bottom left: owned abilities with original icons and names; innate active abilities include essential ready/cooldown state, automatic/passive status where meaningful. Overflow is inspectable in pause menu; no invented ability-slot cap. Preserve separate live health status and all existing controls. Enemy overhead bars are damaged-enemies only, with the player status available in the designated health area.
+- Tab opens map (map presentation and exact pause/toggle behaviour to confirm during implementation); no permanent minimap. Use existing realm geography and landmark markers, not a copied map or invented content. Main menu and pause menu must make the distinction between temporary run level and permanent Ironclad level clear.
+- Menu combines live character preview and existing cinematic environment. Character selection is a grid with a 3D preview; only Ironclad is playable for this slice, planned forms may be identified as unimplemented/locked, without implying production-ready models. Continue and new run respect existing checkpoints.
+- Compact horizontal upgrade cards, clear one-line effects, rarity and choice keys; animate the chest reveal and offer the existing eligible choices, including 1–2 remaining options. Reveals are skippable and respect reduced-motion settings. Preserve actual single-choice and reward logic, no paid or repeat claims.
+- Pause menu: build, equipped innate kit, automatic and passive abilities, forged runes, run stats, permanent character level/XP separately, resume, settings, save-and-leave. Encyclopedia shows implemented abilities and clearly distinguishes undiscovered vs unavailable future content. Do not create 240 icons or imply unimplemented ability effects.
+- Results: survived time/wave, kills, run level, earned XP, earned coins, abilities and rank highlights, discoveries and mastery earned where accurately tracked; distinguish completed run vs defeat. Existing saves must remain compatible.
+- Settings categories: Graphics, Sound, Controls, Camera, HUD and Accessibility. Wire available settings to real effects (graphics quality, volume if audio exists, key bindings when implemented, camera selection, meaningful HUD toggles, reduced motion and readable labels). Do not claim audio content or features that are not implemented; show clearly unavailable settings or defer until Phase 13.
+
+## Permanent developer-build requirement
+For every future playable release, provide two clearly labelled destinations for the same verified game version: Normal Game and Development Lab. Developer controls exist only in the lab; isolate its saves/rewards and prevent test actions from granting campaign mastery, unlocks, achievements, fragments or codex entries. Reuse the existing workshop routes and simulation rather than duplicating the game. Plan a unified lab navigation with:
+- Toggle/begin or instantly select waves, spawn any implemented ordinary enemy, configure count and reset crowd.
+- Instantly spawn Sentinel or Beast in their intended locations, select phase, preview every existing animation/attack, inspect health, adjust player/boss health and damage, invincibility, toggle AI.
+- Equip and test any implemented ability, forge test runes, grant sandbox XP/coins and trigger upgrade/chest/shrine tests.
+- Teleport to implemented landmarks, practice movement presets, test all three cameras, visual quality and effects, reset sandbox.
+- Normal Game remains free of debug controls. Do not alter normal progression balance to accommodate developer tests. No future realm content, cheats outside own game or external services.
+
+## Implementation order and verification (when authorised)
+1. Audit existing UI state and rendering hooks and create original responsive visual layout/design tokens; HUD and pause menu first.
+2. Main menu, character preview, settings, upgrade/chest cards, map, encyclopedia and results. Bind every interaction to the actual existing systems. Test keyboard, pointer and conflict-free Esc/Tab/1–3 controls; prevent unintended combat input while menus open. Preserve save compatibility and pixel rendering.
+3. Unified developer lab entry point, isolate all persistence and verify ordinary/boss spawn, phase review, ability, wave, camera and teleport controls end-to-end.
+4. Regression suite, type-check, production build, browser visual checks if available (desktop and narrow viewport, boss HUD, crowded waves, menus, reduced motion). Compare against Phase 12 baseline and record limitations. Publish separately labelled normal and dev links from matching source. Owner playtests before Phase 13.

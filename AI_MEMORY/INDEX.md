@@ -4,6 +4,7 @@ Read only relevant notes. Start with [handover](../HANDOVER.md). Wiki names corr
 - [[Roadmap]] [Roadmap](Roadmap.md)
 - [[Stage-11]] [Eldergrove campaign and checkpoints](Stage-11.md)
 - [[Stage-12]] [Menus and live preview](Stage-12.md)
+- [[Stage-12.5-UI]] [Approved UI design selections and developer lab plan](Stage-12.5-UI.md)
 - [[Gameplay]] [Gameplay](Gameplay.md)
 - [[Bosses]] [Bosses](Bosses.md)
 - [[Visual-Overhaul]] [Visual-Overhaul](Visual-Overhaul.md)
