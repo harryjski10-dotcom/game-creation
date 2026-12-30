@@ -183,12 +183,14 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false) {
     collisionX=Infinity;refreshColliders();snap()
   }
   let round:Round|undefined
+  const peaceTargets=new Swarm(world.floor,world.props,inland)
+  let spawnWait=0
   const saves=journal(()=>localStorage)
   let stamp='',nextSave=0
   function checkpoint(force=false){
     if(!round)return
     const done=gates.stage==='complete'
-    const marker=[round.phase,combat.run.mastery,combat.run.coins,combat.run.choices.join(),combat.magic.offers.join(),combat.magic.forged.size,exploration.used.size,exploration.secretsFound.size,combat.path].join('|')
+    const marker=[round.phase,round.ticks-(round.phase==='rest'?round.ticks%900:0),round.defeated,combat.run.mastery,combat.run.coins,combat.run.choices.join(),combat.magic.offers.join(),combat.magic.forged.size,exploration.used.size,exploration.secretsFound.size,combat.path].join('|')
     if(!force&&!done&&!combat.defeated&&stamp===marker&&performance.now()<nextSave)return
     stamp=marker;nextSave=performance.now()+5000
     saves.write(combat.run.mastery,done||combat.defeated?null:snapshot(combat,exploration,round,movement.position,crystals,boss),done)
@@ -199,7 +201,8 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false) {
     swarm=new Swarm(world.floor,world.props,inland,randomStream(314159+round.ticks))
     swarm.wave=round.wave
     swarmView??=createSwarmView(scene)
-    swarm.seedNear(movement.position,6,12,18)
+    spawnWait=0
+    if(!round.breakTicks)swarm.seedNear(movement.position,Math.min(3,round.remaining,round.activeCap),6,12)
   }
   function midway(){
     relocate(valley,-72)
@@ -212,6 +215,7 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false) {
     if(resume&&!saved)return
     resetRun();gates.reset();relocate(valley,SPAWN.z)
     round=new Round()
+    combat.run.interval=2
     combat.style=style
     if(saved){
       restore(saved,combat,exploration,round)
@@ -242,6 +246,14 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false) {
   if(lab)goTo(station);else snap();
   return {
     campaign,suspend,checkpoint,saves,get round(){return round},
+    healthMarkers(alpha:number){
+      const p=movement.sample(alpha),markers=[{name:'Ironclad',x:p.x+offset(),y:p.y+2.48,z:p.z,hp:combat.hp,max:combat.maxHP,player:true}]
+      const heights={Hollowling:1.75,Duskfang:1.78,Barkbound:2.7,Thornstalker:2.15,Blightwisp:1.95,Ruinboar:1.6,Sporekeeper:2.55}
+      if(boss&&!boss.finished)markers.push({name:boss.kind==='sentinel'?'Rootbound Sentinel':'Forest Beast',x:boss.p.x+offset(),y:boss.p.y+(boss.kind==='beast'?6.5:4.5),z:boss.p.z,hp:boss.hp,max:boss.maxHp,player:false})
+      const nearby=(swarm?.actors??[]).filter(a=>a.hp>0&&Math.hypot(a.motion.x-p.x,a.motion.z-p.z)<27).sort((a,b)=>Math.hypot(a.motion.x-p.x,a.motion.z-p.z)-Math.hypot(b.motion.x-p.x,b.motion.z-p.z)).slice(0,36)
+      for(const a of nearby)markers.push({name:a.motion.kind,x:a.previous.x+(a.motion.x-a.previous.x)*alpha+offset(),y:a.y+heights[a.motion.kind],z:a.previous.z+(a.motion.z-a.previous.z)*alpha,hp:a.hp,max:a.maxHp,player:false})
+      return markers
+    },
     goTo,selectPreset(name:Preset){if(lab)valley.setKit(kitFor(name))},
     scene,gates,combat,exploration,cinematic,skipCinematic(){cinematic.stop()},get boss(){return boss},get crystals(){return crystals},get miniWon(){return miniWon},get movement(){return movement;},toggleSwarm,
     startMini(hp=500){
@@ -347,19 +359,6 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false) {
       }
       if(!gates.inside)refreshColliders();
       if(gates.stage==='complete')return;
-      if(round){
-        const before=round.phase
-        round.step()
-        if(swarm)swarm.wave=round.wave
-        if(before!==round.phase){
-          if(round.phase==='sentinel'){midway();return}
-          if(round.phase==='second')populate()
-          if(round.phase==='gate'){
-            clearSwarm();gates.unlock(true)
-            cinematic.start('threshold',{x:0,y:0,z:north},reducedFX);return
-          }
-        }
-      }
       const magic=combat.magic
       const intent=boss&&boss.stun>0?{...input,x:0,z:0,jump:false,dash:false,roll:false,slide:false,sprint:false}:input
       movement.update(dt,intent,1+.08*combat.run.ranks.speed+(magic.owned.has('universal.swift')?.15:0),magic.owned.has('universal.feather')?1.2:1);
@@ -378,6 +377,14 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false) {
       gates.step(dt,pos.x,movement.previous.z,pos.z);
       if(!inside&&gates.inside){relocate(arena,-22);if(round){round.phase='beast';startBoss('beast',1000)}else if(bossTrial){combat.baseHP=trialHP;combat.hp=combat.maxHP;crystals.clear();startBoss('beast',bossHP)}}
 
+      const killsBefore=combat.kills
+      const fighting=round?.fighting
+      if(round?.fighting&&!round.breakTicks){
+        if(!swarm||swarm.wave!==round.wave)populate()
+        spawnWait-=dt
+        const need=Math.min(round.remaining,round.activeCap)-(swarm?.actors.length??0)
+        if(swarm&&need>0&&spawnWait<=0){swarm.seedNear(pos,Math.min(need,3),7,13);spawnWait=.85}
+      }
       if(gates.stage!=='sealed'&&swarm)clearSwarm();
       if((round||bossTrial)&&boss&&!boss.finished){
         const b=boss,ground=gates.inside?()=>0:world.floor
@@ -397,12 +404,28 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false) {
           if(b.kind==='beast'){gates.victorious();cinematic.start('victory',{x:arenaX,y:0,z:exitZ},reducedFX)}else{miniWon=true;clearSwarm()}}
         if(gates.inside&&combat.hp<combat.maxHP)crystalSites.forEach((c,i)=>{if(!crystals.has(i)&&Math.hypot(c.x-movement.position.x,c.z-movement.position.z)<1.5&&movement.position.y<1.8){crystals.add(i);combat.hp=Math.min(combat.maxHP,combat.hp+25)}})
       }else{
-        swarm?.step(dt,pos,true,true,combat.elapsed,stress);
-        combat.step(dt,movement,input,swarm);
+        swarm?.step(dt,pos,!round,true,combat.elapsed,stress);
+        combat.step(dt,movement,input,swarm??(round?(gates.inside?bossTargets:peaceTargets):undefined));
       }
       findChest();scanExploration()
-      if(swarm&&!combat.defeated){
-        combat.run.collect(pos,(a,b)=>swarm!.lineClear(a,b),magic.owned.has('universal.magnet')?3:0)
+      if((swarm||round)&&!combat.defeated){
+        const targets=swarm??(gates.inside?bossTargets:peaceTargets)
+        combat.run.collect(pos,(a,b)=>targets.lineClear(a,b),magic.owned.has('universal.magnet')?3:0)
+      }
+      if(round&&!combat.defeated&&(fighting||round.phase==='rest'&&(!boss||boss.finished))){
+        const before=round.phase,completed=round.completed
+        round.step(fighting?combat.kills-killsBefore:0)
+        if(round.completed>completed){
+          combat.hp=Math.min(combat.maxHP,combat.hp+10)
+          combat.projectiles.length=combat.hazards.length=0
+          if(round.completed===1&&magic.owned.size===0&&!magic.offers.length)
+            magic.offers=['universal.fireball','universal.bolt','universal.blade']
+        }
+        if(before!==round.phase){
+          if(round.phase==='sentinel')midway()
+          else if(round.phase==='second')populate()
+          else if(round.phase==='gate'){clearSwarm();gates.unlock(true);cinematic.start('threshold',{x:0,y:0,z:north},reducedFX)}
+        }
       }
       rig.update(movement,dt,input.reset,combat);
       if(input.reset) snap();
@@ -457,7 +480,7 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false) {
       if(swarm)swarmView?.render(swarm,alpha,dt,p.x,p.z);
       atmosphere.render(p.x,p.z,dt,swarm?.actors.length??fixtureCrowd,gates.inside);
       drawMagic(combat.magic,combat.elapsed,!lab&&(!gates.inside||bossTrial||!!round),p,reducedFX,offset())
-      drawDrops(combat.run,!!swarm,reducedFX?0:combat.elapsed);
+      drawDrops(combat.run,!!swarm||!!round,reducedFX?0:combat.elapsed);
       effects.render(combat,gates.inside?()=>0:world.floor,offset());
       if(previewTurn!==undefined){
         rig.update(movement,reducedFX?0:dt)

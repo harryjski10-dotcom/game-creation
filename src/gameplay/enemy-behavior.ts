@@ -38,6 +38,8 @@ export class EnemyMotion {
         if(k==='Thornstalker'&&d<8){forward=d<5?-.8:0;lateral=.56}
         if(k==='Blightwisp'&&d<7){forward=d>5?.5:0;lateral=.85}
         const delay=k==='Duskfang'?.53:k==='Blightwisp'?.9:k==='Thornstalker'?.48:0
+        const routed=!!route&&Math.hypot(route.x-targetX,route.z-targetZ)>.1
+        if(routed){forward=1;lateral=0}
         if(canAttack&&d<=p.range&&this.elapsed>=delay){
           this.start('prepare');forward=lateral=0
         }

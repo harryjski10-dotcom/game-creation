@@ -1,5 +1,5 @@
 # ASHWROUGHT handover
-Current checkpoint — [Stage 12 interfaces](AI_MEMORY/Stage-12.md) in private review on the Stage 11 branch. Build and 113 tests passed. No merge. All earlier status entries below are historical.
+Current checkpoint — [Stage 12 playtest feedback revision](AI_MEMORY/Stage-12.md) in private review on the Stage 11 branch. Defeat-counted waves, readable HUD, seven enemy introductions, navigation fixes, two-hit campaign goblins, earlier upgrade choices and cooldowns implemented. TypeScript/build and 116 tests passed. Private playable URL remains https://ashwrought-eldergrove.cutemerit1024.chatgpt.site . Live visual and full-run balance verification pending player feedback. No merge, new maps, boss redesign or Stage 13 work. All earlier status entries below are historical.
 
 Latest update: original Ironclad redesign built and tested. See [model revision](AI_MEMORY/Stage-11.md). Stage 12 authorised. Earlier asset hold superseded.
 

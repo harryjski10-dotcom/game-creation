@@ -51,3 +51,23 @@ test('full preview is a connected, diverse crowd; offscreen travel replenishes a
  assert.equal(new Set(s.actors.map(a=>a.id)).size,s.actors.length)
  assert.ok(s.actors.every(a=>s.free(a.motion.x,a.motion.z,a.radius)))
 })
+
+test('campaign introduces seven roles one per wave and limits first-wave attack slots',async()=>{
+ const {waveRoster}=await host.ssrLoadModule('/src/gameplay/swarm.ts')
+ for(let wave=1;wave<=7;wave++){
+  const s=new Swarm(()=>0,[],()=>true,randomStream(wave));s.wave=wave
+  assert.equal(s.seedNear({x:0,z:0},3,5,8),3)
+  assert.equal(s.actors[0].motion.kind,waveRoster[wave-1])
+  assert.ok(s.actors.every(a=>waveRoster.indexOf(a.motion.kind)<wave))
+ }
+ const s=new Swarm(()=>0,[],()=>true,randomStream(17));s.wave=1
+ for(let i=0;i<4;i++)s.spawn('Hollowling',Math.sin(i*1.57)*1.3,Math.cos(i*1.57)*1.3)
+ for(let i=0;i<180;i++){s.step(1/60,{x:0,z:0},false,true);assert.ok(s.actors.filter(a=>['attack','prepare'].includes(a.motion.phase)).length<=1)}
+})
+test('stranded campaign actor is relocated without losing identity, kind or damage',()=>{
+ const s=new Swarm(()=>0,[],()=>true,randomStream(19));s.wave=1
+ assert.ok(s.spawn('Hollowling',70,0))
+ const a=s.actors[0];a.hp=18
+ for(let i=0;i<300;i++)s.step(1/60,{x:0,z:0},false,true)
+ assert.equal(s.actors[0],a);assert.equal(a.hp,18);assert.ok(Math.hypot(a.motion.x,a.motion.z)<20)
+})

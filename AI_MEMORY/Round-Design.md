@@ -1,6 +1,8 @@
 # ASHWROUGHT — Round & Map Design
 Status: planning baseline; no implementation. Asset listings verified 2026-12-30; downloads and engine imports not tested. Map choices delegated by user. Read existing roadmap, Story-Lore and character specifications before implementation.
 
+**Eldergrove revision:** [Stage 12 player feedback](Stage-12.md) supersedes the invisible/time-driven wave rule for the active realm. Future realms still unimplemented.
+
 ## Locked rules
 Preserve Eldergrove map, enemies and bosses. Match its actual map footprint (provisional 300 × 300 world units). All five new maps use fixed terrain with randomised loot and eligible encounter locations. Continuous invisible waves: start with one basic enemy type, increase density and introduce existing or future enemy varieties gradually. Around wave 20 pause ordinary spawning, play a short midway encounter introduction, resolve encounter, award rewards and allow upgrades in a brief peaceful interval. Resume waves 21–40, then unlock the discoverable main gateway when requirements are met. Main encounter is a separate future design dependency. On completion collect fragment, show brief Seal transition, carry XP, coins and upgrades forward. Target 10–15 minutes excluding main encounter; tune thresholds rather than force deadlines. XP and coin drops use existing systems. Do not invent enemy types, bosses, arenas, abilities or a seventh realm.
 

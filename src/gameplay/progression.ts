@@ -15,6 +15,7 @@ type Point={x:number,y:number,z:number}
 type Drop=Point&{xp:number,coins:number}
 const empty=()=>({power:0,life:0,speed:0,reach:0,haste:0,wisdom:0,shield:0,renewal:0})
 export class Progression{
+ interval=blessingInterval
  level=1;xp=0;coins=0;mastery=0;earned=0
  ranks=empty()
  choices:Upgrade[]=[]
@@ -22,7 +23,7 @@ export class Progression{
  private pool:Drop[]=[]
  private readonly random:()=>number
  constructor(random=Math.random){this.random=random}
- get nextBlessing(){return this.level+blessingInterval-this.level%blessingInterval}
+ get nextBlessing(){return this.level+this.interval-this.level%this.interval}
  spendCoins(amount:number){
   if(!Number.isSafeInteger(amount)||amount<0||this.coins<amount)return false
   this.coins-=amount;return true
@@ -31,7 +32,7 @@ export class Progression{
  get masteryLevel(){return Math.min(30,1+Math.floor((Math.sqrt(1+this.mastery*8/100)-1)/2))}
  get paused(){return this.choices.length>0}
  reset(){
-  this.level=1;this.xp=this.coins=this.earned=0;this.ranks=empty();this.choices=[]
+  this.interval=blessingInterval;this.level=1;this.xp=this.coins=this.earned=0;this.ranks=empty();this.choices=[]
   this.pool.push(...this.drops);this.drops.length=0
  }
  drop(kind:keyof typeof rewards,x:number,y:number,z:number){
@@ -64,7 +65,7 @@ export class Progression{
   // Keep overflow for the next pass if a pickup crosses multiple milestones.
   while(this.xp>=this.target){
    this.xp-=this.target;this.level++
-   if(this.level%blessingInterval===0){this.prepareChoices();return}
+   if(this.level%this.interval===0){this.prepareChoices();return}
   }
  }
  private prepareChoices(){

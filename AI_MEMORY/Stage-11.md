@@ -2,6 +2,8 @@
 
 [Mind Bank](INDEX.md) · [Roadmap](Roadmap.md) · [Round design](Round-Design.md) · [Progression](Economy-Progression.md) · [Ironclad](Character-Design.md)
 
+**Current update:** [Stage 12 player feedback](Stage-12.md#player-feedback-revision--30-december-2026) supersedes the initial time-driven hidden waves below.
+
 The player approved Stage 10 and deferred broader graphics work. The active scope is Eldergrove only. Use Play / Continue on the default route. Test routes keep separate practice controls.
 
 - Two five-minute stretches at 60 simulation ticks per second, 20 hidden waves each. Start with Hollowlings and widen the roster every five waves. At halfway relocate to the existing Sentinel clearing. Spawning stops through the fight and 12 seconds of recovery. The North Gate opens after the second half. Beat the Beast and cross the return gate to record the first fragment. No further realm is loaded.

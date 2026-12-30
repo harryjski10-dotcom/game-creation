@@ -15,6 +15,7 @@ export class Magic extends Treasure{
  shots:Missile[]=[]
  fields:Field[]=[]
  private timers=new Map<Relic,number>()
+ remaining(id:Relic){return id==='universal.oath'?this.barrier:Math.max(0,this.timers.get(id)??0)}
  private casts=0
  private last?:Point
  private lastTrailTime=0
@@ -60,7 +61,7 @@ export class Magic extends Treasure{
    for(const a of s.actors){
     if(a.hp<=0||skip?.has(a))continue
     const d=Math.hypot(a.motion.x-from.x,a.motion.z-from.z)
-    if(d<=r&&Math.abs(a.y+.75-from.y)<4&&s.lineClear(from,point(a))){r=d;best=a}
+    if(d<=r+a.radius&&Math.abs(a.y+.75-from.y)<4&&s.lineClear(from,point(a))){r=Math.max(0,d-a.radius);best=a}
    }
    return best
   }

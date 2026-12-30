@@ -20,6 +20,8 @@ function swept(a:Point,b:Point,p:Point,r:number){
 export class Combat {
  style:'balanced'|'blade'|'ward'='balanced'
  path:'none'|'fortress'|'warlord'='none'
+ get swordDamage(){return Math.round(32*this.strength*(1+.15*this.run.ranks.power))}
+ get shieldDamage(){return Math.round(48*this.strength*(1+.15*this.run.ranks.power))}
  get strength(){return (this.style==='blade'?1.1:1)}
  readonly magic=new Magic()
  get paused(){return this.run.paused||this.magic.offers.length>0}
@@ -162,8 +164,8 @@ export class Combat {
   this.magic.step(dt,this.elapsed,m.position,s,(a,amount)=>this.hit(a,amount,0,m.position))
   const player={...m.position,y:m.position.y+.72}
   for(const {actor:a,action} of s.attacks){
-   if(a.hp<=0||a.freeze>0||a.motion.phase==='recover')continue
-   const kind=a.motion.kind,amount=Math.ceil(ENEMY_STATS[kind].damage*(a.buff>0?1.25:1)),pos=actorPoint(a,.7)
+   if(a.hp<=0||a.freeze>0||a.motion.phase==='recover'&&action!=='twin')continue
+   const kind=a.motion.kind,amount=Math.ceil(ENEMY_STATS[kind].damage*(a.buff>0?1.25:1)*(s.wave>0&&s.wave<=3?.65:1)),pos=actorPoint(a,.7)
    switch(action){
     case 'cut':if(this.canTouch(s,a,player,1.35,.18))this.damage(m,amount,pos,2);break
     case 'slam':

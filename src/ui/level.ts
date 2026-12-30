@@ -12,7 +12,7 @@ export function levelMenu(c:Combat,clear:()=>void,resume:()=>void,open:()=>void,
  const meter=document.querySelector<HTMLProgressElement>('#xp')!
  const caption=document.querySelector('#xp-caption')!,mastery=document.querySelector('#mastery')!
  const build=document.createElement('details'),prompt=document.createElement('button')
- build.id='ability-build';prompt.id='chest-prompt';prompt.type='button';prompt.onclick=open
+ build.id='ability-build';build.open=true;prompt.id='chest-prompt';prompt.type='button';prompt.onclick=open
  prompt.innerHTML=icon('chest')+'<kbd>B</kbd> Open chest · Free'
  prompt.hidden=build.hidden=true
  document.querySelector('#app')!.append(build,prompt)
@@ -37,7 +37,7 @@ export function levelMenu(c:Combat,clear:()=>void,resume:()=>void,open:()=>void,
   clear()
   const chest=c.magic.offers.length>0
   dialog.dataset.gift=chest?'chest':'level'
-  dialog.querySelector('small')!.textContent=chest?'ELDERGROVE   ◆   FREE CHEST':'IRONCLAD   ◆   MILESTONE'
+  dialog.querySelector('small')!.textContent=chest?'ELDERGROVE   ◆   ABILITY REWARD':'IRONCLAD   ◆   MILESTONE'
   dialog.querySelector('h2')!.textContent=chest?'Choose an ability':'Level '+run.level
   dialog.querySelector('p')!.textContent=chest?'Pick one gift. Its effect is automatic for this run.':'Choose a blessing for this run. Your next choice is at level '+run.nextBlessing+'.'
   cards.replaceChildren()
@@ -47,7 +47,7 @@ export function levelMenu(c:Combat,clear:()=>void,resume:()=>void,open:()=>void,
    b.innerHTML='<em aria-hidden="true">'+icon(id)+'</em><strong>'+name+'</strong><span>'+desc+'</span><small>'+(i+1)+' · '+tiers[tier]+'</small>'
    b.onclick=()=>choose(i);cards.append(b)
   })
-  run.choices.forEach((id,i)=>{
+  if(!chest)run.choices.forEach((id,i)=>{
    const [title,desc]=upgrades[id],b=document.createElement('button')
    b.innerHTML='<em aria-hidden="true">'+icon(id)+'</em><strong>'+title+'</strong><span>'+desc+'</span><small>'+(i+1)+' · Rank '+(run.ranks[id]+1)+'</small>'
    b.onclick=()=>choose(i);cards.append(b)
@@ -67,20 +67,31 @@ export function levelMenu(c:Combat,clear:()=>void,resume:()=>void,open:()=>void,
  let previous=''
  return {dispose(){toast.remove();dialog.remove();prompt.remove();build.remove()},update(){
   prompt.hidden=c.magic.nearby<0||c.paused||c.defeated
-  const key=[...c.magic.owned,...c.magic.forged].join(',')
+  const key=[...c.magic.owned,...c.magic.forged,c.swordDamage,c.shieldDamage,run.ranks.power,run.ranks.haste,run.ranks.shield].join(',')
   if(count!==c.magic.owned.size||key!==signature){
    signature=key
-   count=c.magic.owned.size;build.hidden=!count&&!c.magic.forged.size
-   build.innerHTML='<summary>Abilities · '+count+(c.magic.forged.size?' · Runes '+c.magic.forged.size:'')+'</summary>'
+   count=c.magic.owned.size;build.hidden=practice&&!count&&!c.magic.forged.size
+   build.innerHTML='<summary>Abilities · '+(count+2)+(c.magic.forged.size?' · Runes '+c.magic.forged.size:'')+'</summary>'+
+    '<p class="ability-row">'+icon('power')+'<span>Bastion Blade <small>Auto / F · Rank '+(run.ranks.power+1)+'</small></span><b>'+c.swordDamage+' dmg</b></p>'+
+    '<p class="ability-row">'+icon('shield')+'<span>Shieldquake <small>Q · '+c.shieldDamage+' dmg</small></span><b id="ability-shield-status">Ready</b></p>'
    for(const id of c.magic.owned){
     const [name,tier,,desc]=catalogue[id],row=document.createElement('p')
-    row.style.color=colours[tier];row.innerHTML=icon(id)+name
+    row.className='ability-row';row.style.color=colours[tier];row.innerHTML=icon(id)+'<span>'+name+'<small>Automatic</small></span><b data-ability=+id+></b>'
     row.title=tiers[tier]+' · '+desc;build.append(row)
    }
    for(const id of c.magic.forged){const r=recipes[id],row=document.createElement('p');row.style.color='#ffcf83';row.innerHTML=icon(r.requires[0]!)+' '+r.name;row.title=r.description;build.append(row)}
   }
+  const shield=build.querySelector('#ability-shield-status')
+  if(shield)shield.textContent=c.cooldown>0?c.cooldown.toFixed(1)+'s':'Ready'
+  for(const id of c.magic.owned){
+   const state=build.querySelector('[data-ability="'+id+'"]')
+   if(state){
+    const wait=c.magic.remaining(id)
+    state.textContent=wait>.25?wait.toFixed(1)+'s':(['universal.fireball','universal.bolt','universal.guardian','universal.storm','universal.chain','universal.thunder','universal.root','universal.well','universal.oath'].includes(id)?'Ready':'Active')
+   }
+  }
   const now=performance.now()
-  if(run.level>priorLevel&&run.level%5!==0)levelUntil=now+1700
+  if(run.level>priorLevel&&run.level%run.interval!==0)levelUntil=now+1700
   if(run.level<priorLevel||c.paused){until=levelUntil=0}
   if(!c.paused&&(run.earned>previousEarned||run.coins>previousCoins||run.level>priorLevel)){
    const xp=run.earned-previousEarned,coins=run.coins-previousCoins

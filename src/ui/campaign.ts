@@ -1,3 +1,4 @@
+import {waveRoster} from '../gameplay/swarm'
 import {runeCodex} from '../gameplay/exploration'
 import {recipes,type RuneId} from '../gameplay/runes'
 import type {createMovementScene} from '../rendering/movement-scene'
@@ -7,7 +8,7 @@ export function campaignMenu(game:Game,resume:()=>void){
  const {combat:c,saves}=game
  c.run.mastery=Math.max(c.run.mastery,saves.profile.mastery)
  const panel=document.createElement('dialog'),banner=document.createElement('output')
- panel.id='campaign';banner.id='objective'
+ panel.id='campaign';banner.id='objective';banner.setAttribute('aria-label','Current wave and objective')
  document.body.append(panel,banner)
  const menu=document.createElement('dialog')
  menu.id='title-screen'
@@ -70,6 +71,12 @@ export function campaignMenu(game:Game,resume:()=>void){
   let label=game.gates.stage==='complete'?'Eldergrove cleared · Seal fragment recovered':''
   if(r){
    label={first:'Survive the forest',sentinel:'Rootbound Sentinel',rest:'Sanctuary · +25 coins',second:'Hold the clearing',gate:'North Gate · travel north to the amber light',beast:'Ancient Forest Beast',exit:'Return through the turquoise gate · +50 coins'}[r.phase]
+   if(r.fighting){
+    const role=['Goblin · melee','Duskfang · fast strikes','Barkbound · heavy slam','Thornstalker · ranged arrows','Blightwisp · enemy buffs','Ruinboar · charging attack','Sporekeeper · hazardous cloud'][r.wave-1]
+    label=r.breakTicks>0?'✓ Wave '+r.completed+' complete · Wave '+r.wave+' in '+Math.ceil(r.breakTicks/60)+'s':'Wave '+r.wave+' / 40 · '+r.defeated+' / '+r.total+' defeated · '+r.remaining+' remaining'+(r.completed?' · ✓ Wave '+r.completed+' complete':'')
+    if(role&&r.wave<=waveRoster.length)label+='\n'+(r.wave===1?'Hollowling (':'New enemy: ')+role+(r.wave===1?')':'')
+   }
+   else if(r.phase==='sentinel'||r.phase==='gate')label='✓ Wave '+r.completed+' complete · '+label
    if(game.cinematic.active)label+=' · Esc to skip'
    else if(b&&!b.finished)label+=' · '+b.hp+' / '+b.maxHp
    if(r.phase==='rest'&&c.path==='none'&&c.run.masteryLevel>=10&&!panel.open&&!c.paused){

@@ -167,3 +167,14 @@ test('all twenty trials can be toggled without removing chest rewards or stackin
  c.preview([]);assert.deepEqual([...c.magic.owned],['universal.vitality'])
  c.reset();c.preview(ids);c.preview([]);assert.equal(c.hp,160);assert.equal(c.magic.owned.size,0)
 })
+
+test('campaign goblin takes exactly two normal sword hits; Warborn updates real damage',()=>{
+ const {s,m,c}=setup();s.wave=1
+ const a=add(s,'Hollowling',0,2)
+ assert.equal(a.maxHp,50);assert.equal(c.swordDamage,32)
+ tick(c,m,s,19);assert.equal(a.hp,18);assert.equal(c.kills,0)
+ tick(c,m,s,36);assert.equal(a.hp,0);assert.equal(c.kills,1)
+ c.run.ranks.power=1;assert.equal(c.swordDamage,37)
+ const b=add(s,'Barkbound',0,2);c.swingTime=-1
+ tick(c,m,s,19);assert.equal(b.hp,63)
+})

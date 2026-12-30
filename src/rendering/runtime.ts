@@ -61,6 +61,7 @@ export class GameRuntime {
   private readonly score=document.querySelector<HTMLElement>('#final-score');
   private readonly numberLayer=document.querySelector<HTMLElement>('#combat-numbers');
   private readonly numbers:HTMLSpanElement[]=[];
+  private readonly tags:HTMLDivElement[]=[];
   private readonly projectPoint=Vector3.Zero();
 
 
@@ -102,6 +103,11 @@ export class GameRuntime {
     for(let i=0;i<16;i++){
       const span=document.createElement('span');span.className='combat-number';span.hidden=true;
       this.numberLayer?.append(span);this.numbers.push(span);
+    }
+    for(let i=0;i<38;i++){
+      const tag=document.createElement('div');tag.className='character-health';tag.hidden=true
+      tag.innerHTML='<progress max="100" value="100"></progress><span></span>'
+      this.app?.append(tag);this.tags.push(tag)
     }
     this.startRun?.addEventListener('click',this.begin);
     this.retry?.addEventListener('click',this.begin);
@@ -159,7 +165,7 @@ export class GameRuntime {
           if(visible)this.locator.style.transform='translate3d('+Math.round(point.x)+'px,'+Math.round(point.y)+'px,0) translate(-50%,-50%) rotate(45deg)';
         }else this.locator.hidden=true;
       }
-      this.combatHud();this.levels.update();this.exploration?.update();this.bosses?.update();
+      this.combatHud();this.healthTags(alpha);this.levels.update();this.exploration?.update();this.bosses?.update();
       if(this.dash) this.dash.textContent = m.cooldown>0 ? m.cooldown.toFixed(1)+'s' : 'Ready';
     } catch (error) {
       this.dispose();
@@ -176,6 +182,31 @@ export class GameRuntime {
   private readonly activateShield=()=>{this.input.triggerAbility();this.focusGame();};
   private readonly pressAttack=(event:PointerEvent)=>{if(event.button===0){this.focusGame();this.input.setAttack(true);}};
   private readonly releaseAttack=()=>this.input.setAttack(false);
+  private healthTags(alpha:number){
+    const cam=this.content.scene.activeCamera,canvas=this.engine.getRenderingCanvas()
+    let count=0
+    const used:{x:number,y:number}[]=[]
+    if(cam&&canvas&&!this.lab&&!this.content.cinematic.active&&!this.content.combat.defeated&&(this.content.round||this.content.swarmActive||this.content.boss)){
+      const viewport=cam.viewport.toGlobal(canvas.clientWidth,canvas.clientHeight),matrix=this.content.scene.getTransformMatrix()
+      for(const m of this.content.healthMarkers(alpha)){
+        if(count>=this.tags.length)break
+        this.projectPoint.set(m.x,m.y,m.z)
+        const point=Vector3.Project(this.projectPoint,Matrix.IdentityReadOnly,matrix,viewport)
+        if(point.z<0||point.z>1||point.x<35||point.x>canvas.clientWidth-35||point.y<28||point.y>canvas.clientHeight-20)continue
+        let y=point.y
+        // Keep labels readable without covering their neighbours.
+        for(let n=0;n<3&&used.some(p=>Math.abs(p.x-point.x)<65&&Math.abs(p.y-y)<22);n++)y-=23
+        if(y<25||used.some(p=>Math.abs(p.x-point.x)<60&&Math.abs(p.y-y)<20))continue
+        used.push({x:point.x,y})
+        const tag=this.tags[count++]!,bar=tag.querySelector('progress')!,name=tag.querySelector('span')!
+        tag.hidden=false;tag.classList.toggle('friendly',m.player)
+        bar.value=100*m.hp/m.max
+        name.textContent=m.name
+        tag.style.transform='translate3d('+Math.round(point.x)+'px,'+Math.round(y)+'px,0) translate(-50%,-100%)'
+      }
+    }
+    for(;count<this.tags.length;count++)this.tags[count]!.hidden=true
+  }
   private combatHud(){
     const c=this.content.combat,seconds=Math.floor(c.elapsed),time=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
     this.app?.classList.toggle('in-combat',!!this.content.round||this.content.swarmActive);
@@ -302,7 +333,7 @@ export class GameRuntime {
     this.engine.getRenderingCanvas()?.removeEventListener('pointerdown',this.pressAttack);
     window.removeEventListener('pointerup',this.releaseAttack);
     window.removeEventListener('pointercancel',this.releaseAttack);
-    this.numbers.forEach(n=>n.remove());
+    this.numbers.forEach(n=>n.remove());this.tags.forEach(n=>n.remove());
     this.bosses?.dispose();this.workshop?.dispose();this.exploration?.dispose();this.levels.dispose();this.removeMenu?.();this.input.dispose();
     this.content.scene.dispose();
     this.engine.dispose();

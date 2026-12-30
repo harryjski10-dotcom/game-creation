@@ -9,7 +9,9 @@ type Point={x:number,z:number}
 export type Actor={bossDamage?:(n:number)=>number,freeze:number,slow:number,root:number,fall:number,hp:number,maxHp:number,flash:number,buff:number,knockX:number,knockZ:number,ramHit:boolean,id:number,motion:EnemyMotion,previous:Point,previousYaw:number,y:number,radius:number,blocked:boolean}
 export type AttackEvent={actor:Actor,action:string}
 const crowdMix:Kind[]=[...roster,'Hollowling','Hollowling','Hollowling','Hollowling','Hollowling','Hollowling','Duskfang','Hollowling','Thornstalker','Ruinboar','Hollowling','Duskfang','Sporekeeper','Hollowling']
+export const waveRoster:Kind[]=['Hollowling','Duskfang','Barkbound','Thornstalker','Blightwisp','Ruinboar','Sporekeeper']
 const size=2
+const neighbours=[[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[-1,1],[1,-1],[1,1]] as const
 const key=(x:number,z:number)=>Math.floor(x/size)+','+Math.floor(z/size)
 const clamp=(v:number,a:number,b:number)=>Math.max(a,Math.min(b,v))
 /** One shared grid and local steering for the entire crowd. */
@@ -24,12 +26,15 @@ export class Swarm {
  private spawnWait=0
  private flowWait=0
  private distances=new Map<string,number>()
+ private wideDistances=new Map<string,number>()
+ private stalled=new WeakMap<Actor,number>()
+ private progress=new WeakMap<Actor,{distance:number,wait:number}>()
  constructor(private readonly floor:(x:number,z:number)=>number,boxes:readonly Box[],private readonly land:(x:number,z:number)=>boolean,private readonly rng= Math.random,readonly max=SWARM_LIMIT){
   for(const b of boxes)for(let i=Math.floor((b.x-b.width/2-1)/size);i<=Math.floor((b.x+b.width/2+1)/size);i++)for(let j=Math.floor((b.z-b.depth/2-1)/size);j<=Math.floor((b.z+b.depth/2+1)/size);j++){
     const k=i+','+j,a=this.solids.get(k)??[];a.push(b);this.solids.set(k,a)
   }
  }
- clear(){this.actors.length=0;this.attacks.length=0;this.fallen.length=0;this.cells.clear();this.distances.clear();this.serial=0;this.spawnWait=0;this.flowWait=0}
+ clear(){this.actors.length=0;this.attacks.length=0;this.fallen.length=0;this.cells.clear();this.distances.clear();this.wideDistances.clear();this.serial=0;this.spawnWait=0;this.flowWait=0}
  groundY(x:number,z:number){return this.floor(x,z)}
  /** Segment test against authoritative world boxes and terrain at attack height. */
  lineClear(a:{x:number,y:number,z:number},b:{x:number,y:number,z:number}){
@@ -58,44 +63,84 @@ export class Swarm {
   }
   return true
  }
+ private pathClear(a:Point,b:Point,r:number){
+  const d=Math.hypot(b.x-a.x,b.z-a.z),steps=Math.max(1,Math.ceil(d/.55))
+  let y=this.floor(a.x,a.z)
+  for(let i=1;i<=steps;i++){
+   const x=a.x+(b.x-a.x)*i/steps,z=a.z+(b.z-a.z)*i/steps
+   if(!this.free(x,z,r,y))return false
+   y=this.floor(x,z)
+  }
+  return true
+ }
  private rebuild(target:Point){
-  // Bounded shared flow field near the player. Wide obstacles are routed around
-  // once per group, instead of each enemy calculating a path every frame.
-  this.distances.clear()
-  const sx=Math.floor(target.x/size),sz=Math.floor(target.z/size),q=[[sx,sz]]
-  this.distances.set(sx+','+sz,0)
-  for(let n=0;n<q.length;n++){
-   const [i,j]=q[n]!,d=this.distances.get(i+','+j)!
-   if(d>=24)continue
-   const y=this.floor((i!+.5)*size,(j!+.5)*size)
-   for(const [u,v] of [[i!+1,j!],[i!-1,j!],[i!,j!+1],[i!,j!-1]]){
-    const k=u+','+v,x=(u!+.5)*size,z=(v!+.5)*size
-    if(this.distances.has(k)||!this.free(x,z,.48,y))continue
-    this.distances.set(k,d+1);q.push([u!,v!])
+  const sx=Math.floor(target.x/size),sz=Math.floor(target.z/size)
+  for(const [map,r] of [[this.distances,.36],[this.wideDistances,.82]] as const){
+   map.clear()
+   if(r>.5&&this.wave>0&&this.wave<3)continue
+   const q:number[][]=[]
+   const centre=(i:number,j:number)=>({x:(i+.5)*size,z:(j+.5)*size})
+   // Player can stand on scenery; seed the closest walkable grid cells.
+   const seeds=[]
+   for(let i=sx-1;i<=sx+1;i++)for(let j=sz-1;j<=sz+1;j++){
+    const p=centre(i,j)
+    if(this.free(p.x,p.z,r))seeds.push({i,j,d:Math.hypot(p.x-target.x,p.z-target.z),p})
+   }
+   seeds.sort((a,b)=>a.d-b.d)
+   const seed=seeds.find(s=>this.pathClear(s.p,target,.15))??seeds[0]
+   if(!seed)continue
+   q.push([seed.i,seed.j]);map.set(seed.i+','+seed.j,0)
+   for(let n=0;n<q.length;n++){
+    const [i,j]=q[n]!,d=map.get(i+','+j)!
+    if(d>=18)continue
+    const a=centre(i!,j!)
+    for(const [dx,dz] of neighbours){
+     const u=i!+dx,v=j!+dz,k=u+','+v,b=centre(u,v)
+     if(map.has(k)||!this.pathClear(a,b,r))continue
+     map.set(k,d+1);q.push([u,v])
+    }
    }
   }
  }
  private waypoint(a:Actor,target:Point):Point{
   const {x,z}=a.motion,d=Math.hypot(target.x-x,target.z-z)
-  // Test line of movement for the next few metres before using the flow field.
   if(d<.001)return target
-  let direct=true
-  for(let t=.6;t<Math.min(d,6);t+=.7)if(!this.free(x+(target.x-x)*t/d,z+(target.z-z)*t/d,a.radius,a.y)){direct=false;break}
-  if(direct&&!a.blocked)return target
-  const i=Math.floor(x/size),j=Math.floor(z/size)
+  const from={x,z},end=d>7?{x:x+(target.x-x)*7/d,z:z+(target.z-z)*7/d}:target
+  if(!a.blocked&&this.pathClear(from,end,a.radius))return target
+  const map=a.radius>.5?this.wideDistances:this.distances
+  const i=Math.floor(x/size),j=Math.floor(z/size),current=map.get(key(x,z))??Infinity
   let best:Point|undefined,score=Infinity
-  for(const [u,v] of [[i+1,j],[i-1,j],[i,j+1],[i,j-1]]){
-    const p={x:(u!+.5)*size,z:(v!+.5)*size},dist=this.distances.get(u+','+v)
-    if(dist===undefined||!this.free(p.x,p.z,a.radius,a.y))continue
-    if(dist<score){score=dist;best=p}
+  for(let u=i-2;u<=i+2;u++)for(let v=j-2;v<=j+2;v++){
+   const p={x:(u+.5)*size,z:(v+.5)*size},dist=map.get(u+','+v)
+   const length=Math.hypot(p.x-x,p.z-z)
+   if(dist===undefined||dist>=current||length<.12||length>4.5||!this.pathClear(from,p,a.radius))continue
+   const cost=dist+length*.23
+   if(cost<score){score=cost;best=p}
   }
-  return best??target
+  if(best)return best
+  // Local wall-following when the actor is between flow cells.
+  const yaw=Math.atan2(target.x-x,target.z-z)
+  for(const turn of [Math.PI/4,-Math.PI/4,Math.PI/2,-Math.PI/2,Math.PI*.75,-Math.PI*.75]){
+   const angle=yaw+turn*a.motion.side,p={x:x+Math.sin(angle)*1.6,z:z+Math.cos(angle)*1.6}
+   if(this.pathClear(from,p,a.radius))return p
+  }
+  return target
+ }
+ private recover(a:Actor,target:Point){
+  const map=a.radius>.5?this.wideDistances:this.distances
+  for(let n=0;n<48;n++){
+   const angle=this.rng()*Math.PI*2,r=8+this.rng()*5
+   const x=target.x+r*Math.sin(angle),z=target.z+r*Math.cos(angle)
+   if(!map.has(key(x,z))||!this.free(x,z,a.radius)||this.actors.some(b=>b!==a&&Math.hypot(b.motion.x-x,b.motion.z-z)<a.radius+b.radius+.25))continue
+   a.motion.x=a.previous.x=x;a.motion.z=a.previous.z=z;a.y=this.floor(x,z)
+   a.motion.interrupt();a.knockX=a.knockZ=0;a.blocked=false;this.stalled.set(a,0);return
+  }
  }
  spawn(kind:Kind,x:number,z:number){
   const radius=radii[kind]
   if(this.actors.length>=Math.min(SWARM_LIMIT,this.max)||!this.free(x,z,radius))return false
   if(this.actors.some(a=>Math.hypot(a.motion.x-x,a.motion.z-z)<a.radius+radius+.2))return false
-  const id=this.serial++;this.actors.push({freeze:0,slow:0,root:0,fall:0,hp:ENEMY_STATS[kind].hp,maxHp:ENEMY_STATS[kind].hp,flash:0,buff:0,knockX:0,knockZ:0,ramHit:false,id,motion:new EnemyMotion(kind,x,z,id%2?1:-1),previous:{x,z},previousYaw:0,radius,y:this.floor(x,z),blocked:false})
+  const id=this.serial++,hp=this.wave&&kind==='Hollowling'?50:ENEMY_STATS[kind].hp;this.actors.push({freeze:0,slow:0,root:0,fall:0,hp,maxHp:hp,flash:0,buff:0,knockX:0,knockZ:0,ramHit:false,id,motion:new EnemyMotion(kind,x,z,id%2?1:-1),previous:{x,z},previousYaw:0,radius,y:this.floor(x,z),blocked:false})
   return true
  }
  /** Spawn into the connected land near the player; return actual accepted count. */
@@ -109,7 +154,11 @@ export class Swarm {
    const angle=this.rng()*Math.PI*2,r=Math.sqrt(minRadius**2+this.rng()*(maxRadius**2-minRadius**2))
    const x=target.x+r*Math.sin(angle),z=target.z+r*Math.cos(angle)
    if(!this.distances.has(key(x,z)))continue
-   if(this.spawn(this.wave ? (this.serial%3===0?roster[Math.floor(this.serial/3)%Math.min(roster.length,1+Math.floor(this.wave/5))]!: 'Hollowling') : crowdMix[this.serial%crowdMix.length]!,x,z)){
+   const available=Math.min(this.wave,waveRoster.length)
+   const kind=this.wave?(this.serial===0?waveRoster[available-1]!:this.serial%3===0?waveRoster[Math.floor(this.serial/3)%available]!:'Hollowling'):crowdMix[this.serial%crowdMix.length]!
+   const map=radii[kind]>.5?this.wideDistances:this.distances
+   if(!map.has(key(x,z)))continue
+   if(this.spawn(kind,x,z)){
     const a=this.actors[this.actors.length-1]!
     a.motion.yaw=a.previousYaw=Math.atan2(target.x-x,target.z-z)
     break
@@ -154,7 +203,10 @@ export class Swarm {
      for(let t=.45;t<dist;t+=.6)if(!this.free(x+(target.x-x)*t/dist,z+(target.z-z)*t/dist,.16,a.y)){clear=false;break}
    }
    a.freeze=Math.max(0,a.freeze-dt);a.root=Math.max(0,a.root-dt);a.slow=Math.max(0,a.slow-dt)
-   const action=a.freeze>0?undefined:m.tick(a.slow>0?dt*.45:dt,target.x,target.z,a.blocked&&m.phase==='attack',route,clear&&(!combat||slots<ATTACK_SLOTS))
+   const cap=this.wave?Math.min(ATTACK_SLOTS,1+Math.floor(this.wave/3)):ATTACK_SLOTS
+   const routed=route!==target
+   const pace=this.wave&&this.wave<=3?.78:1
+   const action=a.freeze>0?undefined:m.tick(dt*pace*(a.slow>0?.45:1),target.x,target.z,a.blocked&&m.phase==='attack',route,clear&&(!routed)&&(!combat||slots<cap))
    if(combat){
     if(phase==='approach'&&m.phase==='prepare'){slots++;a.ramHit=false}
     if((phase==='prepare'||phase==='attack')&&m.phase==='recover')slots--
@@ -186,6 +238,18 @@ export class Swarm {
    if(this.free(m.x,z+dz,a.radius,a.y))m.z+=dz
    a.blocked=Math.hypot(m.x-x,m.z-z)<.005&&len>.025
    a.y=this.floor(m.x,m.z)
+   if(this.wave&&a.hp>0){
+    const moved=Math.hypot(m.x-x,m.z-z),far=dist>32
+    const trapped=(routed||dist>profiles[m.kind].range+.5)&&m.phase==='approach'&&moved<dt*.22&&a.root<=0&&a.freeze<=0
+    const disconnected=dist>4&&!(a.radius>.5?this.wideDistances:this.distances).has(key(m.x,m.z))
+    const wait=far||trapped||disconnected?(this.stalled.get(a)??0)+dt:Math.max(0,(this.stalled.get(a)??0)-dt*2)
+    this.stalled.set(a,wait)
+    const prior=this.progress.get(a)??{distance:dist,wait:0}
+    if(!routed||m.phase!=='approach'||dist<prior.distance-1||a.root>0||a.freeze>0){prior.wait=0;prior.distance=dist}
+    else prior.wait+=dt
+    this.progress.set(a,prior)
+    if(wait>(far?3:disconnected?8:10)||prior.wait>14){this.recover(a,target);prior.wait=0;prior.distance=dist}
+   }
    // Match walk cycles to actual travel instead of walking through an obstruction.
    if(m.phase==='approach')m.walk=Math.min(m.walk,Math.hypot(m.x-x,m.z-z)/(dt*profiles[m.kind].speed||1))
   }

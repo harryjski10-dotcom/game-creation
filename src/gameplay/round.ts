@@ -1,13 +1,32 @@
-// Simulation time only. A checkpoint rebuilds transient actors at the current encounter.
+// Forty finite encounters, with a sanctuary after the Sentinel at wave 20.
 export type Phase='first'|'sentinel'|'rest'|'second'|'gate'|'beast'|'exit'
+export const waveQuota=(wave:number)=>Math.min(20,3+wave)
+export const WAVE_BREAK=240
 export class Round {
  phase:Phase='first'
- ticks=0
+ ticks=0 // Retain legacy checkpoint milestones.
+ defeated=0
+ breakTicks=0
  get wave(){return Math.min(40,Math.floor(this.ticks/900)+1)}
- step(){
-  if(this.phase==='first'&&++this.ticks===18000)this.phase='sentinel'
-  else if(this.phase==='rest'&&++this.ticks===18720){this.phase='second';this.ticks=18000}
-  else if(this.phase==='second'&&++this.ticks===36000)this.phase='gate'
+ get fighting(){return this.phase==='first'||this.phase==='second'}
+ get total(){return waveQuota(this.wave)}
+ get remaining(){return Math.max(0,this.total-this.defeated)}
+ get completed(){return this.phase==='first'||this.phase==='second'?this.wave-1:this.phase==='sentinel'||this.phase==='rest'?20:40}
+ get activeCap(){return Math.min(this.total, this.wave<=3?3:Math.min(12,4+Math.floor(this.wave/3)))}
+ step(kills=0){
+  if(this.phase==='rest'){
+   if(++this.ticks>=18720){this.phase='second';this.ticks=18000;this.breakTicks=0}
+   return
+  }
+  if(!this.fighting)return
+  if(this.breakTicks>0){this.breakTicks--;return}
+  this.defeated=Math.min(this.total,this.defeated+Math.max(0,kills))
+  if(this.remaining)return
+  this.defeated=0
+  this.ticks=this.wave*900
+  if(this.ticks===18000)this.phase='sentinel'
+  else if(this.ticks===36000)this.phase='gate'
+  else this.breakTicks=WAVE_BREAK
  }
  win(){
   if(this.phase==='sentinel')this.phase='rest'
