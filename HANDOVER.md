@@ -1,4 +1,6 @@
 # ASHWROUGHT handover
+Current checkpoint — [Stage 12 interfaces](AI_MEMORY/Stage-12.md) in private review on the Stage 11 branch. Build and 113 tests passed. No merge. All earlier status entries below are historical.
+
 Latest update: original Ironclad redesign built and tested. See [model revision](AI_MEMORY/Stage-11.md). Stage 12 authorised. Earlier asset hold superseded.
 
 ## Current checkpoint · Stage 11 review

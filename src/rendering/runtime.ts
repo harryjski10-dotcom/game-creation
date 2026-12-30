@@ -86,7 +86,7 @@ export class GameRuntime {
       throw error;
     }
     this.input = new KeyboardInput();
-    const resume=()=>{this.clock.reset();this.lastFrame=null;this.focusGame()}
+    const resume=()=>{this.input.clear();this.clock.reset();this.lastFrame=null;this.focusGame()}
     this.levels=levelMenu(this.content.combat,()=>this.input.clear(),resume,this.chestAction,this.practice||this.explorationTrial||this.bossTrial||this.chests||this.lab||new URLSearchParams(location.search).has('test'))
     if(!this.lab&&!this.bossTrial&&!this.practice&&!this.chests&&!this.explorationTrial&&!new URLSearchParams(location.search).has('test'))
       this.campaign=campaignMenu(this.content,resume)
@@ -129,6 +129,10 @@ export class GameRuntime {
     const dt = this.lastFrame === null ? 0 : (now - this.lastFrame) / 1000;
     this.lastFrame = now;
     try {
+      if(this.campaign?.preview){
+        this.content.render(1,Math.min(dt,.05),0,this.campaign.turn)
+        return
+      }
       if(this.campaign?.paused)return
       this.campaign?.update()
       if(this.workshop?.active||this.exploration?.active)return;
@@ -190,7 +194,7 @@ export class GameRuntime {
     if(this.guard)this.guard.textContent=c.guard===3?'Charged':c.guard+' / 3';
     if(this.shield){this.shield.disabled=c.cooldown>0||c.defeated;}
     if(this.shieldState)this.shieldState.textContent=c.cooldown>0?c.cooldown.toFixed(1)+'s':'Ready';
-    if(this.startRun){this.startRun.textContent=this.campaign?(this.content.round?'Save & leave':'Play / Continue'):this.content.swarmActive?'End survival':'Start survival';}
+    if(this.startRun){this.startRun.textContent=this.campaign?(this.content.round?'Save & leave':'Main menu'):this.content.swarmActive?'End survival':'Start survival';}
     if(this.defeat&&this.defeat.hidden===c.defeated){
       this.defeat.hidden=!c.defeated;
       if(c.defeated){this.input.clear();if(this.score)this.score.textContent=c.kills+' defeated · '+time+' survived · Level '+c.run.level+' · '+c.run.coins+' coins · +'+c.run.earned+((this.practice||this.explorationTrial||this.bossTrial||this.chests||this.lab||new URLSearchParams(location.search).has('test'))?' practice XP':' mastery XP');this.retry?.focus();}

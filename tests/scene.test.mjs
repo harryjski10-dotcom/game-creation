@@ -51,6 +51,7 @@ test('Ironclad animates independently of collision and switches between elevated
      assert.equal(game.scene.meshes.filter(m=>m.name==='swept plume').length,3);
      const start={...game.movement.position};
      const main=camera.position.clone();
+     game.render(1,1/60,0,Math.PI/2);assert.ok(camera.position.z>start.z-4);assert.deepEqual(game.movement.position,start);step();
      assert.ok(start.z-main.z>13.4 && main.y-start.y>12);
      game.toggleView();step();
      assert.ok(camera.position.z<start.z && start.z-camera.position.z<13.4);

@@ -3,6 +3,7 @@ Status: active | tags: index, navigation
 Read only relevant notes. Start with [handover](../HANDOVER.md). Wiki names correspond to Markdown filenames.
 - [[Roadmap]] [Roadmap](Roadmap.md)
 - [[Stage-11]] [Eldergrove campaign and checkpoints](Stage-11.md)
+- [[Stage-12]] [Menus and live preview](Stage-12.md)
 - [[Gameplay]] [Gameplay](Gameplay.md)
 - [[Bosses]] [Bosses](Bosses.md)
 - [[Visual-Overhaul]] [Visual-Overhaul](Visual-Overhaul.md)

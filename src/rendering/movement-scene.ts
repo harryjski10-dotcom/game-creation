@@ -407,7 +407,7 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false) {
       rig.update(movement,dt,input.reset,combat);
       if(input.reset) snap();
     },
-    render(alpha:number,dt:number,fixtureCrowd=0){
+    render(alpha:number,dt:number,fixtureCrowd=0,previewTurn?:number){
       const p=movement.sample(alpha);
       p.x+=offset();drawBoss?.(boss,offset(),movement.position,reducedFX);
       player.position.set(p.x,p.y,p.z);
@@ -459,6 +459,14 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false) {
       drawMagic(combat.magic,combat.elapsed,!lab&&(!gates.inside||bossTrial||!!round),p,reducedFX,offset())
       drawDrops(combat.run,!!swarm,reducedFX?0:combat.elapsed);
       effects.render(combat,gates.inside?()=>0:world.floor,offset());
+      if(previewTurn!==undefined){
+        rig.update(movement,reducedFX?0:dt)
+        player.rotation.y=Math.PI+.52+previewTurn+(reducedFX?0:.13*Math.sin(performance.now()/1800))
+        const aspect=engine.getRenderWidth()/engine.getRenderHeight()
+        const shift=Math.min(1.3,.58*aspect)
+        camera.position.set(p.x-shift,p.y+1.38,p.z-3.44)
+        camera.setTarget(new Vector3(p.x-shift,p.y+1.14,p.z))
+      }
       rig.trails(movement,reducedFX);scene.render();
     },
   };

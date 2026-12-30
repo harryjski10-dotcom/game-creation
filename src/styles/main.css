@@ -166,3 +166,38 @@ kbd { font-family: inherit; font-size: .75rem; padding: .2rem .35rem; border-rad
 #campaign button:hover{background:#415e4c}
 #campaign :disabled{opacity:.55}
 #objective{position:fixed;top:16%;left:50%;transform:translateX(-50%);padding:.45rem 1rem;pointer-events:none;border-radius:4px}
+
+/* The title screen frames the live Ironclad rig in Eldergrove. */
+#title-screen {
+ position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;max-height:none;
+ margin:0;padding:0;border:none;color:#fff1d3;
+ background:linear-gradient(90deg,#081414fb 0%,#0b1719e8 24%,#0b191b91 46%,transparent 70%),
+ linear-gradient(0deg,#071312bd,transparent 25%,transparent 82%,#06121485)
+}
+#title-screen::backdrop{background:none}
+body:has(#title-screen[open]) #app>:not(canvas):not(#error),
+body:has(#title-screen[open])>:not(#app,#title-screen,script){visibility:hidden}
+body:has(#title-screen) .combat-actions a{display:none}
+#title-screen section{margin-left:8vw;width:min(38vw,27rem);min-height:100%;display:flex;flex-direction:column;justify-content:center;padding:6vh 0}
+#title-screen small,#title-screen footer{font:bold .7rem system-ui;letter-spacing:.22em;color:#efc888}
+#title-screen footer{margin-top:4vh;color:#adbda9;letter-spacing:.16em}
+#title-screen h2{margin:1.5vh 0 4vh;white-space:nowrap;font:normal clamp(2rem,5vw,5.8rem) Georgia,serif;letter-spacing:.048em;text-shadow:0 3px 12px #020a0a}
+#title-screen h3{margin:1rem 0 .2rem;font:1.6rem Georgia;color:#efc888}
+#title-screen p,#title-screen label,#title-screen details{font:1rem/1.6 system-ui;color:#cad6cb;margin:.6rem 0}
+#title-screen button,#title-screen select{font:clamp(1rem,2.65vh,1.45rem) Georgia,serif;cursor:pointer;color:inherit;text-align:left;border:0;border-left:2px solid transparent;padding:.55em .8em;background:none;transition:background .16s,color .16s}
+#title-screen button::before{content:'◇';display:inline-block;color:#ba955d;width:1.65em;font-size:.78em}
+#title-screen button:is(:focus-visible,:hover):enabled{outline:none;color:#ffe1a2;border-color:#eac380;background:linear-gradient(90deg,#bd914b47,transparent)}
+#title-screen button:is(:focus-visible,:hover):enabled::before{content:'◆';color:#ffdb8f}
+#title-screen button:disabled{opacity:.46;cursor:default}
+#title-screen select{display:block;width:100%;margin-top:.4rem;background:#18282a;border:1px solid #b79864;font-size:1rem}
+#title-screen a{display:block;color:#ffd693;text-transform:capitalize;padding:.25rem}
+.ledger{display:flex;justify-content:space-between;gap:1rem;padding:.8rem 0;border-bottom:1px solid #abc6b32b}
+.ledger b{color:#e6c185}
+#encounter-hp{position:fixed;top:calc(16% + 2.6rem);left:50%;transform:translateX(-50%);width:min(24rem,40vw);height:.6rem;accent-color:#db6647;pointer-events:none}
+#level-up button{border-radius:3px;box-shadow:inset 0 0 0 4px #101b1b,inset 0 0 0 5px #d4b66c38}
+@media(max-width:760px){
+ #title-screen section{margin-left:5vw;width:56vw}
+ #title-screen h2{font-size:6.5vw}
+ #title-screen small,#title-screen footer{font-size:.6rem;letter-spacing:.08em}
+ #title-screen{background:linear-gradient(90deg,#051314fa,#051314ba 54%,transparent 90%)}
+}
