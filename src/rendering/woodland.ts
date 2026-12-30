@@ -8,7 +8,7 @@ import { craftedSurface, surfaceForColor, atlasUV, linear, type Surface } from '
 import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
-import { bridges, channel, inland, randomStream, seed, trail } from '../gameplay/eldergrove';
+import { sites, bridges, channel, inland, randomStream, seed, trail } from '../gameplay/eldergrove';
 import type { grove, Feature } from '../gameplay/eldergrove';
 
 class Batch {
@@ -59,6 +59,18 @@ export function woodland(scene:Scene,world:ReturnType<typeof grove>){
   const shared=craftedSurface(scene,'Woodland crafted PBR atlas',true,false);
   shared.directIntensity=1.36;shared.environmentIntensity=.95;
   const treeMeshes=new Map<Feature,Mesh>();
+  const chests=sites.filter(s=>s.type==='chest')
+  const lids=new Map<Mesh,number>()
+  function lid(o:Feature){
+    const b=new Batch()
+    for(let j=0;j<4;j++)b.form(0,j*.081,-.43,1.26,.087,.86-j*j*.043,j%2?0x964724:0xb1622d,.98)
+    for(const s of [-1,1])b.form(s*.42,0,-.43,.11,.33,.88,0xd49f43)
+    const mesh=b.finish(scene,shared,'Chest lid')
+    mesh.unfreezeWorldMatrix();mesh.position.set(o.x,o.bottom+.51,o.z+.43)
+    lids.set(mesh,chests.findIndex(c=>c.x===o.x&&c.z===o.z))
+    mesh.onDisposeObservable.add(()=>lids.delete(mesh))
+    return mesh
+  }
   function prop(o:Feature,b:Batch){
     const {x,z,bottom:y,height:h,width:w,depth:d,style}=o;
     const random=randomStream(Math.round(x*724+z*271));
@@ -206,9 +218,9 @@ export function woodland(scene:Scene,world:ReturnType<typeof grove>){
       b.form(x+.4,y+h+2.21,z,.8,.29,.05,0xa52636,.86,4,.08);
     }else if(style==='chest'){
       b.form(x,y,z,1.22,.52,.82,0x8a3e20);
-      for(let j=0;j<4;j++)b.form(x,y+.51+j*.081,z,1.26,.087,.86-j*j*.043,j%2?0x964724:0xb1622d,.98);
+      b.form(x,y+.51,z,1.08,.01,.7,0x271c22);
       for(const h of [.04,.47])b.form(x,y+h,z,1.27,.069,.88,0x513836);
-      for(const s of [-1,1]) b.form(x+s*.42,y,z,.11,.84,.88,0xd49f43);
+      for(const s of [-1,1]) b.form(x+s*.42,y,z,.11,.51,.88,0xd49f43);
       b.form(x,y+.36,z-.43,.22,.24,.1,0xffca58);
       b.form(x,y+.41,z-.49,.063,.109,.02,0x30252a);
     }else if(style==='merchant'){
@@ -340,7 +352,10 @@ export function woodland(scene:Scene,world:ReturnType<typeof grove>){
         const b=new Batch();prop(o,b);const m=b.finish(scene,shared,o.style);
         treeMeshes.set(o,m);trees.push(o);meshes.push(m);
         if(o.style==='mill')meshes.push(sails(o,m));
-      }else prop(o,decor);
+      }else {
+        prop(o,decor)
+        if(o.style==='chest')meshes.push(lid(o))
+      }
     }
     for(let i=0;i<310;i++){
       const x=X+rand()*20,z=Z+rand()*20,y=world.ground(x,z);
@@ -390,7 +405,11 @@ export function woodland(scene:Scene,world:ReturnType<typeof grove>){
     const [key,[a,b]]=first;
     chunks.set(key,build(a*20-150,b*20-150));pending.delete(key);
   }
-  return {treeMeshes,animate(dt:number){
+  return {treeMeshes,animate(dt:number,opened?:ReadonlySet<number>,reduced=false){
+    for(const [mesh,index] of lids){
+      const goal=opened?.has(index)?1.72:0
+      mesh.rotation.x+=(goal-mesh.rotation.x)*(reduced?1:1-Math.exp(-13*dt))
+    }
     for(const [rotor,body] of rotors){
       rotor.visibility=body.visibility;
       if(rotor.isEnabled())rotor.rotation.z+=Math.min(.1,dt)*.32;

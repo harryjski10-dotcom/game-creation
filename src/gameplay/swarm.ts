@@ -6,7 +6,7 @@ export const roster=Object.keys(profiles) as Kind[]
 const radii:Record<Kind,number>={Hollowling:.31,Barkbound:.82,Thornstalker:.35,Ruinboar:.70,Blightwisp:.29,Sporekeeper:.53,Duskfang:.36}
 export const SWARM_LIMIT=200
 type Point={x:number,z:number}
-export type Actor={fall:number,hp:number,maxHp:number,flash:number,buff:number,knockX:number,knockZ:number,ramHit:boolean,id:number,motion:EnemyMotion,previous:Point,previousYaw:number,y:number,radius:number,blocked:boolean}
+export type Actor={freeze:number,slow:number,root:number,fall:number,hp:number,maxHp:number,flash:number,buff:number,knockX:number,knockZ:number,ramHit:boolean,id:number,motion:EnemyMotion,previous:Point,previousYaw:number,y:number,radius:number,blocked:boolean}
 export type AttackEvent={actor:Actor,action:string}
 const crowdMix:Kind[]=[...roster,'Hollowling','Hollowling','Hollowling','Hollowling','Hollowling','Hollowling','Duskfang','Hollowling','Thornstalker','Ruinboar','Hollowling','Duskfang','Sporekeeper','Hollowling']
 const size=2
@@ -94,7 +94,7 @@ export class Swarm {
   const radius=radii[kind]
   if(this.actors.length>=Math.min(SWARM_LIMIT,this.max)||!this.free(x,z,radius))return false
   if(this.actors.some(a=>Math.hypot(a.motion.x-x,a.motion.z-z)<a.radius+radius+.2))return false
-  const id=this.serial++;this.actors.push({fall:0,hp:ENEMY_STATS[kind].hp,maxHp:ENEMY_STATS[kind].hp,flash:0,buff:0,knockX:0,knockZ:0,ramHit:false,id,motion:new EnemyMotion(kind,x,z,id%2?1:-1),previous:{x,z},previousYaw:0,radius,y:this.floor(x,z),blocked:false})
+  const id=this.serial++;this.actors.push({freeze:0,slow:0,root:0,fall:0,hp:ENEMY_STATS[kind].hp,maxHp:ENEMY_STATS[kind].hp,flash:0,buff:0,knockX:0,knockZ:0,ramHit:false,id,motion:new EnemyMotion(kind,x,z,id%2?1:-1),previous:{x,z},previousYaw:0,radius,y:this.floor(x,z),blocked:false})
   return true
  }
  /** Spawn into the connected land near the player; return actual accepted count. */
@@ -152,12 +152,14 @@ export class Swarm {
    if(m.phase==='approach'&&dist<=profiles[m.kind].range){
      for(let t=.45;t<dist;t+=.6)if(!this.free(x+(target.x-x)*t/dist,z+(target.z-z)*t/dist,.16,a.y)){clear=false;break}
    }
-   const action=m.tick(dt,target.x,target.z,a.blocked&&m.phase==='attack',route,clear&&(!combat||slots<ATTACK_SLOTS))
+   a.freeze=Math.max(0,a.freeze-dt);a.root=Math.max(0,a.root-dt);a.slow=Math.max(0,a.slow-dt)
+   const action=a.freeze>0?undefined:m.tick(a.slow>0?dt*.45:dt,target.x,target.z,a.blocked&&m.phase==='attack',route,clear&&(!combat||slots<ATTACK_SLOTS))
    if(combat){
     if(phase==='approach'&&m.phase==='prepare'){slots++;a.ramHit=false}
     if((phase==='prepare'||phase==='attack')&&m.phase==='recover')slots--
     if(action)this.attacks.push({actor:a,action})
    }
+   if(a.root>0){m.x=x;m.z=z}
    let dx=m.x-x+a.knockX*dt,dz=m.z-z+a.knockZ*dt
    const drag=Math.exp(-9*dt);a.knockX*=drag;a.knockZ*=drag
    const ix=Math.floor(x/size),iz=Math.floor(z/size)

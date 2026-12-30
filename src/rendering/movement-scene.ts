@@ -1,4 +1,6 @@
 import {pickupView} from './drops'
+import {magicView} from './magic-view'
+import {sites} from '../gameplay/eldergrove'
 import {drawCourse} from './lab-course'
 import {kitFor,course,bank,stations,type Preset} from '../gameplay/movement-lab'
 import { Gates, arenaRadius, arenaX, north, exitZ } from '../gameplay/gates';
@@ -76,6 +78,8 @@ export function createMovementScene(engine: Engine,lab=false) {
   const arena=new Movement(HEAVY,[],arenaRadius);
   arena.setKit(kitFor('Ironclad'));let reducedFX=false;
   const gates=new Gates(), drawGates=gateways(scene);
+  const chests=sites.filter(s=>s.type==='chest').map(s=>({...s,y:world.floor(s.x,s.z)}))
+  const drawMagic=magicView(scene,chests)
   const drawDrops=pickupView(scene);
   const combat=new Combat(),effects=combatView(scene);
   let stress=false,combatYaw=0;
@@ -137,7 +141,15 @@ export function createMovementScene(engine: Engine,lab=false) {
   return {
     goTo,selectPreset(name:Preset){if(lab)valley.setKit(kitFor(name))},
     scene,gates,combat,get movement(){return movement;},toggleSwarm,
-    startRun(){gates.reset();relocate(valley,SPAWN.z);startSwarm(18);},
+    startRun(byChest=false){
+      gates.reset();relocate(valley,SPAWN.z)
+      if(byChest){
+        const {x,z}=chests[0]!
+        valley.position={x,y:world.floor(x,z-2),z:z-2};valley.previous={...valley.position};collisionX=Infinity;snap()
+      }
+      startSwarm(18)
+    },
+    openChest(){if(swarm&&!combat.paused&&!combat.defeated)combat.magic.open()},
     get worldOffset(){return offset();},
     setVisualMode(mode:Mode,reduced=false){reducedFX=reduced;atmosphere.configure(mode,reduced);effects.configure(reduced);},
     fullHorde(){ // Explicit review control: relocate to the existing open combat clearing.
@@ -175,12 +187,13 @@ export function createMovementScene(engine: Engine,lab=false) {
         rig.update(movement,dt,input.reset)
         return
       }
-      if(combat.run.paused&&!input.reset)return;
+      if(combat.paused&&!input.reset)return;
       if(input.reset){gates.reset();combat.reset();relocate(valley,SPAWN.z);}
       if(combat.defeated)return;
       if(!gates.inside)refreshColliders();
       if(gates.stage==='complete')return;
-      movement.update(dt,input,1+.08*combat.run.ranks.speed);
+      const magic=combat.magic
+      movement.update(dt,input,1+.08*combat.run.ranks.speed+(magic.owned.has('universal.swift')?.15:0),magic.owned.has('universal.feather')?1.2:1);
       const pos=movement.position;
       if(gates.inside){
         const distance=Math.hypot(pos.x,pos.z);
@@ -198,7 +211,12 @@ export function createMovementScene(engine: Engine,lab=false) {
       if(gates.stage!=='sealed'&&swarm)clearSwarm();
       swarm?.step(dt,pos,true,true,combat.elapsed,stress);
       combat.step(dt,movement,input,swarm);
-      if(swarm&&!combat.defeated)combat.run.collect(pos,(a,b)=>swarm!.lineClear(a,b));
+      magic.nearby=-1
+      if(swarm&&!combat.defeated){
+        combat.run.collect(pos,(a,b)=>swarm!.lineClear(a,b),magic.owned.has('universal.magnet')?3:0)
+        magic.nearby=chests.findIndex((chest,i)=>!magic.opened.has(i)&&Math.abs(chest.y-pos.y)<1.65&&
+          Math.hypot(chest.x-pos.x,chest.z-pos.z)<3&&swarm!.lineClear({...pos,y:pos.y+1},{...chest,y:chest.y+1.1}))
+      }
       rig.update(movement,dt,input.reset,combat);
       if(input.reset) snap();
     },
@@ -233,9 +251,10 @@ export function createMovementScene(engine: Engine,lab=false) {
         mesh.visibility+=(target-mesh.visibility)*blend;
         if(mesh.visibility>.995)mesh.visibility=1;
       }
-      if(!gates.inside)forest.animate(dt);
+      if(!gates.inside)forest.animate(dt,combat.magic.opened,reducedFX);
       if(swarm)swarmView?.render(swarm,alpha,dt,p.x,p.z);
       atmosphere.render(p.x,p.z,dt,swarm?.actors.length??fixtureCrowd,gates.inside);
+      drawMagic(combat.magic,combat.elapsed,!!swarm,p,reducedFX)
       drawDrops(combat.run,!!swarm,reducedFX?0:combat.elapsed);
       effects.render(combat,gates.inside?()=>0:world.floor,offset());
       rig.trails(movement,reducedFX);scene.render();

@@ -1,0 +1,52 @@
+export const tiers=['Common','Uncommon','Rare','Epic','Legendary','Mythic'] as const
+export const colours=['#e4dbba','#87e6ac','#80caff','#dba1ff','#ffd173','#ff9595'] as const
+const weights=[36,24,14,7,3,1]
+export const catalogue={
+ 'universal.fireball':['Fireball',0,'☄','Launch a fiery bolt that bursts on impact.'],
+ 'universal.swift':['Swift Step',0,'➤','Run and sprint 15% faster.'],
+ 'universal.vitality':['Vitality',0,'♥','Gain 40 health and maximum HP.'],
+ 'universal.iron':['Iron Skin',0,'⬟','Reduce incoming damage by 20%.'],
+ 'universal.magnet':['Arcane Magnet',0,'◎','Reach drops from 3 metres farther away.'],
+ 'universal.fury':['Fury',1,'⚔','Swing your sword 25% faster.'],
+ 'universal.bolt':['Frostbolt',1,'❄','Launch a shard that slows its target for 2 seconds.'],
+ 'universal.blade':['Crescent Blade',1,'☽','A silver blade sweeps through nearby foes.'],
+ 'universal.regrowth':['Regrowth',1,'✚','Restore 3 HP each second.'],
+ 'universal.feather':['Featherstep',1,'⇈','Increase jump speed by 20%.'],
+ 'universal.storm':['Frost Storm',2,'❅','Freeze and damage enemies around you.'],
+ 'universal.chain':['Chain Lightning',2,'ϟ','Arc between up to four enemies.'],
+ 'universal.orb':['Solar Orb',2,'☀','A sphere of sunlight burns enemies in its path.'],
+ 'universal.root':['Entanglement',2,'♧','Root enemies in a patch of twisting vines.'],
+ 'universal.guardian':['Spectral Guardian',3,'♜','A spirit follows you and fires at nearby foes.'],
+ 'universal.trail':['Ember Trail',3,'♨','Leave burning embers as you move.'],
+ 'universal.well':['Gravity Well',3,'◉','Pull nearby enemies towards a dark vortex.'],
+ 'universal.thunder':['Thunderheart',4,'ϟ','Call down lightning on up to eight enemies.'],
+ 'universal.oath':["Guardian’s Oath",4,'♢','Block a hit. The barrier renews after 8 seconds.'],
+ 'universal.echo':['Arcane Echo',5,'✧','Every fourth eligible spell casts twice.']
+} as const
+export type Relic=keyof typeof catalogue
+export const ids=Object.keys(catalogue) as Relic[]
+export class Treasure{
+ owned=new Set<Relic>()
+ opened=new Set<number>()
+ offers:Relic[]=[]
+ nearby=-1
+ reset(){this.owned.clear();this.opened.clear();this.offers=[];this.nearby=-1}
+ open(random=Math.random){
+  if(this.nearby<0||this.opened.has(this.nearby)||this.offers.length)return
+  const pool=ids.filter(id=>!this.owned.has(id))
+  if(pool.length<3)return
+  const weight=(id:Relic)=>weights[catalogue[id][1]]!
+  while(this.offers.length<3){
+   let draw=random()*pool.reduce((sum,id)=>sum+weight(id),0)
+   const index=pool.findIndex(id=>(draw-=weight(id))<0)
+   this.offers.push(pool.splice(index,1)[0]!)
+  }
+  this.opened.add(this.nearby);this.nearby=-1
+ }
+ choose(i:number){
+  const id=this.offers[i]
+  if(!id)return
+  this.owned.add(id);this.offers=[]
+  return id
+ }
+}

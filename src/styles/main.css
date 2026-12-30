@@ -111,3 +111,11 @@ kbd { font-family: inherit; font-size: .75rem; padding: .2rem .35rem; border-rad
 #level-up strong{font:1.4rem Georgia;color:#ffde9d}
 #level-up span{font-size:.85rem;min-height:2.6rem}
 @media(max-width:600px),(max-height:480px){#level-up div{grid-template-columns:1fr}#level-up button{grid-template:1fr 1fr / 3rem 1fr auto;padding:.5rem;text-align:left;gap:.25rem}#level-up em{grid-row:1/3;font-size:1.9rem}#level-up span{grid-area:2/2/3/4;min-height:0}}
+#chest-prompt{position:absolute;bottom:22%;left:50%;transform:translateX(-50%);background:#131d1bf5;color:#ffdf93;border:1px solid #e2b954;padding:.65rem 1.1rem;white-space:nowrap;pointer-events:none}
+#ability-build{position:absolute;right:1.5rem;top:4.6rem;background:#101a1af2;color:#f1d8a3;border:1px solid #9b8151;max-height:42vh;overflow:auto;font-size:.83rem;padding:.55rem .85rem}
+#ability-build summary{cursor:pointer}
+#ability-build p{margin:.5rem 0}
+#level-up .ability-card{border-color:var(--rarity);background:radial-gradient(ellipse at 50% 20%,color-mix(in srgb,var(--rarity) 18%,#122421),#101c1c 72%)}
+#level-up .ability-card :is(em,small){color:var(--rarity)}
+#level-up .ability-card em{justify-self:center;width:3.45rem;line-height:3.45rem;border:1px solid var(--rarity);border-radius:50%;font-size:2rem;text-shadow:0 0 14px var(--rarity)}
+@media(max-width:600px),(max-height:480px){#level-up .ability-card em{width:2rem;line-height:2rem;font-size:1.25rem}#ability-build{right:.5rem;top:7.5rem}}

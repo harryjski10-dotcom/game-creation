@@ -1,0 +1,11 @@
+# Stage 8 — Chests and universal abilities
+
+Implemented for player review. Stage 9 remains locked until approval. The remaining Stage 6.75 animation and audio work is deferred.
+
+Open ?test=chests to begin survival by the first chest. Press B within 3 metres of an unopened gold marker with clear sight. Click a card, press 1–3 or use arrows and Enter. The fixed simulation pauses while choosing. Expand Abilities to review the current build. The menu itself does not pause survival. Refresh the playtest link to return to the first chest. Normal survival starts from the original location.
+
+The 18 existing sites retain their original collisions and locations. Each chest is free and opens once per run. src/gameplay/relics.ts owns the 20 namespaced IDs, tier labels, descriptions and selection without replacement. Provisional per-item weights from Common to Mythic are 36, 24, 14, 7, 3 and 1. Owned abilities are excluded. Eighteen picks leave two unowned. Expand the pool or agree an exhaustion rule before adding more sources. No ability ranks or equipped slot cap. Level-up bonuses remain separate and stack. New survival runs clear abilities and opened sites, retaining mastery.
+
+src/gameplay/magic.ts runs automatic effects. Echo copies every fourth eligible direct spell once, excluding the companion, orbitals, trails and all secondary hits. Fields and projectiles expire. A 64-spark display budget bounds cosmetic marks independently of damage. Magic currently uses simple original geometry and card symbols. Final artwork, sound and balance remain open. Rune Forging remains Stage 9, run checkpoints Stage 11 and the remaining 220 abilities expansion work.
+
+Typecheck, Vite production build and all 81 serial Node tests passed. Build still warns about chunk size. Tests include the Babylon NullEngine chest flow, 18 successive offers, ability effects and resets. A separate 12-point approach check found at least one clear position at each chest. An isolated benchmark with all 20 abilities against 200 stationary actors took 86.7 ms for 1,800 magic steps with a no-op damage sink, peaking at 27 visual marks. It excludes AI, graphics and actual damage resolution. Live browser FPS, focus, visuals and balance remain unverified.

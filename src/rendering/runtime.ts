@@ -59,12 +59,12 @@ export class GameRuntime {
     try {
       this.content = createMovementScene(engine,this.lab);
       const query=new URLSearchParams(location.search),name=query.get('kit')??'Ironclad';
-      if(!this.lab&&['combat','progression'].includes(query.get('test')??'')&&Object.prototype.hasOwnProperty.call(presets,name)){
+      if(!this.lab&&['combat','progression','chests'].includes(query.get('test')??'')&&Object.prototype.hasOwnProperty.call(presets,name)){
         const kit=kitFor(name as Preset);
         const moves=query.get('moves')?.split(',');
         if(moves)for(const k of Object.keys(flags) as (keyof Mechanics)[])kit.features[k]=moves.includes(k);
         this.content.movement.setKit(kit);
-        this.content.startRun();
+        this.content.startRun(query.get('test')==='chests');
       }
       this.setPass = pixelPass(this.content.scene.activeCamera!);
     } catch (error) {
@@ -107,7 +107,7 @@ export class GameRuntime {
     const dt = this.lastFrame === null ? 0 : (now - this.lastFrame) / 1000;
     this.lastFrame = now;
     try {
-      if(this.content.combat.run.paused)return;
+      if(this.content.combat.paused)return;
       const { alpha } = this.clock.advance(dt, (step) => this.content.update(step, this.input.sample()));
       this.content.render(alpha, dt);
       const m=this.content.movement;
@@ -175,10 +175,13 @@ export class GameRuntime {
     for(;n<this.numbers.length;n++)this.numbers[n]!.hidden=true;
   }
   private readonly view = (event: KeyboardEvent): void => {
-    if(this.content.combat.run.paused)return;
+    if(this.content.combat.paused)return;
     if(this.lab&&event.code!=='KeyC')return;
     if(event.code==='KeyR' &&this.content.combat.defeated&&!event.repeat&&!event.ctrlKey&&!event.metaKey&&!event.altKey){this.exploreMap();return;}
     if(event.target===this.selector)return;
+    if(event.code==='KeyB'&&!event.repeat&&!event.ctrlKey&&!event.altKey&&!event.metaKey){
+      this.content.openChest();this.levels.update();return
+    }
     if(event.code==='KeyG' && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey)this.content.preview();
     if(event.code==='KeyH' && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey) this.content.toggleSwarm();
     if(event.code==='KeyJ' && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey) this.content.fullHorde();

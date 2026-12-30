@@ -1,3 +1,4 @@
+import {catalogue,colours,tiers} from '../gameplay/relics'
 import type {Combat} from '../gameplay/combat'
 import {upgrades} from '../gameplay/progression'
 import {masteryCounter} from '../gameplay/mastery'
@@ -7,6 +8,12 @@ export function levelMenu(c:Combat,clear:()=>void,resume:()=>void){
  run.mastery=save.value
  const meter=document.querySelector<HTMLProgressElement>('#xp')!
  const caption=document.querySelector('#xp-caption')!,mastery=document.querySelector('#mastery')!
+ const build=document.createElement('details'),prompt=document.createElement('div')
+ build.id='ability-build';prompt.id='chest-prompt';prompt.setAttribute('role','status')
+ prompt.textContent='B  ·  Open chest  ·  Free'
+ prompt.hidden=build.hidden=true
+ document.querySelector('#app')!.append(build,prompt)
+ let count=-1
  const dialog=document.createElement('dialog')
  dialog.id='level-up';dialog.setAttribute('aria-labelledby','reward-title')
  dialog.innerHTML='<small>IRONCLAD &nbsp; ◆ &nbsp; RUN LEVEL</small><h2 id="reward-title"></h2><p>Choose one blessing for this run</p><div></div><footer>Paused &nbsp; · &nbsp; Press 1, 2 or 3 to choose</footer>'
@@ -14,15 +21,24 @@ export function levelMenu(c:Combat,clear:()=>void,resume:()=>void){
  const cards=dialog.querySelector('div')!
  dialog.oncancel=e=>e.preventDefault()
  function choose(index:number){
-  if(!run.paused)return
+  if(!c.paused)return
   c.choose(index);clear()
-  if(run.paused)show()
+  if(c.paused)show()
   else {dialog.close();resume()}
  }
  function show(){
   clear()
-  dialog.querySelector('h2')!.textContent='Level '+run.level
+  const chest=c.magic.offers.length>0
+  dialog.querySelector('small')!.textContent=chest?'ELDERGROVE   ◆   FREE CHEST':'IRONCLAD   ◆   RUN LEVEL'
+  dialog.querySelector('h2')!.textContent=chest?'Choose an ability':'Level '+run.level
+  dialog.querySelector('p')!.textContent=chest?'Keep one gift until the end of this run.':'Choose one blessing for this run'
   cards.replaceChildren()
+  c.magic.offers.forEach((id,i)=>{
+   const [name,tier,icon,desc]=catalogue[id],b=document.createElement('button')
+   b.className='ability-card';b.style.setProperty('--rarity',colours[tier])
+   b.innerHTML='<em aria-hidden="true">'+icon+'</em><strong>'+name+'</strong><span>'+desc+'</span><small>'+(i+1)+' · '+tiers[tier]+'</small>'
+   b.onclick=()=>choose(i);cards.append(b)
+  })
   run.choices.forEach((id,i)=>{
    const [title,desc,icon]=upgrades[id],b=document.createElement('button')
    b.innerHTML='<em aria-hidden="true">'+icon+'</em><strong>'+title+'</strong><span>'+desc+'</span><small>'+(i+1)+' · Rank '+(run.ranks[id]+1)+'</small>'
@@ -41,13 +57,23 @@ export function levelMenu(c:Combat,clear:()=>void,resume:()=>void){
   }
  }
  let previous=''
- return {dispose:()=>dialog.remove(),update(){
+ return {dispose(){dialog.remove();prompt.remove();build.remove()},update(){
+  prompt.hidden=c.magic.nearby<0||c.paused||c.defeated
+  if(count!==c.magic.owned.size){
+   count=c.magic.owned.size;build.hidden=!count
+   build.innerHTML='<summary>Abilities · '+count+'</summary>'
+   for(const id of c.magic.owned){
+    const [name,tier,icon,desc]=catalogue[id],row=document.createElement('p')
+    row.style.color=colours[tier];row.textContent=icon+'  '+name
+    row.title=tiers[tier]+' · '+desc;build.append(row)
+   }
+  }
   if(run.mastery>save.value){save.add(run.mastery-save.value);run.mastery=save.value}
   const next='Lv '+run.level+'   ·   '+run.xp+' / '+run.target+' XP   ·   '+run.coins+' coins'
   if(previous!==next){
    previous=next;meter.max=run.target;meter.value=run.xp;caption.textContent=next
    mastery.textContent='Mastery '+run.masteryLevel+'  ·  '+run.mastery+' XP'+(save.failed?'  ·  Save unavailable':'')
   }
-  if(run.paused&&!dialog.open)show()
+  if(c.paused&&!dialog.open)show()
  }}
 }

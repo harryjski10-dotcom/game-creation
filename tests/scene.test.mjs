@@ -169,3 +169,21 @@ test('practice stations, every rig preset and reset work in the isolated movemen
  assert.equal(game.swarmActive,false);game.scene.dispose()
  }finally{engine.dispose();await host.close()}
 })
+test('chest playtest starts in range, freezes the swarm and grants a free run-only ability',async()=>{
+ const host=await createServer({server:{middlewareMode:true,hmr:false},appType:'custom'})
+ const engine=new NullEngine()
+ try{
+  const {createMovementScene}=await host.ssrLoadModule('/src/rendering/movement-scene.ts')
+  const g=createMovementScene(engine),i={x:0,z:0,jump:false,dash:false,sprint:false},c=g.combat
+  g.startRun(true);g.update(1/60,i);g.render(1,1/60)
+  assert.equal(c.magic.nearby,0);g.openChest();assert.equal(c.magic.offers.length,3)
+  const t=c.elapsed;g.update(1/60,i);assert.equal(c.elapsed,t)
+  c.choose(0);g.update(1/60,i);assert.ok(c.elapsed>t);assert.equal(c.magic.owned.size,1)
+  assert.equal(c.run.coins,0);g.openChest();assert.ok(!c.paused)
+  const {ids}=await host.ssrLoadModule('/src/gameplay/relics.ts')
+  for(const id of ids)c.magic.owned.add(id)
+  for(let k=0;k<20;k++){g.update(1/60,i);if(k%5===0)g.render(1,1/60)}
+  assert.ok(c.magic.sparks.length>0)
+  g.startRun();assert.equal(c.magic.owned.size,0);g.scene.dispose()
+ }finally{engine.dispose();await host.close()}
+})

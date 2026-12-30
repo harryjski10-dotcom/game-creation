@@ -41,9 +41,9 @@ export class Progression{
   }
   this.drops.push(Object.assign(this.pool.pop()??{}, {x,y,z,xp,coins}))
  }
- collect(p:Point,clear:(a:Point,b:Point)=>boolean){
+ collect(p:Point,clear:(a:Point,b:Point)=>boolean,bonus=0){
   if(this.paused)return
-  const radius=3.5+1.5*this.ranks.reach
+  const radius=3.5+bonus+1.5*this.ranks.reach
   for(let i=this.drops.length-1;i>=0;i--){
    const d=this.drops[i]!
    if((d.x-p.x)**2+(d.z-p.z)**2>radius*radius||Math.abs(d.y-p.y)>2.5||

@@ -1,3 +1,4 @@
+import {Magic} from './magic'
 import {Progression} from './progression'
 import type {Intent,Movement} from './movement'
 import type {Actor,Swarm} from './swarm'
@@ -16,10 +17,17 @@ function swept(a:Point,b:Point,p:Point,r:number){
 }
 /** Fixed-tick combat. No render objects, DOM or timers are used by simulation. */
 export class Combat {
+ readonly magic=new Magic()
+ get paused(){return this.run.paused||this.magic.offers.length>0}
  readonly run=new Progression()
  private healing=0
- get maxHP(){return MAX_HP+30*this.run.ranks.life}
- choose(index:number){if(this.run.choose(index)==='life')this.hp+=30}
+ get maxHP(){return MAX_HP+30*this.run.ranks.life+(this.magic.owned.has("universal.vitality")?40:0)}
+ choose(index:number){
+  if(this.magic.offers.length){
+   if(this.magic.choose(index)==='universal.vitality')this.hp+=40
+   return
+  }
+  if(this.run.choose(index)==='life')this.hp+=30}
  hp=MAX_HP; kills=0; dealt=0; elapsed=0
  cooldown=0; guard=0; hurt=0; shieldPose=0
  swingTime=-1; swingYaw=0; swingDirection=1; swingCharged=false
@@ -29,7 +37,7 @@ export class Combat {
  get defeated(){return this.hp<=0}
  get swinging(){return this.swingTime>=0}
  get swingProgress(){return this.swinging?Math.min(1,this.swingTime/BLADE_END):0}
- reset(){this.run.reset();this.healing=0;this.hp=MAX_HP;this.kills=this.dealt=this.elapsed=this.cooldown=this.guard=this.hurt=this.shieldPose=0;this.swingTime=-1;this.swingYaw=0;this.swingDirection=1;this.swingCharged=false;this.clearThreats()}
+ reset(){this.magic.reset();this.run.reset();this.healing=0;this.hp=MAX_HP;this.kills=this.dealt=this.elapsed=this.cooldown=this.guard=this.hurt=this.shieldPose=0;this.swingTime=-1;this.swingYaw=0;this.swingDirection=1;this.swingCharged=false;this.clearThreats()}
  clearThreats(){this.projectiles.length=this.hazards.length=this.effects.length=0}
  private effect(kind:EffectKind,p:Point,radius:number,total:number,yaw=0,amount=0){
   if(this.effects.length>=MAX_EFFECTS){
@@ -57,6 +65,8 @@ export class Combat {
   const facing=this.swinging?this.swingYaw:m.facing
   const blocked=frontal&&dot(dx,dz,facing)/d>.45
   if(blocked){amount=Math.max(1,Math.ceil(amount*.55));this.guard=Math.min(3,this.guard+1)}
+  if(this.magic.absorb()){this.effect('shield',p,1.5,.36);this.hurt=.3;return}
+  if(this.magic.owned.has('universal.iron'))amount=Math.max(1,Math.round(amount*.8))
   this.hp=Math.max(0,this.hp-amount);this.hurt=window
   if(push)m.applyKnockback(-dx/d*push,-dz/d*push)
   this.effect(blocked?'block':'hurt',{x:p.x,y:p.y+1.5,z:p.z},.8,.55,0,amount)
@@ -106,7 +116,7 @@ export class Combat {
   if(this.defeated)return
   if(s){
    this.elapsed+=dt
-   this.healing+=dt*this.run.ranks.renewal
+   this.healing+=dt*(this.run.ranks.renewal+(this.magic.owned.has('universal.regrowth')?3:0))
    const heal=Math.floor(this.healing)
    this.healing-=heal;this.hp=Math.min(this.maxHP,this.hp+heal)
   }
@@ -123,7 +133,7 @@ export class Combat {
   }
   if(input.ability&&!smashing&&!(tr?.kit.features.smash&&!m.grounded)&&this.cooldown<=0&&this.shieldPose<=0){this.swingTime=-1;this.shield(m,s)}
   if(this.swinging){
-   const was=this.swingTime;this.swingTime+=dt*(1+.12*this.run.ranks.haste)
+   const was=this.swingTime;this.swingTime+=dt*(1+.12*this.run.ranks.haste+(this.magic.owned.has('universal.fury')?.25:0))
    if(was<BLADE_HIT&&this.swingTime>=BLADE_HIT)this.slash(m,s)
    if(this.swingTime>=BLADE_END)this.swingTime=-1
   }else if(!smashing&&this.shieldPose<=0&&m.dashRemaining<=0){
@@ -135,9 +145,10 @@ export class Combat {
    }
   }
   if(!s)return
+  this.magic.step(dt,this.elapsed,m.position,s,(a,amount)=>this.hit(a,amount,0,m.position))
   const player={...m.position,y:m.position.y+.72}
   for(const {actor:a,action} of s.attacks){
-   if(a.hp<=0||a.motion.phase==='recover')continue
+   if(a.hp<=0||a.freeze>0||a.motion.phase==='recover')continue
    const kind=a.motion.kind,amount=Math.ceil(ENEMY_STATS[kind].damage*(a.buff>0?1.25:1)),pos=actorPoint(a,.7)
    switch(action){
     case 'cut':if(this.canTouch(s,a,player,1.35,.18))this.damage(m,amount,pos,2);break
@@ -163,7 +174,7 @@ export class Combat {
    }
   }
   for(const a of s.actors){
-   if(a.motion.kind!=='Ruinboar'||a.hp<=0||a.ramHit||a.motion.phase!=='attack')continue
+   if(a.motion.kind!=='Ruinboar'||a.freeze>0||a.root>0||a.hp<=0||a.ramHit||a.motion.phase!=='attack')continue
    if(swept({...a.previous,y:a.y+.7},actorPoint(a,.7),player,a.radius+.75)&&s.lineClear(actorPoint(a,.7),player)){
     a.ramHit=true;this.damage(m,Math.ceil(ENEMY_STATS.Ruinboar.damage*(a.buff>0?1.25:1)),actorPoint(a,.7),9)
    }

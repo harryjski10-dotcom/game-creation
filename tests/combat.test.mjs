@@ -124,3 +124,37 @@ test('Ironclad earns drops on lethal strikes, stacks attributes and loses bonuse
  assert.equal(target.hp,63)
  c.reset();assert.equal(c.maxHP,160);assert.equal(c.run.ranks.power,0);assert.equal(c.run.mastery,5)
 })
+test('individual spell hits, slows, roots, freeze, gravity, companion, trail and orbit',()=>{
+ for(const [id,x,z] of [['fireball',0,5],['bolt',0,5],['guardian',0,5],['chain',0,5],['thunder',0,5],['storm',0,4],['root',0,5],['well',0,5],['blade',0,1.95],['orb',0,3.15],['trail',0,1]]){
+  const {c,m,s}=setup(),a=add(s,'Barkbound',x,z),b=add(s,'Barkbound',2.5,5)
+  c.magic.owned.add('universal.'+id)
+  let hits=0
+  for(let j=0;j<35;j++)c.magic.step(1/60,j/60,m.position,s,enemy=>{if(enemy===a)hits++})
+  if(id==='root')assert.ok(a.root>0)
+  else if(id==='well')assert.ok(b.knockX<0)
+  else assert.ok(hits>0,id)
+  if(id==='storm')assert.ok(a.freeze>0)
+  if(id==='bolt')assert.ok(a.slow>0)
+ }
+})
+test('echo copies the fourth eligible cast exactly once and cover prevents targeting',()=>{
+ const {s,m,c}=setup();add(s,'Barkbound',0,6)
+ c.magic.owned.add('universal.chain');c.magic.owned.add('universal.echo')
+ let hits=0
+ for(let i=0;i<600;i++)c.magic.step(1/60,i/60,m.position,s,()=>hits++)
+ assert.equal(hits,5)
+ s.lineClear=()=>false
+ for(let i=0;i<240;i++)c.magic.step(1/60,i/60,m.position,s,()=>hits++)
+ assert.equal(hits,5)
+})
+test('passive health, armour, barrier, regeneration, attack rate and reset',()=>{
+ const {s,m,c}=setup()
+ c.magic.offers=['universal.vitality'];c.choose(0);assert.equal(c.hp,200)
+ for(const key of ['iron','oath','regrowth','fury'])c.magic.owned.add('universal.'+key)
+ const a=add(s,'Barkbound',0,-1)
+ fire(s,c,m,a,'slam');assert.equal(c.hp,200);assert.ok(c.magic.barrier>0)
+ c.hurt=0;fire(s,c,m,a,'slam');assert.equal(c.hp,188)
+ tick(c,m,s,10);assert.ok(c.swingTime>.18)
+ tick(c,m,s,52);assert.ok(c.hp>=191)
+ c.reset();assert.equal(c.maxHP,160);assert.equal(c.magic.barrier,0)
+})
