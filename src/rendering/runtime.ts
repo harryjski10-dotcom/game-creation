@@ -1,3 +1,4 @@
+import {abilityLab} from '../ui/ability-lab'
 import {movementMenu} from '../ui/movement-menu';
 import { placeName } from '../gameplay/eldergrove';
 import { modeFrom, preferenceKey, renderSize } from './graphics';
@@ -15,6 +16,9 @@ import {levelMenu} from '../ui/level';
 type Hooks = { status: (message: string) => void; error: (message: string) => void };
 
 export class GameRuntime {
+  private readonly practice=location.hash==='#abilities'||new URLSearchParams(location.search).get('test')==='abilities'
+  private readonly chests=location.hash==='#chests'||new URLSearchParams(location.search).get('test')==='chests'
+  private workshop?:ReturnType<typeof abilityLab>
   private readonly levels:ReturnType<typeof levelMenu>;
   private readonly lab=location.hash==='#movement'||new URLSearchParams(location.search).get('test')==='movement';
   private removeMenu?:()=>void;
@@ -59,12 +63,12 @@ export class GameRuntime {
     try {
       this.content = createMovementScene(engine,this.lab);
       const query=new URLSearchParams(location.search),name=query.get('kit')??'Ironclad';
-      if(!this.lab&&['combat','progression','chests'].includes(query.get('test')??'')&&Object.prototype.hasOwnProperty.call(presets,name)){
+      if(!this.lab&&(this.practice||this.chests||['combat','progression'].includes(query.get('test')??''))&&Object.prototype.hasOwnProperty.call(presets,name)){
         const kit=kitFor(name as Preset);
         const moves=query.get('moves')?.split(',');
         if(moves)for(const k of Object.keys(flags) as (keyof Mechanics)[])kit.features[k]=moves.includes(k);
         this.content.movement.setKit(kit);
-        this.content.startRun(query.get('test')==='chests');
+        this.content.startRun(this.chests||this.practice);
       }
       this.setPass = pixelPass(this.content.scene.activeCamera!);
     } catch (error) {
@@ -72,9 +76,12 @@ export class GameRuntime {
       throw error;
     }
     this.input = new KeyboardInput();
-    this.levels=levelMenu(this.content.combat,()=>this.input.clear(),()=>{
-      this.clock.reset();this.lastFrame=null;this.focusGame()
-    });
+    const resume=()=>{this.clock.reset();this.lastFrame=null;this.focusGame()}
+    this.levels=levelMenu(this.content.combat,()=>this.input.clear(),resume,this.chestAction,this.practice)
+    if(this.practice&&!this.lab){
+      this.workshop=abilityLab(this.content.combat,()=>this.input.clear(),resume)
+      this.workshop.open()
+    }
     this.app?.classList.toggle('lab',this.lab);
     if(this.lab)this.removeMenu=movementMenu(this.content,canvas);
     for(let i=0;i<16;i++){
@@ -107,7 +114,8 @@ export class GameRuntime {
     const dt = this.lastFrame === null ? 0 : (now - this.lastFrame) / 1000;
     this.lastFrame = now;
     try {
-      if(this.content.combat.paused)return;
+      if(this.workshop?.active)return;
+      if(this.content.combat.paused){this.levels.update();return;}
       const { alpha } = this.clock.advance(dt, (step) => this.content.update(step, this.input.sample()));
       this.content.render(alpha, dt);
       const m=this.content.movement;
@@ -137,8 +145,11 @@ export class GameRuntime {
     }
   };
 
+  private readonly chestAction=()=>{
+    this.content.openChest();this.levels.update()
+  }
   private readonly focusGame=()=>this.engine.getRenderingCanvas()?.focus({preventScroll:true});
-  private readonly begin=()=>{this.input.clear();if(this.content.swarmActive&&!this.content.combat.defeated)this.content.toggleSwarm();else this.content.startRun();this.focusGame();};
+  private readonly begin=()=>{this.input.clear();if(this.content.swarmActive&&!this.content.combat.defeated)this.content.toggleSwarm();else this.content.startRun(this.chests||this.practice);this.focusGame();};
   private readonly exploreMap=()=>{this.input.clear();this.content.update(1/60,{x:0,z:0,sprint:false,jump:false,dash:false,reset:true});this.focusGame();};
   private readonly activateShield=()=>{this.input.triggerAbility();this.focusGame();};
   private readonly pressAttack=(event:PointerEvent)=>{if(event.button===0){this.focusGame();this.input.setAttack(true);}};
@@ -175,12 +186,12 @@ export class GameRuntime {
     for(;n<this.numbers.length;n++)this.numbers[n]!.hidden=true;
   }
   private readonly view = (event: KeyboardEvent): void => {
-    if(this.content.combat.paused)return;
+    if(this.content.combat.paused||this.workshop?.active)return;
     if(this.lab&&event.code!=='KeyC')return;
     if(event.code==='KeyR' &&this.content.combat.defeated&&!event.repeat&&!event.ctrlKey&&!event.metaKey&&!event.altKey){this.exploreMap();return;}
     if(event.target===this.selector)return;
     if(event.code==='KeyB'&&!event.repeat&&!event.ctrlKey&&!event.altKey&&!event.metaKey){
-      this.content.openChest();this.levels.update();return
+      this.chestAction();return
     }
     if(event.code==='KeyG' && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey)this.content.preview();
     if(event.code==='KeyH' && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey) this.content.toggleSwarm();
@@ -254,7 +265,7 @@ export class GameRuntime {
     window.removeEventListener('pointerup',this.releaseAttack);
     window.removeEventListener('pointercancel',this.releaseAttack);
     this.numbers.forEach(n=>n.remove());
-    this.levels.dispose();this.removeMenu?.();this.input.dispose();
+    this.workshop?.dispose();this.levels.dispose();this.removeMenu?.();this.input.dispose();
     this.content.scene.dispose();
     this.engine.dispose();
   }

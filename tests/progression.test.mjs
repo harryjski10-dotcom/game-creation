@@ -5,7 +5,7 @@ import {masteryCounter} from '../src/gameplay/mastery.ts'
 const here={x:0,y:0,z:0},open=()=>true
 test('pickups obey distance, elevation and cover, then credit both tracks once',()=>{
  const p=new Progression()
- p.drop('Barkbound',4,0,0)
+ p.drop('Barkbound',7,0,0)
  p.collect(here,open);assert.equal(p.mastery,0)
  p.ranks.reach++;p.collect(here,()=>false);p.collect({...here,y:3},open)
  assert.equal(p.coins,0)

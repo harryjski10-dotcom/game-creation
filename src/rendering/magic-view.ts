@@ -31,7 +31,14 @@ export function magicView(scene:Scene,chests:{x:number,y:number,z:number}[]){
     if(Math.hypot(p.x-x,p.z-z)>28||magic.opened.has(i))return
     const mark=take('bolt','#ffcb54')
     mark.position.set(x,y+1.32+.085*Math.sin(time*3),z)
-    mark.scaling.set(.14,.25,.14);mark.rotation.y=time
+    mark.scaling.set(.17,.29,.17);mark.rotation.y=time
+    const seal=take('ring','#ffcf67')
+    seal.position.set(x,y+.09,z);seal.scaling.setAll(1.04+.05*Math.sin(time*2))
+    if(!reduced)for(let k=0;k<4;k++){
+     const angle=k*Math.PI*.5+time*.8,rune=take('bolt','#fff0a3')
+     rune.position.set(x+.81*Math.cos(angle),y+.5+.26*Math.sin(time*2+k),z+.81*Math.sin(angle))
+     rune.scaling.set(.035,.085,.035)
+    }
    })
    for(const v of magic.sparks){
     const m=take(v.shape,v.colour),r=v.r
@@ -42,7 +49,20 @@ export function magicView(scene:Scene,chests:{x:number,y:number,z:number}[]){
      m.scaling.set(r,r,Math.hypot(x,y,z))
      m.rotation.set(-Math.atan2(y,Math.hypot(x,z)),Math.atan2(x,z),0)
     }else if(v.shape==='blade'){m.scaling.set(.13,.13,1.18);m.rotation.y=time*3.3+Math.PI/2}
-    else if(v.shape==='spirit')m.scaling.set(r,r*2,r)
+    else if(v.shape==='spirit'){
+     m.scaling.set(r,r*2,r)
+     const halo=take('ring','#d0ffe6')
+     halo.position.set(v.x,v.y+.48,v.z);halo.scaling.setAll(.22)
+    }else if(v.shape==='bolt'&&!reduced){
+     const core=take('ring',v.colour)
+     core.position.set(v.x,v.y,v.z);core.scaling.setAll(r*1.6);core.rotation.set(.65,time*4,.4)
+    }else if(v.shape==='ring'&&r>=2&&!reduced){
+     for(let k=0;k<6;k++){
+      const a=time*.65+k*Math.PI/3,shard=take('bolt',v.colour)
+      shard.position.set(v.x+r*Math.sin(a),v.y+.1,v.z+r*Math.cos(a))
+      shard.scaling.set(.06,.17,.06)
+     }
+    }
    }
   }
   for(const pool of pools.values())for(let i=pool.count;i<pool.items.length;i++)pool.items[i]!.setEnabled(false)

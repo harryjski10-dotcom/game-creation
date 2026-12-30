@@ -158,3 +158,12 @@ test('passive health, armour, barrier, regeneration, attack rate and reset',()=>
  tick(c,m,s,52);assert.ok(c.hp>=191)
  c.reset();assert.equal(c.maxHP,160);assert.equal(c.magic.barrier,0)
 })
+test('all twenty trials can be toggled without removing chest rewards or stacking vitality',async()=>{
+ const {ids}=await host.ssrLoadModule('/src/gameplay/relics.ts')
+ const {c}=setup()
+ c.preview(ids);assert.equal(c.magic.owned.size,20);assert.equal(c.hp,200)
+ c.magic.nearby=0;c.magic.open(()=>0);assert.equal(c.magic.offers.length,3)
+ c.choose(2);assert.equal(c.hp,200)
+ c.preview([]);assert.deepEqual([...c.magic.owned],['universal.vitality'])
+ c.reset();c.preview(ids);c.preview([]);assert.equal(c.hp,160);assert.equal(c.magic.owned.size,0)
+})

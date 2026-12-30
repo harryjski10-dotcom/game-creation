@@ -3,16 +3,19 @@ import type {Combat} from '../gameplay/combat'
 import {upgrades} from '../gameplay/progression'
 import {masteryCounter} from '../gameplay/mastery'
 
-export function levelMenu(c:Combat,clear:()=>void,resume:()=>void){
+export function levelMenu(c:Combat,clear:()=>void,resume:()=>void,open:()=>void,practice=false){
  const run=c.run,save=masteryCounter(()=>localStorage)
- run.mastery=save.value
+ run.mastery=practice?0:save.value
  const meter=document.querySelector<HTMLProgressElement>('#xp')!
  const caption=document.querySelector('#xp-caption')!,mastery=document.querySelector('#mastery')!
- const build=document.createElement('details'),prompt=document.createElement('div')
- build.id='ability-build';prompt.id='chest-prompt';prompt.setAttribute('role','status')
+ const build=document.createElement('details'),prompt=document.createElement('button')
+ build.id='ability-build';prompt.id='chest-prompt';prompt.type='button';prompt.onclick=open
  prompt.textContent='B  ·  Open chest  ·  Free'
  prompt.hidden=build.hidden=true
  document.querySelector('#app')!.append(build,prompt)
+ const toast=document.createElement('output')
+ toast.id='loot-gain';toast.hidden=true;document.querySelector('#rank')!.append(toast)
+ let previousEarned=0,previousCoins=0,until=0,signature=''
  let count=-1
  const dialog=document.createElement('dialog')
  dialog.id='level-up';dialog.setAttribute('aria-labelledby','reward-title')
@@ -57,9 +60,11 @@ export function levelMenu(c:Combat,clear:()=>void,resume:()=>void){
   }
  }
  let previous=''
- return {dispose(){dialog.remove();prompt.remove();build.remove()},update(){
+ return {dispose(){toast.remove();dialog.remove();prompt.remove();build.remove()},update(){
   prompt.hidden=c.magic.nearby<0||c.paused||c.defeated
-  if(count!==c.magic.owned.size){
+  const key=[...c.magic.owned].join(',')
+  if(count!==c.magic.owned.size||key!==signature){
+   signature=key
    count=c.magic.owned.size;build.hidden=!count
    build.innerHTML='<summary>Abilities · '+count+'</summary>'
    for(const id of c.magic.owned){
@@ -68,11 +73,19 @@ export function levelMenu(c:Combat,clear:()=>void,resume:()=>void){
     row.title=tiers[tier]+' · '+desc;build.append(row)
    }
   }
-  if(run.mastery>save.value){save.add(run.mastery-save.value);run.mastery=save.value}
+  if(run.earned>previousEarned){
+   toast.textContent='+'+(run.earned-previousEarned)+' XP  ·  +'+(run.coins-previousCoins)+' coins'
+   until=performance.now()+1500
+  }
+  if(!run.earned)until=0
+  previousEarned=run.earned;previousCoins=run.coins
+  toast.hidden=performance.now()>=until
+  if(!practice&&run.mastery>save.value){save.add(run.mastery-save.value);run.mastery=save.value}
   const next='Lv '+run.level+'   ·   '+run.xp+' / '+run.target+' XP   ·   '+run.coins+' coins'
-  if(previous!==next){
-   previous=next;meter.max=run.target;meter.value=run.xp;caption.textContent=next
-   mastery.textContent='Mastery '+run.masteryLevel+'  ·  '+run.mastery+' XP'+(save.failed?'  ·  Save unavailable':'')
+  if(previous!==next+run.mastery){
+   previous=next+run.mastery;meter.max=run.target;meter.value=run.xp;caption.textContent=next
+   mastery.textContent=practice?'Practice · '+run.earned+' XP earned · Not saved':
+    'Mastery '+run.masteryLevel+'  ·  '+run.mastery+' XP'+(save.failed?'  ·  Save unavailable':'')
   }
   if(c.paused&&!dialog.open)show()
  }}

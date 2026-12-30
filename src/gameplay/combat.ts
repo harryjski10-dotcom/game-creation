@@ -1,3 +1,4 @@
+import type {Relic} from './relics'
 import {Magic} from './magic'
 import {Progression} from './progression'
 import type {Intent,Movement} from './movement'
@@ -22,9 +23,14 @@ export class Combat {
  readonly run=new Progression()
  private healing=0
  get maxHP(){return MAX_HP+30*this.run.ranks.life+(this.magic.owned.has("universal.vitality")?40:0)}
+ preview(selected:readonly Relic[]){
+  const before=this.maxHP
+  this.magic.preview(selected)
+  this.hp=Math.min(this.maxHP,this.hp+Math.max(0,this.maxHP-before))
+ }
  choose(index:number){
   if(this.magic.offers.length){
-   if(this.magic.choose(index)==='universal.vitality')this.hp+=40
+   const before=this.maxHP;this.magic.choose(index);this.hp+=this.maxHP-before
    return
   }
   if(this.run.choose(index)==='life')this.hp+=30}

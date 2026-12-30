@@ -27,13 +27,14 @@ export type Relic=keyof typeof catalogue
 export const ids=Object.keys(catalogue) as Relic[]
 export class Treasure{
  owned=new Set<Relic>()
+ readonly borrowed=new Set<Relic>()
  opened=new Set<number>()
  offers:Relic[]=[]
  nearby=-1
- reset(){this.owned.clear();this.opened.clear();this.offers=[];this.nearby=-1}
+ reset(){this.borrowed.clear();this.owned.clear();this.opened.clear();this.offers=[];this.nearby=-1}
  open(random=Math.random){
   if(this.nearby<0||this.opened.has(this.nearby)||this.offers.length)return
-  const pool=ids.filter(id=>!this.owned.has(id))
+  const pool=ids.filter(id=>!this.owned.has(id)||this.borrowed.has(id))
   if(pool.length<3)return
   const weight=(id:Relic)=>weights[catalogue[id][1]]!
   while(this.offers.length<3){
@@ -46,7 +47,7 @@ export class Treasure{
  choose(i:number){
   const id=this.offers[i]
   if(!id)return
-  this.owned.add(id);this.offers=[]
+  this.borrowed.delete(id);this.owned.add(id);this.offers=[]
   return id
  }
 }

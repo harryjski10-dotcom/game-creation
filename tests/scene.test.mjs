@@ -187,3 +187,26 @@ test('chest playtest starts in range, freezes the swarm and grants a free run-on
   g.startRun();assert.equal(c.magic.owned.size,0);g.scene.dispose()
  }finally{engine.dispose();await host.close()}
 })
+test('exploration chests carry into survival, actual enemy defeats grant XP and level up',async()=>{
+ const host=await createServer({server:{middlewareMode:true,hmr:false},appType:'custom'})
+ const engine=new NullEngine()
+ try{
+  const {createMovementScene}=await host.ssrLoadModule('/src/rendering/movement-scene.ts')
+  const {sites}=await host.ssrLoadModule('/src/gameplay/eldergrove.ts')
+  const g=createMovementScene(engine),i={x:0,z:0,jump:false,dash:false,sprint:false},c=g.combat
+  const m=g.movement
+  for(const {x,z} of sites.filter(s=>s.type==='chest')){
+   m.position={x,y:m.floor(x,z-2),z:z-2}
+   g.update(1/60,i);g.openChest();assert.equal(c.magic.offers.length,3,'at '+x+','+z)
+   c.choose(0);g.openChest();assert.equal(c.magic.offers.length,0)
+  }
+  assert.equal(c.magic.owned.size,18)
+  g.startRun();assert.equal(c.magic.owned.size,18)
+  g.startRun(true);assert.equal(c.magic.owned.size,0)
+  for(let j=0;j<1200&&!c.paused&&!c.defeated;j++)g.update(1/60,{...i,ability:j%60===0})
+  console.log('chest spawn',c.kills,'kills',c.run.earned,'XP',c.run.level,'level')
+  assert.ok(c.kills>0&&c.run.earned>=25&&c.run.paused)
+  assert.equal(c.run.mastery,c.run.earned)
+  g.scene.dispose()
+ }finally{engine.dispose();await host.close()}
+})

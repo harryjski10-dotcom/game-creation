@@ -17,8 +17,17 @@ export class Magic extends Treasure{
  private casts=0
  private last?:Point
  barrier=0
- override reset(){
-  super.reset();this.sparks=[];this.shots=[];this.fields=[];this.timers.clear()
+ override reset(){super.reset();this.clearCasts()}
+ preview(selected:readonly Relic[]){
+  for(const id of this.borrowed)this.owned.delete(id)
+  this.borrowed.clear()
+  for(const id of selected)if(!this.owned.has(id)){
+   this.owned.add(id);this.borrowed.add(id)
+  }
+  this.clearCasts()
+ }
+ private clearCasts(){
+  this.sparks=[];this.shots=[];this.fields=[];this.timers.clear()
   this.casts=this.barrier=0;this.last=undefined
  }
  absorb(){

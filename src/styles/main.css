@@ -119,3 +119,33 @@ kbd { font-family: inherit; font-size: .75rem; padding: .2rem .35rem; border-rad
 #level-up .ability-card :is(em,small){color:var(--rarity)}
 #level-up .ability-card em{justify-self:center;width:3.45rem;line-height:3.45rem;border:1px solid var(--rarity);border-radius:50%;font-size:2rem;text-shadow:0 0 14px var(--rarity)}
 @media(max-width:600px),(max-height:480px){#level-up .ability-card em{width:2rem;line-height:2rem;font-size:1.25rem}#ability-build{right:.5rem;top:7.5rem}}
+#app:not(.lab) #rank{display:grid;gap:.22rem}
+#xp{height:.65rem;border:1px solid #87cdb7;background:#142624;appearance:none}
+#xp::-webkit-progress-bar{background:#142624}
+#xp::-webkit-progress-value{background:linear-gradient(90deg,#268d7f,#98ffd4)}
+#xp::-moz-progress-bar{background:#68edbb}
+#loot-gain{position:absolute;top:100%;left:1rem;background:#102729eb;color:#adffdc;padding:.4rem .8rem;border-left:3px solid #71f7b9;font-size:.9rem}
+#chest-prompt{z-index:4;pointer-events:auto;cursor:pointer;bottom:26%;font:600 .98rem Georgia,serif;padding:.9rem 1.6rem;color:#fff0b5;background:linear-gradient(#5c4723,#251d15);box-shadow:0 0 0 3px #221d15,0 0 24px #fdc34b52,inset 0 0 0 3px #24181188}
+#chest-prompt:hover,#chest-prompt:focus-visible{color:white;outline:2px solid #ffde8c;outline-offset:3px}
+.ability-link{padding:.55rem;border:1px solid #7db9a7;background:#0e2322ed;color:#abffe4;text-align:center;text-decoration:none}
+.combat-actions:has(#lab-launch:not([hidden])) .ability-link{display:none}
+.in-combat .keys span:nth-child(9){display:inline}
+#ability-lab{width:min(94vw,960px);max-height:92dvh;padding:0 clamp(12px,3vw,28px) 22px;border:1px solid #a38a55;color:#efe7d1;background:radial-gradient(ellipse at 50% 0%,#233d37,#101c1d 72%);box-shadow:0 12px 72px #000c;scrollbar-color:#ac986a #132021}
+#ability-lab::backdrop{background:#080f10d9}
+#ability-lab header{text-align:center;padding-top:22px}
+#ability-lab header small{color:#d5b878;letter-spacing:.2em}
+#ability-lab h2{font:clamp(1.6rem,4vw,2.25rem) Georgia;margin:.25rem}
+#ability-lab p{font-size:.86rem;color:#d3dece;margin:.5rem}
+#ability-lab .tools{position:sticky;top:0;z-index:1;display:flex;gap:.5rem;background:#162927;padding:.8rem 0}
+#ability-lab button{cursor:pointer;text-align:left;color:#fff1d2;background:#102021;border:1px solid #617363;padding:.75rem;font:inherit}
+#ability-lab button:is(:hover,:focus-visible){outline:2px solid #f9da95;outline-offset:-2px}
+#ability-lab #try-gifts{margin-left:auto;color:#1b241e;background:#edcb85;font-weight:700}
+#ability-lab section{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(195px,100%),1fr));gap:.55rem}
+#ability-lab section button{position:relative;display:grid;grid-template-columns:2.3rem 1fr;align-content:start;gap:.22rem .45rem;background:linear-gradient(125deg,color-mix(in srgb,var(--rarity) 9%,#122021),#0e191a)}
+#ability-lab [aria-pressed=true]{box-shadow:inset 0 0 22px #4ea67640;border-color:var(--rarity)}
+#ability-lab [aria-pressed=true]::after{content:'✓';color:#affcd4;position:absolute;right:.55rem;top:.45rem}
+#ability-lab i{grid-row:1/3;align-self:center;text-align:center;font:1.65rem Georgia;color:var(--rarity);text-shadow:0 0 12px var(--rarity)}
+#ability-lab section small{font-size:.67rem;letter-spacing:.1em;color:var(--rarity);text-transform:uppercase}
+#ability-lab strong{font:1.1rem Georgia}
+#ability-lab span{grid-column:1/-1;font-size:.8rem;line-height:1.4;color:#c7d6ce;margin-top:.25rem}
+@media(max-width:600px){#ability-lab .tools button{font-size:.8rem;padding:.5rem}#chest-prompt{bottom:39%;font-size:.88rem}.combat-actions{gap:.2rem}#ability-build{top:10.5rem}}
