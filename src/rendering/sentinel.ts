@@ -3,149 +3,346 @@ import {Mesh} from '@babylonjs/core/Meshes/mesh'
 import {TransformNode} from '@babylonjs/core/Meshes/transformNode'
 import {VertexData} from '@babylonjs/core/Meshes/mesh.vertexData'
 import {StandardMaterial} from '@babylonjs/core/Materials/standardMaterial'
-import {Vector3} from '@babylonjs/core/Maths/math.vector'
+import {RawTexture} from '@babylonjs/core/Materials/Textures/rawTexture'
+import {Texture} from '@babylonjs/core/Materials/Textures/texture'
+import {Matrix,Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector'
 import {Color3} from '@babylonjs/core/Maths/math.color'
 
 type V=[number,number,number]
-const stone=0x626e69,slate=0x394547,rim=0x9e9c82,bark=0x604231,moss=0x668139,ember=0xff9d27
+type Ring=[number,number,number,number,number]
+const oak=0x65402a,oakLight=0xa47744,oakDark=0x42291b,granite=0x718379,slate=0x42544d,edge=0xa7ac91,moss=0x50752b,lichen=0x89a443,fern=0x42692c,ember=0xffc04b,deep=0x211b17
 const ease=(x:number)=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)}
+const ramp=(t:number,a:number,b:number)=>ease((t-a)/(b-a))
+const envelope=(t:number,a:number,b:number,c:number,d:number)=>ramp(t,a,b)*(1-ramp(t,c,d))
+const mix=(a:number,b:number,t:number)=>a+(b-a)*t
+const vec=(p:V)=>Vector3.FromArray(p)
 
-// Original articulated sculpture. Bake the bark, granite plates and moss together per bone.
+// An original, asymmetrical ancient oak guardian with layered granite armour.
+// Every branch and plate has a baked facet colour. Geometry is batched per moving joint;
+// there is no texture fetch, skeleton loader, or dependency beyond Babylon.
 export function sentinel(scene:Scene){
  const joint=(name:string,parent?:TransformNode,x=0,y=0,z=0)=>{
   const n=new TransformNode(name,scene);n.parent=parent??null;n.position.set(x,y,z);return n
  }
- const root=joint('Rootbound Sentinel'),hips=joint('root knot',root,0,2.3),torso=joint('granite mantle',hips)
- const head=joint('witness mask',torso,0,2.76,.59),growth=joint('elder branches',torso)
- const rock=new StandardMaterial('weathered gneiss',scene),fire=new StandardMaterial('honeyfire',scene)
- rock.specularColor=new Color3(.09,.08,.06);rock.backFaceCulling=fire.backFaceCulling=false
- fire.disableLighting=true;fire.emissiveColor=new Color3(1,.55,.08)
+ const root=joint('Rootbound Sentinel'),hips=joint('root knot',root,0,2.6),torso=joint('granite mantle',hips)
+ const head=joint('witness mask',torso,0,2.48,.68),growth=joint('elder branches',torso)
+ const surface=new StandardMaterial('ancient oak and granite',scene),fire=new StandardMaterial('heart of amber',scene)
+ surface.diffuseColor=Color3.White();surface.specularColor=new Color3(.09,.08,.05);surface.specularPower=24
+ surface.backFaceCulling=fire.backFaceCulling=false
+ fire.disableLighting=true;fire.emissiveColor=new Color3(1.05,.52,.10)
  let seed=691
  const rng=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+ // Subtle nearest-neighbour mineral flecks and weathered grain. This small,
+ // deterministic grayscale map modulates the hand-authored vertex palette.
+ const grain=new Uint8Array(64*64*4)
+ for(let y=0;y<64;y++)for(let x=0;x<64;x++){
+  const striation=(Math.sin(x*1.3+Math.sin(y*.24)*1.2)+Math.sin(x*.61+y*.12))*.5
+  const value=Math.max(122,Math.min(255,Math.round(218+16*striation+38*(rng()-.5)-(rng()<.045?56:0))))
+  grain.set([value,value,value,255],(y*64+x)*4)
+ }
+ const grainTexture=RawTexture.CreateRGBATexture(grain,64,64,scene,true,false,Texture.NEAREST_SAMPLINGMODE)
+ grainTexture.wrapU=grainTexture.wrapV=Texture.WRAP_ADDRESSMODE;surface.diffuseTexture=grainTexture
  const batches=new Map<TransformNode,{p:number[],c:number[],i:number[],lit:boolean}[]>()
- function loft(n:TransformNode,rings:[number,number,number,number,number][],color:number,count=7){
+ function triangle(n:TransformNode,a:V,b:V,c:V,color:number,shade:number){
   let bins=batches.get(n)
   if(!bins){bins=[false,true].map(lit=>({p:[],c:[],i:[],lit}));batches.set(n,bins)}
-  const {p,c,i}=bins[color===ember?1:0]!
-  let prev:V[]=[]
-  for(const [x,y,z,w,d] of rings){
-   const row:V[]=Array.from({length:count},(_,j)=>{
-    const a=2*Math.PI*j/count,q=.92+.15*rng()
-    return [x+Math.sin(a)*w*q,y,z+Math.cos(a)*d*q]
+  const data=bins[color===ember?1:0]!,i=data.p.length/3
+  data.p.push(...a,...b,...c);data.i.push(i,i+1,i+2)
+  const f=(v:number)=>Math.min(1,v/255*shade)
+  for(let i=0;i<3;i++)data.c.push(f(color>>16),f((color>>8)&255),f(color&255),1)
+ }
+ // Ridged, continuous tapered tubes: establish one cross-section for each bend,
+ // instead of separate primitive cylinders. Preserve a bark ridge along each branch.
+ function branch(n:TransformNode,points:V[],radius:number[],color=oak,sides=8,flatten=1){
+  const twist=rng()*.7,ring:number[]=Array.from({length:sides},(_,i)=>.85+.16*rng()+.09*Math.sin(i*2.7))
+  const rows=points.map((p,i)=>{
+   const axis=vec(points[Math.min(i+1,points.length-1)]!).subtract(vec(points[Math.max(0,i-1)]!)).normalize()
+   const u=Vector3.Cross(axis,Math.abs(axis.y)>.88?Vector3.Right():Vector3.Up()).normalize(),v=Vector3.Cross(axis,u).normalize()
+   return Array.from({length:sides},(_,j)=>{
+    const a=j*Math.PI*2/sides+twist,r=radius[i]!*ring[j]!
+    return vec(p).add(u.scale(Math.cos(a)*r)).add(v.scale(Math.sin(a)*r*flatten)).asArray() as V
    })
-   if(prev.length)for(let j=0;j<count;j++){
-    const k=(j+1)%count,b=p.length/3,v=.69+.34*rng()
-    p.push(...prev[j]!,...row[j]!,...row[k]!,...prev[k]!)
-    i.push(b,b+1,b+2,b,b+2,b+3)
-    for(let l=0;l<4;l++)c.push(v*(color>>16)/255,v*((color>>8)&255)/255,v*(color&255)/255,1)
-   }
-   prev=row
+  })
+  for(let i=1;i<rows.length;i++)for(let j=0;j<sides;j++){
+   const k=(j+1)%sides,a=rows[i-1]![j]!,b=rows[i]![j]!,c=rows[i]![k]!,d=rows[i-1]![k]!
+   const ridge=.82+.22*Math.sin(j*2.4+twist)+.1*rng()
+   triangle(n,a,b,c,color,ridge);triangle(n,a,c,d,color,ridge*.98)
+  }
+  for(let i=0;i<sides;i++){
+   const j=(i+1)%sides
+   triangle(n,points[0]!,rows[0]![j]!,rows[0]![i]!,color,.76)
+   triangle(n,points[points.length-1]!,rows[rows.length-1]![i]!,rows[rows.length-1]![j]!,color,.98)
   }
  }
- function plate(n:TransformNode,x:number,y:number,z:number,w:number,h:number,d:number,color:number){
-  loft(n,[[x,y-h,z,.001,.001],[x,y-.62*h,z,w*.88,d*.84],[x,y+.42*h,z,w,d],[x,y+.84*h,z,.71*w,.72*d],[x,y+h,z,.001,.001]],color)
- }
- function twig(n:TransformNode,a:V,b:V,w:number,r:number,color=bark){
-  const axis=Vector3.FromArray(b).subtract(Vector3.FromArray(a))
-  const u=Vector3.Cross(axis,Math.abs(axis.x)<Math.abs(axis.y)?Vector3.Right():Vector3.Up()).normalize()
-  const v=Vector3.Cross(axis,u).normalize()
-  // Bake a vertical prism and orient its vertices along the branch.
-  loft(n,[[0,0,0,w,w],[0,1,0,r,r]],color,5)
-  const {p}=batches.get(n)![color===ember?1:0]!
-  for(let i=p.length-60;i<p.length;i+=3){
-   const q=axis.scale(p[i+1]!).add(u.scale(p[i]!)).add(v.scale(p[i+2]!))
-   p[i]=a[0]+q.x;p[i+1]=a[1]+q.y;p[i+2]=a[2]+q.z
+ function loft(n:TransformNode,rs:Ring[],color:number,count=8){
+  const phase=rng()*.35,ragged=Array.from({length:count},()=>.83+.24*rng())
+  const rows=rs.map(([x,y,z,w,d])=>Array.from({length:count},(_,j)=>{
+   const a=j*Math.PI*2/count+phase,r=ragged[j]!,dy=(rng()-.5)*.12*Math.min(w,d)
+   return [x+Math.sin(a)*w*r,y+dy,z+Math.cos(a)*d*r] as V
+  }))
+  for(let i=1;i<rows.length;i++)for(let j=0;j<count;j++){
+   const k=(j+1)%count,a=rows[i-1]![j]!,b=rows[i]![j]!,c=rows[i]![k]!,d=rows[i-1]![k]!
+   const shade=(.79+.28*rng())*(i===1?.86:i===rows.length-1?1.11:1)
+   triangle(n,a,b,d,color,shade);triangle(n,b,c,d,color,shade*(.92+.14*rng()))
   }
+ }
+ function plate(n:TransformNode,x:number,y:number,z:number,w:number,h:number,d:number,color:number=granite){
+  // Broken asymmetric bevels read as granite strata, not rounded spheres.
+  loft(n,[[x+w*.08,y-h,z-.11*d,.002,.002],[x-w*.1,y-h*.76,z-.08*d,w*.68,d*.58],
+   [x-w*.06,y-h*.22,z,w*.96,d],[x+w*.11,y+h*.5,z+.06*d,w,d*.94],
+   [x+w*.24,y+h*.72,z-.19*d,w*.66,d*.55],[x+w*.18,y+h,z-.25*d,.002,.002]],color,7)
+ }
+ function crystal(n:TransformNode,x:number,y:number,z:number,w:number,h:number,d:number,color=ember){
+  loft(n,[[x,y-h,z-.17*d,.001,.001],[x-w*.1,y-.22*h,z,w,d],[x+w*.08,y+.32*h,z+.03*d,w*.72,d*.82],[x+w*.14,y+h,z+.11*d,.002,.002]],color,5)
+ }
+ function roots(n:TransformNode,from:V,to:V,w:number,color=oakLight){
+  const mid:V=[mix(from[0],to[0],.5)+(rng()-.5)*.25,mix(from[1],to[1],.5),mix(from[2],to[2],.5)+.12]
+  branch(n,[from,mid,to],[w,w*.6,.008],color,6)
  }
  function tuft(n:TransformNode,x:number,y:number,z:number,s:number){
-  plate(n,x,y,z,s,s*.36,s*.72,moss)
-  for(let j=0;j<9;j++){
-   const dx=(rng()-.5)*s*1.5,dz=(rng()-.5)*s
-   twig(n,[x+dx,y,z+dz],[x+dx*1.4,y+s*(.24+rng()*.55),z+dz*1.36],s*.12,0,j%2?0x819342:0x476630)
+  for(let j=0;j<5;j++){
+   const a=j*Math.PI*2/5+rng()*.8,dx=Math.sin(a)*s*.66,dz=Math.cos(a)*s*.48
+   plate(n,x+dx,y+.026,z+dz,s*.49,s*.13,s*.3,j%2?lichen:moss)
+  }
+  for(let j=0;j<3;j++){
+   const a=rng()*Math.PI*2,dx=Math.sin(a)*s,dz=Math.cos(a)*s
+   branch(n,[[x,y-.04,z],[x+dx*.6,y+s*.24,z+dz*.6],[x+dx,y+s*.42,z+dz]],[s*.045,s*.06,.004],j%2?fern:lichen,5,.38)
   }
  }
- plate(hips,0,.1,0,1,.68,.76,slate)
- loft(torso,[[0,-.2,0,.64,.54],[0,.7,0,.93,.67],[0,1.84,0,1.63,.97],[0,2.64,-.18,1.42,.84],[0,3.14,-.22,.38,.45]],bark,12)
- plate(torso,0,1.82,.78,.58,.91,.36,slate)
- plate(torso,0,1.85,1.08,.26,.5,.13,ember)
- plate(head,0,.3,0,.72,.88,.59,slate)
- plate(head,0,.15,.46,.46,.63,.28,rim)
- plate(head,0,.18,.7,.11,.33,.1,ember)
- tuft(head,0,1.03,-.05,.57)
+ // Twisted timber understructure, overlaid with a broken breastplate and root grain.
+ loft(hips,[[0,-.58,0,.35,.45],[0,-.26,0,.97,.65],[0,.22,-.07,1.1,.7],[0,.63,-.04,.7,.47],[0,.8,-.1,.05,.06]],oakDark,10)
+ loft(torso,[[0,-.25,0,.48,.52],[0,.25,0,.73,.69],[0,.97,-.1,1.13,.84],[0,1.64,-.11,1.55,.92],[0,2.2,-.17,1.49,.8],[0,2.67,-.2,.82,.52],[0,2.87,-.17,.47,.34]],oak,12)
+ // Amber remains exposed in a recessed chest split framed by overgrown bark.
+ plate(torso,0,1.67,.68,.64,.92,.37,deep)
+ crystal(torso,0,1.8,.99,.36,.58,.22)
+ crystal(torso,.04,1.83,1.17,.18,.39,.09)
+ for(const s of [-1,1]){
+  plate(torso,.64*s,1.93,.64,.71,.65,.37,granite)
+  plate(torso,.83*s,1.52,.46,.54,.4,.36,slate)
+  plate(torso,.46*s,.64,.56,.45,.45,.27,granite)
+  // Broken, overlapping bark ridges follow the chest rather than blocking the moving joints.
+  for(let k=0;k<5;k++){
+   const xx=s*(.47+k*.12),yy=.31+k*.34
+   branch(torso,[[xx*.82,yy-.14,.64],[xx+s*.18,yy+.09,.85],[xx+s*.29,yy+.29,.69]],[.09,.14,.01],k%2?oakDark:oakLight,5,.62)
+  }
+  branch(torso,[[s*.34,2.47,.51],[s*.67,2.06,.96],[s*.47,1.61,1.08],[s*.25,.98,.86],[s*.02,.57,.73]],[.19,.16,.11,.14,.009],oakLight,7)
+  for(let k=0;k<5;k++){
+   const x=(.37+k*.22)*s
+   roots(torso,[x*.67,.08,-.45],[x,2.64,-.7],.10+k*.013,k%2?oakDark:oakLight)
+   roots(torso,[x*.57,.29,.57],[x*.88,1.25,.8],.07,k===1?ember:oakLight)
+  }
+  for(let k=0;k<3;k++)plate(hips,s*(.53+.18*k),.15-k*.17,.29,.37,.34,.42,k===0?granite:slate)
+  tuft(torso,s*1.04,2.36,.48,.48)
+ }
+ // A sculpted visage, undercut amber eyes beneath massive angular brows.
+ loft(head,[[0,-.67,.06,.15,.18],[0,-.5,.22,.45,.4],[0,-.06,.09,.6,.48],[0,.42,-.05,.7,.55],[0,.75,-.14,.49,.4],[0,.88,-.15,.07,.08]],oakDark,9)
+ plate(head,0,.45,.28,.5,.46,.35,granite)
+ plate(head,0,.01,.49,.18,.32,.22,edge)
+ branch(head,[[0,-.58,.15],[.08,-.43,.53],[0,-.28,.59]], [.12,.11,.065],deep)
+ for(const s of [-1,1]){
+  plate(head,s*.33,.095,.51,.25,.16,.16,deep)
+  crystal(head,s*.32,.1,.65,.185,.073,.07,ember)
+  branch(head,[[s*.09,.22,.68],[s*.31,.32,.71],[s*.59,.38,.48],[s*.68,.15,.23]], [.105,.14,.13,.045],slate,6)
+  branch(head,[[s*.54,.1,.27],[s*.56,-.28,.5],[s*.25,-.52,.57],[s*.08,-.54,.35]], [.15,.14,.11,.008],oakLight)
+  branch(head,[[s*.45,-.16,.4],[s*.51,-.49,.61],[s*.38,-.72,.77],[s*.21,-.57,.87]],[.095,.1,.07,.005],oakLight,6)
+  branch(head,[[s*.46,.64,-.16],[s*.7,.93,-.43],[s*.5,1.31,-.61]], [.17,.12,.005],oakLight,7)
+ }
+ tuft(head,-.18,.72,-.33,.43)
+ // An old trunk is visible over one shoulder, with a ragged branching silhouette.
+ for(const s of [-1,1]){
+  const a=s<0?1:1.18
+  const pts:V[]=[[s*.76,1.2,-.71],[s*1.09,2.54,-.73],[s*1.69,3.28*a,-.95],[s*1.82,3.68*a,-.8],[s*1.67,4.08*a,-.86]]
+  branch(torso,pts,[.34,.29,.18,.095,.012],oakDark)
+  branch(torso,[pts[2]!,[s*1.99,3.59*a,-.64],[s*2.31,3.9*a,-.43]],[.11,.078,.007],oakLight)
+  branch(torso,[pts[1]!,[s*.72,3.38*a,-1.07],[s*.51,3.93*a,-1.18]],[.17,.11,.005],oak)
+  tuft(torso,s*1.2,2.7,-.63,.39)
+ }
+ // Phase two adds visible sap veins and a fan of root-backed antler branches.
+ for(const s of [-1,1])for(let j=0;j<4;j++){
+  const x=s*(.47+j*.36),h=2.84+j*.28
+  branch(growth,[[x,.85,-.5],[x,2.3,-.77],[x*1.52,h,-.8],[x*1.83,h+.65,-.51],[x*1.84,h+1.02,-.36]],[.12,.18,.14,.08,.004],oakLight)
+  branch(growth,[[x,2.29,-.72],[x*1.51,h,-.69],[x*1.83,h+.62,-.43]],[.055,.042,.006],ember,5)
+  branch(growth,[[x*1.4,h-.2,-.79],[x*1.8,h+.14,-1.11],[x*2.13,h+.43,-1.22]],[.084,.058,.004],oak)
+ }
+ const U=1.68,L=1.81,THIGH=1.29,SHIN=1.43
  const limbs=[-1,1].map(s=>{
+  const arm=joint('oak shoulder '+s,torso,s*1.64,2.01,-.02),elbow=joint('root elbow '+s,arm,0,-U),hand=joint('maul '+s,elbow,0,-L)
+  branch(arm,[[0,.28,0],[s*.13,-.5,.01],[s*.02,-1.15,.04],[0,-U,0]],[.55,.57,.4,.32],oak)
+  branch(arm,[[s*.32,.25,-.02],[s*.53,-.48,.17],[s*.31,-1.22,.22],[s*.03,-1.8,.18]],[.18,.14,.112,.008],oakLight)
+  // Deliberately unequal shoulder slabs: the left has heavier stone, the right exposed roots.
+  plate(arm,s*.25,.07,-.06,s<0?.98:.75,.65,.8,granite)
+  plate(arm,s*.55,-.34,.3,.59,.61,.44,slate)
+  plate(arm,0,-.02,.44,.46,.53,.26,edge)
+  tuft(arm,s*.19,.62,-.03,s<0?.71:.51)
+  // Roots visibly clasp and pierce the stone mantle at the shoulder.
+  if(s>0){
+   branch(arm,[[.03,.25,-.23],[.38,.58,.06],[.9,.49,.26],[1.12,.1,.45],[.71,-.38,.51]],[.18,.18,.14,.09,.015],oakDark)
+   branch(arm,[[.26,.5,-.16],[.93,.81,-.2],[1.24,1.13,-.28],[1.41,1.26,-.1]],[.18,.15,.07,.006],oakLight)
+   branch(arm,[[.91,.8,-.22],[1.25,.76,-.56],[1.44,.9,-.68]],[.073,.05,.005],oak)
+   tuft(arm,.93,.81,-.2,.34)
+  }else{
+   plate(arm,-.67,.19,-.38,.43,.35,.48,edge)
+   plate(arm,-.81,-.26,.22,.29,.36,.39,granite)
+   branch(arm,[[-.26,.57,.03],[-.82,.38,.35],[-.97,-.15,.36],[-.62,-.57,.27]],[.19,.11,.085,.005],oakLight)
+  }
   for(let j=0;j<3;j++){
-   const x=s*(.58+.17*j),y=.73+.61*j
-   plate(torso,x,y,.49,.51+.06*j,.52,.42,j===2?stone:slate)
-   twig(torso,[s*.21,y-.3,.94],[x,y+.07,.95],.026,.059,ember)
-   twig(torso,[x,y+.07,.95],[x+s*.31,y+.24,.79],.059,.017,ember)
+   const x=(j-1)*.23
+   roots(arm,[x,.22,.47],[x-.1*s,-1.55,.4],.088,j%2?oakDark:oakLight)
   }
-  plate(head,.34*s,.51,.51,.36,.24,.24,stone)
-  twig(head,[s*.1,.26,.75],[s*.53,.42,.68],.069,.033,ember)
-  twig(head,[s*.52,.25,.4],[s*.37,-.6,.56],.13,.018)
+  branch(elbow,[[0,.21,0],[.04*s,-.46,0],[s*.09,-1.19,.05],[0,-L+.02,.02]],[.39,.57,.49,.32],oakDark)
+  plate(elbow,s*.16,-.57,.04,.61,.84,.65,granite)
+  plate(elbow,s*.37,-.91,.23,.41,.66,.49,slate)
+  plate(elbow,s*.28,-1.35,.24,.43,.46,.42,edge)
+  // Forearm chipped flanges and moss hide the angular seam into the wrist.
+  for(let i=0;i<3;i++)plate(elbow,s*(.32+i*.08),-.29-i*.44,-.36,.27,.28,.26,i%2?slate:granite)
+  branch(elbow,[[s*.42,-.15,.39],[s*.57,-.57,.55],[s*.38,-1.09,.64],[s*.32,-1.61,.37]],[.115,.09,.13,.006],oakLight)
+  tuft(elbow,s*.28,-.25,-.3,.26)
+  branch(elbow,[[s*.23,.1,.4],[s*.38,-.35,.61],[s*.15,-.76,.63],[s*.51,-1.19,.47]],[.034,.057,.04,.008],ember)
   for(let j=0;j<4;j++){
-   const x=(.43+j*.34)*s
-   twig(torso,[x*.6,.54,-.51],[x,2.82,-.84],.11,.16)
-   twig(growth,[x,2,-.42],[x*1.54,3.2+j*.27,-.71],.22,.076)
-   twig(growth,[x*1.54,3.2+j*.27,-.71],[x*1.45,3.96+j*.27,-.54],.084,.001)
-   twig(growth,[x*1.41,3.12+j*.22,-.66],[x*1.98,3.72+j*.22,-.74],.075,0,ember)
+   const x=(j-1.5)*.2
+   roots(elbow,[x,-.06,-.39],[x-.12*s,-1.65,-.27],.09,j%2?oakDark:oakLight)
   }
-  const arm=joint('oak shoulder',torso,1.66*s,2.24),elbow=joint('root elbow',arm,0,-1.53),hand=joint('maul',elbow,0,-1.52)
-  plate(arm,0,-.72,0,.49,1.09,.5,bark)
-  plate(arm,0,.04,0,.99,.97,.92,stone)
-  plate(arm,.35*s,.24,.25,.75,.63,.79,slate)
-  tuft(arm,.16*s,.78,.09,.82)
-  for(let j=0;j<4;j++){
-   const x=(j-.8)*.32*s
-   twig(arm,[x,.71,.55],[x+.16*s,-.14-j*.15,.86],.084,.02,moss)
-   twig(elbow,[x*.51,.06,.35],[x*.83,-1.68,.68],.115,.065)
-   plate(hand,x*.85,-.44,.18,.215,.46,.36,j%2?slate:stone)
+  // Gnarled open palm, four clenching fingers and an opposable thumb.
+  loft(hand,[[0,.19,0,.38,.34],[0,.02,0,.48,.42],[0,-.24,.06,.59,.35],[0,-.46,.1,.51,.32],[0,-.52,.1,.02,.02]],oak,9)
+  plate(hand,0,-.17,-.29,.43,.39,.23,slate)
+  const fingers=[0,1,2,3].map(i=>{
+   const x=(i-1.5)*.27,f=joint('finger '+i,hand,x,-.42,.09),tip=joint('finger tip '+i,f,0,-.44)
+   branch(f,[[0,.12,0],[.025*s,-.19,.035],[0,-.44,.07]],[.135,.15,.103],oakDark)
+   plate(f,0,-.09,-.09,.15,.22,.135,granite)
+   branch(tip,[[0,.06,0],[.045*s,-.2,.035],[.065*s,-.41,.12]],[.103,.097,.022],oakLight)
+   return {f,tip}
+  })
+  const thumb=joint('thumb',hand,-s*.48,-.1,.15)
+  branch(thumb,[[0,0,0],[-s*.2,-.24,.14],[-s*.15,-.48,.30]],[.18,.15,.033],oakLight)
+  const leg=joint('pillar hip '+s,hips,s*.73,.02,-.06),knee=joint('pillar knee '+s,leg,0,-THIGH),foot=joint('root foot '+s,knee,0,-SHIN)
+  branch(leg,[[0,.23,0],[s*.06,-.44,-.02],[0,-THIGH,0]],[.55,.56,.35],oak)
+  plate(leg,s*.12,-.31,.32,.49,.6,.39,slate)
+  roots(leg,[s*.22,.16,.33],[s*.17,-1.2,.35],.15,oakLight)
+  plate(knee,0,.07,.3,.48,.46,.31,granite)
+  branch(knee,[[0,.17,0],[s*.12,-.62,-.03],[0,-SHIN,0]],[.38,.43,.32],oakDark)
+  plate(knee,s*.12,-.67,.17,.42,.72,.47,granite)
+  roots(knee,[-s*.25,-.09,.35],[s*.17,-SHIN,.28],.10,oakLight)
+  loft(foot,[[0,-.28,.24,.49,.75],[0,-.16,.18,.62,.8],[0,.08,.07,.57,.67],[0,.29,-.14,.32,.38],[0,.4,-.16,.05,.07]],oakDark,8)
+  for(let j=-1;j<=1;j++){
+   const x=j*.32
+   branch(foot,[[x*.5,.04,.2],[x,-.12,.59],[x*1.48,-.18,.95],[x*1.65,-.22,1.11]], [.23,.20,.12,.012],oakLight)
+   plate(foot,x,-.07,.58,.22,.17,.32,j===0?granite:slate)
   }
-  plate(elbow,0,-.68,0,.73,1.12,.63,stone)
-  plate(elbow,.42*s,-.88,.06,.47,.84,.68,slate)
-  twig(elbow,[.6*s,-.42,.61],[.36*s,-.8,.73],.05,.08,ember)
-  twig(elbow,[.36*s,-.8,.73],[.68*s,-1.36,.6],.08,.025,ember)
-  plate(hand,0,-.08,0,.71,.64,.62,slate)
-  plate(hand,-.52*s,-.19,.4,.26,.46,.35,rim)
-  const leg=joint('pillar hip',hips,.76*s,0,0),knee=joint('pillar knee',leg,0,-1.06,.07)
-  plate(leg,0,-.38,0,.61,.91,.69,bark)
-  plate(knee,0,-.31,0,.58,.94,.59,stone)
-  plate(knee,0,.09,.41,.52,.54,.38,slate)
-  plate(knee,0,-.91,.14,.74,.38,.89,slate)
-  for(let j=-1;j<=1;j++)plate(knee,j*.37,-1,.75,.26,.24,.46,stone)
-  tuft(knee,.34*s,-.55,.32,.35)
-  return {s,arm,elbow,hand,leg,knee}
+  tuft(foot,s*.23,.2,.3,.3)
+  return {s,arm,elbow,hand,fingers,thumb,leg,knee,foot}
  })
  for(const [bone,parts] of batches)for(const {p,c,i,lit} of parts){
   if(!i.length)continue
-  const mesh=new Mesh(bone.name+(lit?' rune':' shell'),scene),data=new VertexData(),normals:number[]=[]
+  const mesh=new Mesh(bone.name+(lit?' · ember':' · sculpt'),scene),data=new VertexData(),normals:number[]=[]
   VertexData.ComputeNormals(p,i,normals);data.positions=p;data.indices=i;data.colors=c;data.normals=normals
-  data.applyToMesh(mesh);mesh.parent=bone;mesh.material=lit?fire:rock;mesh.isPickable=false;mesh.receiveShadows=true
+  if(!lit){
+   const uv:number[]=[]
+   for(let j=0;j<p.length;j+=3)uv.push((p[j]!+p[j+2]!*.61)*.27,p[j+1]!*.27)
+   data.uvs=uv
+  }
+  data.applyToMesh(mesh);mesh.parent=bone;mesh.material=lit?fire:surface;mesh.isPickable=false;mesh.receiveShadows=true
  }
  batches.clear()
+ // Two-bone analytical IK. Target in the upper joint's parent space and pole
+ // define the bend plane. This closes the shoulder/elbow and knee/foot chains,
+ // and makes the slam actually hit its visible contact point at t=.55.
+ function solve(upper:TransformNode,lower:TransformNode,target:Vector3,pole:Vector3,len1:number,len2:number){
+  const delta=target.subtract(upper.position),d=Math.max(.05,Math.min(len1+len2-.006,Math.max(Math.abs(len1-len2)+.006,delta.length()))),dir=delta.normalize()
+  const bend=pole.subtract(dir.scale(Vector3.Dot(pole,dir)))
+  if(bend.lengthSquared()<1e-6)bend.copyFrom(Vector3.Cross(dir,Math.abs(dir.y)>.9?Vector3.Right():Vector3.Up()))
+  bend.normalize()
+  const a=(len1*len1-len2*len2+d*d)/(2*d),h=Math.sqrt(Math.max(0,len1*len1-a*a))
+  const first=dir.scale(a).add(bend.scale(h)),second=dir.scale(d).subtract(first)
+  const q1=Quaternion.Identity();Quaternion.FromUnitVectorsToRef(new Vector3(0,-1,0),first.normalize(),q1)
+  const secondLocal=Vector3.TransformNormal(second.normalize(),q1.conjugate().toRotationMatrix(Matrix.Identity()))
+  const q2=Quaternion.Identity();Quaternion.FromUnitVectorsToRef(new Vector3(0,-1,0),secondLocal.normalize(),q2)
+  upper.rotation.copyFrom(q1.toEulerAngles());lower.rotation.copyFrom(q2.toEulerAngles())
+  return q1.multiply(q2)
+ }
  function pose(move:string,t:number,phase:number,time:number,walking:boolean){
-  const rage=phase>1?(move==='transform'?ease(t*1.7):1):0
-  const stride=walking?Math.sin(time*(3.1+rage)):0,breath=Math.sin(time*2.3)
-  const wind=ease(t/.36)*(1-ease((t-.36)/.19)),strike=ease((t-.33)/.22)*(1-ease((t-.62)/.38))
-  const wake=move==='emerge'?1-ease(t/.85):0,fall=move==='defeat'?ease(t/.91):0
-  const slam=move==='slam',stuck=move==='stuck'?1-ease((t-.58)/.42):0
-  const impact=slam?ease((t-.35)/.2):stuck
-  const cast=['vine','roots','forest','fury','transform'].includes(move)
-  const leap=move==='leap'?Math.sin(Math.PI*ease(t/.55)):0
-  const sweep=move==='sweep'?wind-strike:0
-  growth.scaling.setAll(.22+.78*rage)
-  fire.emissiveColor.set(1.4+rage,.86+.36*rage+.12*breath,.26)
-  hips.position.y=2.3+.065*breath+.12*stride*stride-6.95*wake-1.87*fall+3*leap-.64*impact
-  torso.rotation.set(.13+impact*.97-.51*wind*Number(slam)+.38*wake+1.32*fall-.21*Number(cast)*strike,.16*stride+1.3*sweep,.05*stride+.18*fall)
-  head.rotation.x=-.14-.48*impact+.07*breath+.54*fall
-  for(const {s,arm,elbow,hand,leg,knee} of limbs){
-   const weight=s*stride
-   leg.rotation.x=.4*weight-.49*impact-.85*fall-.65*leap
-   knee.rotation.x=.48*Math.max(0,weight)+.61*impact+1.06*fall+.7*leap
-   const reach=cast?wind*.95+strike*(move==='vine'?1.52:2.3):0
-   arm.rotation.x=.16-.34*weight-2.55*wind*Number(slam)-reach-1.09*(move==='sweep'?wind+strike:0)-.92*Number(move==='armour')*(wind+strike)+.19*impact
-   arm.rotation.z=s*(.18+.4*reach+.48*leap+.6*wind*Number(slam)-.75*Number(move==='armour')*(wind+strike))
-   elbow.rotation.x=-.41-.53*wind+.25*impact+.22*weight
-   hand.rotation.x=.14+.34*wind-.32*impact
+  // Pose logic follows the gameplay telegraph and impact timeline.
+  t=Math.max(0,Math.min(1,t))
+  const rage=phase>1?(move==='transform'?ramp(t,.22,.72):1):0
+  const breathe=Math.sin(time*1.8),stride=walking&&move==='idle'?Math.sin(time*(3.2+rage*.5)):0
+  let hipHeight=2.69+.045*breathe,lean=.15,twist=0,bank=.045*stride
+  let grip=.25,armRaise=0,slam=0,sweep=0,guard=0,cast=0,leap=0,down=0,headPitch=-.09
+  let lift=0
+  const wind=envelope(t,.05,.32,.4,.55),release=ramp(t,.4,.55)
+  const settle=1-ramp(t,.7,1)
+  if(move==='slam'){
+   armRaise=wind;slam=release;hipHeight+=.22*wind-.78*release
+   lean=.15-.43*wind+.85*release;grip=.3+.5*wind+.2*release;headPitch=.03-.32*release
+  }else if(move==='stuck'){
+   const hold=1-ramp(t,.52,.98);slam=hold;hipHeight-=.78*hold;lean=.15+.85*hold
+   grip=.43+.56*hold;headPitch=-.15+.15*Math.sin(time*11)*hold
+  }else if(move==='leap'){
+   const preload=envelope(t,0,.17,.22,.28),air=t<.28||t>.55?0:Math.sin(Math.PI*(t-.28)/.27)
+   leap=air;lift=2.8*air;armRaise=envelope(t,.12,.28,.32,.48);slam=ramp(t,.45,.55)
+   hipHeight-=.52*preload+.78*slam;lean+=.36*preload-.23*air+.85*slam;grip=.88
+  }else if(move==='sweep'){
+   const load=envelope(t,.02,.27,.34,.53),hit=ramp(t,.36,.55)*(1-ramp(t,.63,.96))
+   sweep=load-hit;lean+=.16*load+.3*hit;twist=-1.03*load+1.07*hit
+   hipHeight-=.17*load+.28*hit;grip=.25+.6*hit
+  }else if(move==='armour'){
+   guard=envelope(t,.07,.31,.72,.98);hipHeight-=.3*guard;lean+=.27*guard;headPitch-=.2*guard;grip=.88
+  }else if(move==='vine'){
+   cast=envelope(t,.1,.32,.63,.97);grip=1-ramp(t,.26,.51)+.9*ramp(t,.55,.78)
+   lean+=.34*cast;twist=-.42*cast;hipHeight-=.22*cast
+  }else if(move==='roots'||move==='forest'){
+   cast=envelope(t,.06,.3,.67,.98);armRaise=wind*.65;slam=release*.62*settle
+   hipHeight-=.49*slam;lean+=.48*slam-.18*wind;grip=.1
+  }else if(move==='fury'){
+   cast=envelope(t,.02,.32,.7,.98);armRaise=wind*.82;twist=.16*Math.sin(time*7)*cast
+   lean-=.27*cast;hipHeight+=.14*cast;grip=.9*cast;headPitch=.13+.22*cast
+  }else if(move==='transform'){
+   armRaise=envelope(t,.02,.39,.6,.98);cast=armRaise
+   hipHeight+=.15*armRaise;lean-=.43*armRaise;headPitch=.23*armRaise;twist=.09*Math.sin(time*10)*armRaise;grip=.7
+  }else if(move==='emerge'){
+   const rise=ramp(t,.09,.85);down=1-rise;slam=envelope(t,.01,.17,.5,.82)*.7
+   hipHeight-=.77*down;lean+=.75*down;headPitch-=.3*down;grip=.72;lift=-5.4*(1-rise)
+  }else if(move==='defeat'){
+   down=ramp(t,.14,.86);hipHeight-=1.64*down;lean+=1.25*down;bank=.28*down;twist=.22*down;grip=.08
+  }
+  hips.position.set(.08*stride,hipHeight+lift,0)
+  torso.rotation.set(lean,twist,bank)
+  head.rotation.set(headPitch-.09*breathe,-twist*.22, -.06*stride)
+  growth.scaling.setAll(.08+.92*rage)
+  growth.position.y=-.08*(1-rage)
+  surface.diffuseColor.set(1,.99-rage*.08,.91-rage*.1)
+  fire.emissiveColor.set(1.05+.58*rage+.18*cast,.66+.1*rage+.06*breathe,.14+.04*rage)
+  // World-space roots may translate/rotate with the gameplay actor. Transform a
+  // model-local target through root, then into the shoulder parent's coordinate space.
+  root.computeWorldMatrix(true);hips.computeWorldMatrix(true);torso.computeWorldMatrix(true)
+  const toTorso=torso.getWorldMatrix().clone().invert(),toHips=hips.getWorldMatrix().clone().invert(),fromRoot=root.getWorldMatrix()
+  const local=(target:V,matrix:typeof toTorso)=>Vector3.TransformCoordinates(Vector3.TransformCoordinates(vec(target),fromRoot),matrix)
+  for(const {s,arm,elbow,hand,fingers,thumb,leg,knee,foot} of limbs){
+   const cycle=time*(3.2+rage*.5)+(s<0?Math.PI:0),step=walking&&move==='idle'?Math.sin(cycle)*.58:0,stepLift=walking&&move==='idle'?Math.max(0,Math.cos(cycle))*.27:0
+   const wide=move==='slam'?ramp(t,.03,.21):move==='leap'?ramp(t,.32,.54):move==='stuck'?slam:0
+   const width=1.02+.28*wide+.26*guard+.18*down
+   const planted:V=[s*width,.27+stepLift+lift+leap*.62,.2+step+leap*.23-down*.17]
+   const legQ=solve(leg,knee,local(planted,toHips),new Vector3(s*.21,.03,1),THIGH,SHIN)
+   foot.rotation.copyFrom(legQ.conjugate().toEulerAngles());foot.rotation.y+=s*.10
+   let x=s*(2.23+.14*rage),y=1.45+lift+.22*stride*s,z=.69-.32*stride*s
+   if(armRaise>0){x=mix(x,s*2.15,armRaise);y=mix(y,6.6+lift,armRaise);z=mix(z,.5,armRaise)}
+   if(slam>0){x=mix(x,s*2.0,slam);y=mix(y,1.12+lift,slam);z=mix(z,3.26,slam)}
+   if(sweep){
+    if(s>0){x=mix(x,sweep>0?3.65:-.65,Math.abs(sweep));y=mix(y,3.58,Math.abs(sweep));z=mix(z,sweep>0?-.5:3.67,Math.abs(sweep))}
+    else {x=mix(x,-2.65,Math.abs(sweep));y=mix(y,2.66,Math.abs(sweep));z=mix(z,1.04,Math.abs(sweep))}
+   }
+   if(guard){x=mix(x,s*.55,guard);y=mix(y,3.45,guard);z=mix(z,1.83,guard)}
+   if(move==='vine'&&cast){x=mix(x,s>0?.75:-2.2,cast);y=mix(y,s>0?3.12:1.0,cast);z=mix(z,s>0?3.75:.3,cast)}
+   if(move==='forest'&&cast){x=mix(x,s*3.12,cast*.8);z=mix(z,2.4,cast)}
+   if(move==='fury'||move==='transform'){
+    x=mix(x,s*3.6,cast*.82);y=mix(y,4.1+lift,cast*.7);z=mix(z,.91,cast)
+   }
+   if(move==='defeat'){x=mix(x,s*2.7,down);y=mix(y,.64,down);z=mix(z,2.55,down)}
+   const armQ=solve(arm,elbow,local([x,y,z],toTorso),new Vector3(s*.88,.02,-.47),U,L)
+   // Wrist counter-rotation makes fists meet the floor and palms face forward when casting.
+   hand.rotation.copyFrom(armQ.conjugate().toEulerAngles())
+   hand.rotation.x+=-.24-.36*slam+.68*cast*Number(move==='vine')-.3*armRaise
+   hand.rotation.z+=s*(.13+.21*armRaise)
+   for(const {f,tip} of fingers){f.rotation.x=-.08-grip*.98;tip.rotation.x=-.09-grip*.74}
+   thumb.rotation.set(-.12-grip*.74,0,-s*(.33-grip*.12))
   }
  }
  return {root,pose}

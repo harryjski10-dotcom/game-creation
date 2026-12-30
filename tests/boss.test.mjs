@@ -30,11 +30,22 @@ test('all animations and phase poses produce finite scene transforms',async()=>{
  try{
   for(const kind of ['sentinel','beast']){
    const m=await host.ssrLoadModule('/src/rendering/'+kind+'.ts'),rig=m[kind](scene)
+   let triangles=0
+   for(const mesh of rig.root.getChildMeshes()){
+    const pos=mesh.getVerticesData('position'),norm=mesh.getVerticesData('normal'),colors=mesh.getVerticesData('color'),ix=mesh.getIndices()
+    assert.ok(pos?.length&&norm?.length===pos.length&&ix?.length)
+    assert.ok(pos.every(Number.isFinite)&&norm.every(Number.isFinite))
+    if(colors)assert.ok(colors.every(Number.isFinite))
+    assert.ok(ix.every(n=>Number.isInteger(n)&&n>=0&&n<pos.length/3))
+    triangles+=ix.length/3
+   }
+   assert.ok(triangles>1000&&triangles<100000,'bounded detailed model geometry')
+   console.log(kind,'triangles',triangles,'meshes',rig.root.getChildMeshes().length)
    for(const phase of Array.from({length:kind==='sentinel'?2:3},(_,i)=>i+1))
     for(const move of ['emerge','idle',...moveList(kind),'stuck','transform','defeat'])
      for(const t of [0,.23,.55,.8,1]){
       rig.pose(move,t,phase,phase*15+t,move==='idle')
-      for(const node of rig.root.getChildTransformNodes())assert.ok([...node.position.asArray(),...node.rotation.asArray(),...node.scaling.asArray()].every(Number.isFinite))
+      for(const node of rig.root.getChildTransformNodes())assert.ok([...node.position.asArray(),...node.rotation.asArray(),...node.scaling.asArray(),...(node.rotationQuaternion?.asArray()??[])].every(Number.isFinite))
      }
   }
   assert.ok(scene.meshes.length>20)

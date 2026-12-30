@@ -7,154 +7,314 @@ import {Vector3} from '@babylonjs/core/Maths/math.vector'
 import {TransformNode} from '@babylonjs/core/Meshes/transformNode'
 
 type P=[number,number,number]
+type Ring=[number,number,number,number,number]
+type Track=[number,number][]
 const {sin,cos,PI}=Math
-const bark=0x683e29,wood=0x996239,heart=0x362627,moss=0x516537,leaf=0x879546,gilt=0xd7943e,ivory=0xffe9ac,coal=0x211d26
+const bark=0x594331,shadowBark=0x3b302b,grain=0x98774b,cedar=0x786042,pale=0xbc9a64,moss=0x53673b,lichen=0x88a45a,fern=0x748d45,coal=0x27252a,ivory=0xffedbb,gold=0xcc9c54
 const smooth=(x:number)=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)}
+function curve(t:number,keys:Track){
+ if(t<=keys[0]![0])return keys[0]![1]
+ for(let i=1;i<keys.length;i++){const [b,y]=keys[i]!,[a,x]=keys[i-1]!;if(t<=b)return x+(y-x)*smooth((t-a)/(b-a))}
+ return keys.at(-1)![1]
+}
+const pulse=(t:number,a=.33,b=.55,c=.92)=>curve(t,[[0,0],[a,1],[b,1],[c,0],[1,0]])
 
-/** Original Eldergrove stag. One baked facet batch per moving part and material. */
+/**
+ * Original faceted wood sculpture: continuous elliptical cross-sections rather
+ * than overlapping scaled cones, tapered grain relief, joint collars, mask,
+ * cloven hooves, branching crown and phase grafts. Geometry is baked once, one
+ * vertex-coloured mesh per articulated part and material. No external assets.
+ */
 export function beast(scene:Scene){
  const root=new TransformNode('Ancient Forest Beast',scene)
  function joint(parent:TransformNode,name:string,x=0,y=0,z=0){
   const j=new TransformNode(name,scene);j.parent=parent;j.position.set(x,y,z);return j
  }
- const frame=joint(root,'Crown of autumn'),body=joint(frame,'Withers',0,4.15)
- const neck=joint(body,'Mane',0,.3,1.92),head=joint(neck,'Stag mask',0,2.35,1.12)
- const horns=joint(head,'Royal antlers',0,.5,-.12),tail=joint(body,'Fern tail',0,.3,-2.35)
- const timber=new StandardMaterial('Split cedar',scene),sap=new StandardMaterial('Honeyfire',scene)
- timber.specularColor=new Color3(.07,.045,.02)
- sap.disableLighting=true;sap.emissiveColor=new Color3(1,.63,.19)
+ const frame=joint(root,'Living root frame'),body=joint(frame,'Cedar heartwood',0,4.02)
+ const neck=joint(body,'Briar mane',0,.35,1.85),head=joint(neck,'Votive mask',0,2.35,1.18)
+ const horns=joint(head,'Crown of the elder grove',0,.6,-.1)
+ const phase2=joint(horns,'Second crown graft'),phase3=joint(horns,'Third crown graft')
+ const tail=joint(body,'Trailing root',0,.16,-2.74)
+ const timber=new StandardMaterial('Weathered heartwood',scene),sap=new StandardMaterial('Sunlit sap channels',scene)
+ timber.diffuseColor=new Color3(.98,.98,.94);timber.specularColor=new Color3(.1,.075,.045);timber.specularPower=12
+ timber.backFaceCulling=false;sap.backFaceCulling=false;sap.disableLighting=true;sap.emissiveColor=new Color3(1,.66,.22)
  const batches=new Map<TransformNode,Map<StandardMaterial,{p:number[],i:number[],c:number[]}>>()
- function piece(parent:TransformNode,a:P,b:P,r:number,s:number,color:number,lit=false,shape:P=[1,1,1],sides=7){
-  if(!batches.has(parent))batches.set(parent,new Map())
-  const map=batches.get(parent)!,material=lit?sap:timber
-  if(!map.has(material))map.set(material,{p:[],i:[],c:[]})
-  const {p,i,c}=map.get(material)!
-  const A=Vector3.FromArray(a),B=Vector3.FromArray(b),axis=B.subtract(A).normalize()
-  const u=Vector3.Cross(axis,Math.abs(axis.y)>.92?Vector3.Right():Vector3.Up()).normalize(),v=Vector3.Cross(axis,u)
-  function edge(o:Vector3,k:number,size:number){
-   const angle=2*PI*(k%sides)/sides
-   return o.add(u.scale(cos(angle)*size).add(v.scale(sin(angle)*size)).multiplyByFloats(...shape))
+ let seed=84
+ function rand(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
+ function bucket(j:TransformNode,lit:boolean){
+  const m=lit?sap:timber
+  if(!batches.has(j))batches.set(j,new Map())
+  const batch=batches.get(j)!
+  if(!batch.has(m))batch.set(m,{p:[],i:[],c:[]})
+  return batch.get(m)!
+ }
+ // A continuous, closed mesh with a stable, local elliptical cross-section.
+ function loft(j:TransformNode,rings:Ring[],color:number,sides=10,lit=false,rough=.085){
+  const {p,i,c}=bucket(j,lit),rows:Vector3[][]=[],centres=rings.map(r=>Vector3.FromArray(r.slice(0,3)))
+  const grainStrip=Array.from({length:sides},()=>.84+rand()*.23)
+  for(let k=0;k<rings.length;k++){
+   const centre=centres[k]!,r=rings[k]!,t=centres[Math.min(rings.length-1,k+1)]!.subtract(centres[Math.max(0,k-1)]!).normalize()
+   const ref=Math.abs(t.x)>.87?Vector3.Up():Vector3.Right()
+   const u=ref.subtract(t.scale(Vector3.Dot(ref,t))).normalize(),v=Vector3.Cross(t,u).normalize()
+   rows.push(Array.from({length:sides},(_,n)=>{
+    const a=2*PI*n/sides,q=1+rough*(sin(n*3.7+k*.86))
+    return centre.add(u.scale(Math.max(.001,r[3])*cos(a)*q)).add(v.scale(Math.max(.001,r[4])*sin(a)*q))
+   }))
   }
-  function tri(x:Vector3,y:Vector3,z:Vector3,f:number){
-   const n=p.length/3
-   p.push(...x.asArray(),...y.asArray(),...z.asArray())
-   i.push(n,n+2,n+1)
-   for(let k=0;k<3;k++)c.push((color>>16)*f/255,((color>>8)&255)*f/255,(color&255)*f/255,1)
+  const add=(pts:Vector3[],indices:number[],tone:number)=>{
+   const off=p.length/3
+   for(const v of pts){p.push(v.x,v.y,v.z);c.push((color>>16)*tone/255,((color>>8)&255)*tone/255,(color&255)*tone/255,1)}
+   i.push(...indices.map(n=>n+off))
   }
-  for(let k=0;k<sides;k++){
-   const l=edge(A,k,r),h=edge(A,k+1,r),q=edge(B,k,s),w=edge(B,k+1,s)
-   const shade=.76+.22*cos(k*2.25)
-   if(r){tri(l,h,q,shade);tri(A,h,l,.8)}
-   if(s){tri(q,h,w,shade);tri(B,q,w,.95)}
+  for(let k=1;k<rows.length;k++)for(let n=0;n<sides;n++){
+   const next=(n+1)%sides,prev=rows[k-1]!,row=rows[k]!
+   add([prev[n]!,prev[next]!,row[n]!,row[next]!],[0,2,1,1,2,3],grainStrip[n]!*(.94+.07*rand()))
+  }
+  for(let n=0;n<sides;n++){
+   const next=(n+1)%sides,last=rows.length-1
+   add([centres[0]!,rows[0]![n]!,rows[0]![next]!],[0,1,2],.83)
+   add([centres[last]!,rows[last]![n]!,rows[last]![next]!],[0,2,1],.98)
   }
  }
- function bud(j:TransformNode,x:number,y:number,z:number,w:number,h:number,d:number,color:number,lit=false){
-  piece(j,[x,y-h,z],[x,y-h*.13,z],0,1,color,lit,[w,1,d])
-  piece(j,[x,y-h*.13,z],[x,y+h*.46,z],1,.88,color,lit,[w,1,d])
-  piece(j,[x,y+h*.46,z],[x,y+h,z],.88,0,color,lit,[w,1,d])
+ function pod(j:TransformNode,x:number,y:number,z:number,w:number,h:number,d:number,color:number,lit=false,sides=10){
+  loft(j,[[x,y-h,z,.003,.003],[x,y-h*.6,z,w*.72,d*.69],[x,y+.05*h,z,w,d],[x,y+h*.65,z,w*.72,d*.74],[x,y+h,z,.003,.003]],color,sides,lit)
  }
- function branch(j:TransformNode,points:P[],r:number,color:number,lit=false){
-  for(let k=1;k<points.length;k++)piece(j,points[k-1]!,points[k]!,r*(1-(k-1)/(points.length-1)),r*(1-k/(points.length-1)),color,lit,[1,1,1],5)
+ function branch(j:TransformNode,points:P[],radius:number,color:number,lit=false,sides=6,tip=.002){
+  const n=points.length-1
+  loft(j,points.map(([x,y,z],i)=>{const r=radius*(1-i/n)**.78+tip*(i/n);return [x,y,z,r,r] as Ring}),color,sides,lit,.13)
  }
- bud(body,0,.15,0,1.12,1.28,3.14,bark)
- bud(body,0,.03,1.54,1.32,1.68,1.49,heart)
- bud(body,0,.01,-1.73,1.17,1.32,1.33,bark)
- piece(neck,[0,-.3,-.23],[0,2.47,1.15],1.28,.65,bark)
- bud(head,0,.04,.18,.76,.94,1.04,wood)
- piece(head,[0,0,.42],[0,-.52,1.71],.69,.38,bark)
- bud(head,0,-.48,1.66,.43,.33,.39,coal)
- bud(head,0,-.71,1.12,.4,.28,.72,heart)
- bud(head,0,.49,.98,.17,.54,.13,ivory,true)
- branch(tail,[[0,0,0],[0,-.05,-.69],[0,-1.13,-1.18],[0,-1.5,-1.02]],.46,moss)
- const legs:{hip:TransformNode,knee:TransformNode,hoof:TransformNode,sign:number,front:number}[]=[]
- for(const sign of [-1,1]){
-  for(const front of [-1,1]){
-   const hip=joint(frame,'Shoulder',sign*.87,4.15,front*1.8)
-   const knee=joint(hip,'Hock',0,-2.04,0),hoof=joint(knee,'Cloven hoof',0,-2.04,0)
-   legs.push({hip,knee,hoof,sign,front})
-   bud(hip,0,-.31,0,.69,1.41,.85,front>0?wood:bark)
-   piece(hip,[0,-.38,0],[0,-2.04,0],.63,.32,bark)
-   branch(hip,[[sign*.3,.88,.42],[sign*.69,-.3,.22],[sign*.34,-1.8,-.1]],.25,wood)
-   bud(knee,0,.02,0,.42,.48,.44,wood)
-   piece(knee,[0,0,0],[0,-2.07,0],.29,.23,heart)
-   piece(knee,[0,-1.42,0],[0,-1.82,0],.32,.36,gilt)
-   piece(knee,[0,-1.54,0],[0,-1.63,0],.345,.36,ivory,true)
-   for(const side of [-1,1])piece(hoof,[.14*side,.21,0],[.22*side,-.38,.16],.2,.31,coal,false,[.82,1,1.6])
+ // Small angular leaves use a ridge rather than globular tufts.
+ function leaf(j:TransformNode,a:P,b:P,w:number,color:number){
+  const {p,i,c}=bucket(j,false),A=Vector3.FromArray(a),B=Vector3.FromArray(b),d=B.subtract(A)
+  const side=Vector3.Cross(d,Math.abs(d.z)>.5?Vector3.Up():Vector3.Forward()).normalize().scale(w)
+  const mid=A.add(d.scale(.43)),crest=mid.add(Vector3.Up().scale(w*.39)),off=p.length/3
+  for(const [v,k] of [[A,.7],[mid.add(side),.92],[B,1.15],[mid.subtract(side),.86],[crest,1.04]] as [Vector3,number][]){p.push(...v.asArray());c.push((color>>16)*k/255,((color>>8)&255)*k/255,(color&255)*k/255,1)}
+  i.push(off,off+1,off+4,off+1,off+2,off+4,off+2,off+3,off+4,off+3,off,off+4)
+ }
+ function sprig(j:TransformNode,x:number,y:number,z:number,s:number,dir=1){
+  const tip:P=[x+dir*.3*s,y+.75*s,z-.4*s]
+  branch(j,[[x,y,z],[x+dir*.08*s,y+.38*s,z-.16*s],tip],.045*s,moss)
+  for(let n=0;n<4;n++)for(const k of [-1,1]){
+   const a=.15+.18*n,px=x+dir*.3*s*a,py=y+.75*s*a,pz=z-.4*s*a
+   leaf(j,[px,py,pz],[px+k*(.45-.06*n)*s,py+.27*s,pz-.18*s],(.12-.012*n)*s,n%2?lichen:fern)
   }
+ }
+ // Tapered torso with real chest, loin and haunch volumes.
+ loft(body,[[0,.08,-3.08,.03,.03],[0,.08,-2.77,.82,.98],[0,.03,-2.16,1.24,1.22],[0,-.03,-1.45,1.12,1.03],[0,-.16,-.63,.88,.91],[0,-.17,.33,1.18,1.21],[0,-.03,1.22,1.42,1.45],[0,.1,1.86,1.37,1.53],[0,.23,2.42,.78,.88],[0,.29,2.69,.045,.045]],bark,14)
+ loft(neck,[[0,-.5,-.45,.76,.87],[0,.07,-.15,1.13,1.09],[0,.66,.14,.95,1.03],[0,1.34,.55,.75,.77],[0,1.97,.86,.55,.58],[0,2.41,1.16,.48,.49]],cedar,12)
+ // Wooden keel, split layers and layered back plates stay on the fitted body.
+ loft(body,[[0,-.42,-2.42,.28,.34],[0,-.91,-1.65,.45,.48],[0,-1,-.15,.55,.42],[0,-1.17,1.1,.7,.51],[0,-.57,2.31,.4,.31]],shadowBark,10)
+ for(let k=0;k<11;k++){
+  const z=-2.45+k*.43,h=z<-.9?1.1+.14*sin(k):1.03+.4*smooth((z+.7)/2.1)
+  pod(body,0,h,z,.41+.05*sin(k),.2+.06*sin(k*2),.39,k%3===1?grain:cedar)
+  const peak=h+.22+.1*sin(k*4.1)
+  branch(body,[[0,h,z],[.12,peak,z-.13],[-.09,peak+.12,z-.32]],.15,pale)
+  if(k%2===0)sprig(body,0,h+.12,z,.78,k%4===0?1:-1)
+ }
+ for(const s of [-1,1]){
+  // The rib plates sweep around the heartwood, not through the belly.
   for(let k=0;k<8;k++){
-   const z=2.27-.61*k,h=1.22+.17*cos(k*1.2)
-   branch(body,[[sign*.2,h,z],[sign*1.09,h*.64,z+.27],[sign*1.22,-.14,z],[sign*.81,-.98,z-.37]],.24,k%2?wood:bark)
-   bud(body,sign*.64,h-.2,z,.53,.4,.72,k%3?moss:leaf)
-   if(k%2===0)branch(body,[[sign*1.26,.68,z+.27],[sign*1.35,.01,z],[sign*1.04,-.86,z-.18]],.065,ivory,true)
+   const z=-1.6+k*.49,wide=z<-.8?1.05:.95+.46*smooth((z+.8)/2.2),h=z<-.8?1.08:1.06+.38*smooth((z+.8)/2.2)
+   branch(body,[[s*.18,h*.91,z],[s*wide*.67,h*.71,z-.07],[s*(wide+.06),h*.12,z-.21],[s*wide*.86,-h*.66,z-.55],[s*.36,-h*.9,z-.68]],.145,k%3===0?grain:cedar)
+   branch(body,[[s*wide*.66,h*.72,z-.04],[s*(wide+.105),h*.17,z-.18],[s*wide*.89,-h*.55,z-.47]],.035,k%2?shadowBark:pale)
+   if(k%3===0)branch(body,[[s*(wide+.132),h*.23,z-.17],[s*wide*.96,-h*.19,z-.28],[s*wide*.83,-h*.55,z-.48]],.028,gold,true,5)
   }
-  for(let k=0;k<5;k++){
-   const y=k*.48
-   branch(neck,[[sign*(.94-k*.08),y,y*.5],[sign*(1.17-k*.09),y-.43,y*.5-.61],[sign*.68,y-.87,y*.5-1.24]],.44,k%2?wood:heart)
-   branch(neck,[[sign*.33,y,y*.45+.8],[sign*.7,y-.5,y*.45+.91],[sign*.2,y-1.25,y*.45+1.09]],.36,k%2?bark:wood)
+  // Chest root strands and visible grain in the keel open toward the front.
+  for(let k=0;k<3;k++){
+   const dx=.23+k*.24
+   branch(body,[[s*dx,.76,2.25],[s*(dx+.1),.28,2.57],[s*(dx+.06),-.21,2.51],[s*dx*.74,-.73,2.08],[s*dx*.56,-1.12,1.49]],.105, k%2?grain:cedar)
   }
-  branch(head,[[sign*.39,.36,-.05],[sign*1.14,.57,-.31],[sign*1.54,.92,-.69]],.33,bark)
-  bud(head,sign*.46,.04,.85,.31,.18,.17,coal)
-  bud(head,sign*.48,.04,.96,.2,.086,.11,ivory,true)
-  branch(head,[[sign*.18,.16,1.1],[sign*.59,.34,.89],[sign*.87,.51,.21]],.16,gilt)
-  const crown=(points:P[],r:number,light=false)=>branch(horns,points.map(([x,y,z])=>[x*sign,y,z]),r,light?ivory:gilt,light)
-  crown([[.39,0,0],[.78,.89,-.4],[1.92,1.37,-.62],[3.3,1.88,-.71],[4.33,2.76,-.3],[5.06,4,.18]],.39)
-  crown([[.72,.79,-.36],[1.09,1.84,-.21],[.86,3.1,.16],[1.22,4.46,.6]],.25)
-  crown([[1.87,1.35,-.56],[2.36,2.55,-.46],[2.27,3.84,-.2],[2.9,4.91,.27]],.24)
-  crown([[3.21,1.82,-.71],[3.61,3,-1.1],[3.51,4.22,-.88]],.17)
-  for(const [x,y,z] of [[.9,2.78,.12],[2.31,3.59,-.23],[3.63,2.95,-1],[4.21,2.65,-.3]] as P[]){
-   crown([[x,y,z],[x+.53,y+.45,z+.1],[x+.75,y+1.14,z+.42]],.116,true)
-   crown([[x,y,z],[x-.52,y+.56,z+.17],[x-.68,y+.98,z+.47]],.105,true)
+  // Long branching grain on haunches and flank.
+  for(let n=0;n<5;n++){
+   const y=-.68+n*.25
+   branch(body,[[s*.71,y,-2.76],[s*1.23,y+.12,-2.25],[s*1.18,y+.02,-1.68],[s*.88,y-.12,-.92]],.062,n%2?grain:shadowBark)
   }
-  crown([[.44,.08,.32],[.8,.94,-.09],[1.95,1.45,-.41],[3.28,1.95,-.59],[4.4,2.83,-.21]],.084,true)
-  for(let i=0;i<4;i++)bud(horns,sign*(1.6+i*.62),1.04+i*.24,-.52,.09,.34,.09,ivory,true)
+  // Shoulder roots and overhanging lichen divide the leg articulation naturally.
+  pod(body,s*.88,.79,1.48,.59,.78,.79,cedar)
+  branch(body,[[s*.34,1.42,1.57],[s*1.08,1.13,1.75],[s*1.47,.34,1.82],[s*1.15,-.45,2.04]],.18,grain)
+  for(let k=0;k<4;k++)sprig(body,s*(.66+.13*k),.85+.12*sin(k),-2.11+k*.39,.6+.18*rand(),s)
+  // Long interlocking mane blades, wrapping the neck in longitudinal grain.
+  for(let k=0;k<6;k++){
+   const y=.07+.33*k,z=.34+.15*k,w=1-.086*k
+   branch(neck,[[s*.26,y+.22,z+.48],[s*w,y+.23,z+.24],[s*(w+.12),y-.14,z-.52],[s*(w+.18),y-.58,z-.92]],.22,k%3===0?grain:shadowBark)
+   branch(neck,[[s*w*.68,y+.22,z+.53],[s*(w+.1),y-.04,z+.1],[s*(w+.1),y-.33,z-.41]],.07,pale)
+  }
+  branch(neck,[[s*.31,-.24,.84],[s*.58,.32,.94],[s*.65,1.02,1.1],[s*.41,1.85,1.29]],.07,gold,true)
+  sprig(neck,s*.86,.72,-.67,.9,s)
  }
+ // A stag-like mask: elongated snout, brow, eye recesses, sculpted jaw and ears.
+ loft(head,[[0,.18,-.61,.32,.45],[0,.21,-.31,.69,.71],[0,.08,.25,.75,.73],[0,-.16,.8,.56,.5],[0,-.38,1.32,.36,.34],[0,-.46,1.64,.27,.24],[0,-.46,1.79,.035,.04]],cedar,12)
+ loft(head,[[0,-.45,-.09,.48,.22],[0,-.68,.57,.45,.23],[0,-.7,1.19,.27,.17],[0,-.61,1.71,.25,.1]],shadowBark,10)
+ pod(head,0,-.41,1.68,.36,.24,.25,coal)
+ // central forehead plate with narrow luminous channel
+ loft(head,[[0,.51,-.25,.12,.16],[0,.77,.21,.26,.18],[0,.6,.75,.22,.12],[0,.1,1.26,.10,.06],[0,-.12,1.47,.015,.015]],pale,8)
+ branch(head,[[0,.78,.22],[0,.62,.75],[0,.13,1.29]],.045,ivory,true,6)
+ for(const s of [-1,1]){
+  // Eyes positioned on the outside of the head, under the raised angular brow.
+  pod(head,s*.636,.12,.58,.14,.23,.29,coal)
+  loft(head,[[s*.742,.17,.48,.006,.006],[s*.758,.15,.56,.045,.066],[s*.757,.13,.71,.043,.064],[s*.70,.1,.81,.004,.004]],ivory,8,true)
+  branch(head,[[s*.26,.61,.67],[s*.55,.43,.85],[s*.76,.33,.54],[s*.52,.47,-.06]],.13,pale)
+  branch(head,[[s*.74,.02,.49],[s*.62,-.19,.87],[s*.31,-.37,1.44]],.11,grain)
+  branch(head,[[s*.59,-.15,-.31],[s*.49,-.53,.08],[s*.33,-.6,.69]],.12,shadowBark)
+  loft(head,[[s*.47,.28,-.35,.25,.25],[s*.88,.39,-.47,.38,.16],[s*1.23,.64,-.66,.26,.12],[s*1.62,.89,-.89,.001,.001]],shadowBark,8)
+  leaf(head,[s*.8,.44,-.52],[s*1.49,.83,-.82],.23,grain)
+  branch(head,[[s*.36,.7,-.18],[s*.56,.88,-.24],[s*.72,1.14,-.38]],.2,cedar)
+  // Majestic wide crown, with curved main beams and secondary crooked tines.
+  const mirror=(q:P[])=>q.map(([x,y,z])=>[s*x,y,z] as P)
+  const crown=(j:TransformNode,pts:P[],r:number,c=gold,lit=false)=>branch(j,mirror(pts),r,c,lit,9)
+  const beam:P[]=[[.42,0,0],[.72,.6,-.22],[1.13,1.15,-.56],[1.95,1.52,-.73],[2.86,1.75,-.82],[3.76,2.34,-.74],[4.47,3.24,-.47],[4.82,4.17,.04],[4.74,4.91,.39]]
+  crown(horns,beam,.43,pale)
+  crown(horns,[[.45,.08,.26],[.77,.66,.03],[1.17,1.24,-.29],[1.94,1.67,-.47],[2.84,1.88,-.58],[3.71,2.48,-.55],[4.38,3.34,-.32]],.065,grain)
+  const tines:[P[],number][]=[
+   [[[.72,.63,-.23],[.77,1.42,-.13],[.9,2.3,.23],[.73,3.13,.67],[.44,3.7,.92]],.27],
+   [[[1.22,1.18,-.49],[1.6,2.0,-.65],[1.7,2.86,-.34],[1.52,3.75,.11],[1.83,4.69,.48]],.28],
+   [[[1.96,1.51,-.7],[2.33,2.17,-1],[2.62,3.01,-1.08],[2.51,3.78,-.8],[2.86,4.48,-.59]],.25],
+   [[[2.87,1.74,-.76],[3.11,2.67,-.33],[3.02,3.54,.02],[3.3,4.3,.42],[3.76,4.84,.66]],.24],
+   [[[3.76,2.34,-.71],[4.07,2.98,-1.17],[4.13,3.72,-1.29],[4.54,4.39,-1.12]],.19],
+   [[[1.65,2.69,-.36],[1.08,3.03,-.41],[.93,3.61,-.11]],.14],
+   [[[2.59,3.12,-.98],[2.03,3.61,-1.18],[1.99,4.12,-.96]],.135],
+   [[[3.1,3.46,.04],[2.71,4.01,.43],[2.68,4.63,.67]],.14],
+   [[[4.41,3.2,-.45],[4.96,3.72,-.58],[5.23,4.22,-.29]],.15],
+  ]
+  for(const [q,r] of tines)crown(horns,q,r,pale)
+  // Fine sap channels follow the main beam's taper; they never float below it.
+  crown(horns,[[.48,.11,.31],[.77,.66,.11],[1.18,1.20,-.26],[1.99,1.56,-.47],[2.9,1.79,-.60],[3.78,2.38,-.55],[4.48,3.28,-.33]],.032,gold,true)
+  // Crown overgrowth and bright phase-specific shoots.
+  crown(phase2,[[1.13,1.16,-.57],[1.2,1.81,-1.2],[1.05,2.72,-1.65],[.7,3.66,-1.66]],.21,cedar)
+  crown(phase2,[[2.86,1.77,-.8],[3.48,2.41,-1.72],[4.01,3.17,-1.94],[4.62,3.66,-1.81]],.24,grain)
+  crown(phase2,[[1.35,1.41,-.09],[1.43,2.18,.43],[1.22,3.02,.96],[1.5,3.58,1.23]],.12,ivory,true)
+  crown(phase3,[[.65,.57,-.18],[.96,1.65,.18],[.69,2.9,.71],[.34,4.09,1.1],[.26,4.81,1.55]],.17,ivory,true)
+  crown(phase3,[[3.76,2.35,-.68],[4.58,2.63,-1.48],[5.31,3.23,-1.57],[5.67,4.02,-1.13],[5.88,4.78,-.58]],.2,pale)
+  for(let i=0;i<4;i++)leaf(phase2,[s*(1.2+i*.56),1.55+i*.2,-.65],[s*(1.6+i*.59),1.98+i*.18,-1.05],.16,fern)
+ }
+ // A tufted articulated tail with a woody taper and leaf fringe.
+ branch(tail,[[0,0,0],[0,-.23,-.62],[0,-.68,-1.16],[0,-1.42,-1.43]],.3,shadowBark)
+ for(let i=0;i<4;i++)for(const s of [-1,1])leaf(tail,[0,-.5-i*.23,-.9-i*.1],[s*.48,-.87-i*.21,-1.25-i*.11],.18,i%2?moss:fern)
+ // Leg joints are independently posed with two-bone inverse kinematics, and
+ // interlocking carved root collars conceal pivots in every stance.
+ const L1=2.02,L2=2.06
+ const legs:{hip:TransformNode,knee:TransformNode,hoof:TransformNode,sign:number,front:number,x:number,z:number}[]=[]
+ for(const sign of [-1,1])for(const front of [-1,1]){
+  const x=sign*(front>0?1.02:.91),z=front>0?1.7:-2.03
+  const hip=joint(frame,front>0?'Foreleg · shoulder':'Haunch · hip',x,4.02,z)
+  const knee=joint(hip,front>0?'Carpal joint':'Hock',0,-L1,0),hoof=joint(knee,'Split hoof',0,-L2)
+  legs.push({hip,knee,hoof,sign,front,x,z})
+  loft(hip,[[0,.65,0,.46,.60],[0,.19,0,.69,.86],[0,-.34,front*.11,.63,.65],[0,-.93,front*.11,.48,.48],[0,-1.53,0,.31,.34],[0,-2.01,0,.34,.36]],front>0?cedar:bark,12)
+  // curved root wrap following the shoulder/haunch into the narrow lower bone
+  for(let j=0;j<4;j++){
+   const angle=j/4*PI*2,dx=cos(angle),dz=sin(angle)
+   branch(hip,[[dx*.45,.49,dz*.61],[dx*.71,-.16,dz*.75],[dx*.51,-.83,dz*.56],[dx*.31,-1.63,dz*.37],[dx*.31,-1.98,dz*.36]],.095,j%2?grain:shadowBark)
+  }
+  pod(knee,0,.02,0,.40,.47,.44,grain)
+  loft(knee,[[0,.31,0,.32,.4],[0,-.12,.04,.38,.38],[0,-.65,.06,.28,.28],[0,-1.23,-.03,.21,.23],[0,-1.76,0,.27,.28],[0,-2.07,0,.28,.28]],shadowBark,10)
+  for(let j=0;j<3;j++){
+   const a=j*PI*2/3,xx=cos(a),zz=sin(a)
+   branch(knee,[[xx*.3,.17,zz*.3],[xx*.34,-.28,zz*.33],[xx*.23,-1.37,zz*.24],[xx*.3,-1.88,zz*.29]],.06,j===0?grain:cedar)
+  }
+  branch(knee,[[sign*.34,-.27,.07],[sign*.26,-.88,.1],[sign*.23,-1.37,.06]],.03,ivory,true,5)
+  pod(hoof,0,.17,0,.31,.34,.33,bark)
+  // Both toes are closed trapezoidal lofts, not floating cones.
+  for(const s of [-1,1])loft(hoof,[[s*.13,.29,.04,.11,.21],[s*.16,.08,.05,.16,.32],[s*.17,-.15,.16,.19,.42],[s*.17,-.25,.19,.19,.39]],coal,8)
+  branch(hoof,[[sign*.23,.18,-.16],[sign*.35,-.05,-.02],[sign*.33,-.22,.12]],.07,pale)
+ }
+ // Batches contain only model data. Material count remains two, with no extra
+ // lights or per-frame mesh creation. Keep the matte pixel-friendly silhouette.
  for(const [parent,map] of batches)for(const [material,data] of map){
-  const mesh=new Mesh('Cedar · '+parent.name,scene),d=new VertexData()
-  d.positions=data.p;d.colors=data.c;d.indices=data.i;d.normals=[]
-  VertexData.ComputeNormals(data.p,data.i,d.normals);d.applyToMesh(mesh)
-  mesh.parent=parent;mesh.material=material;mesh.isPickable=false
+  const mesh=new Mesh('Heartwood · '+parent.name,scene),d=new VertexData()
+  const normals:number[]=[]
+  VertexData.ComputeNormals(data.p,data.i,normals)
+  d.positions=data.p;d.colors=data.c;d.indices=data.i;d.normals=normals;d.applyToMesh(mesh)
+  mesh.parent=parent;mesh.material=material;mesh.isPickable=false;mesh.receiveShadows=true
  }
  batches.clear()
+
  let gait=0,last=0,pace=0
  function pose(move:string,t:number,phase:number,time:number,walking:boolean){
   const dt=Math.max(0,Math.min(.1,time-last));last=time
-  const gallop=move==='charge'
-  pace+=((walking||gallop?1:0)-pace)*(1-Math.exp(-12*dt))
-  gait+=dt*(gallop?12:phase===1?5:7)
-  const rise=smooth(t/.55),release=1-smooth((t-.55)/.45),pulse=rise*release
-  const growth=phase-1-(phase>1&&move==='transform'?1-rise:0)
-  const bow=move==='charge'||move==='stuck'?1:move==='tremor'||move==='leap'?smooth((t-.35)/.2):0
-  const ritual=['transform','ascend','wrath','tempest','roots','wisps','resonance'].includes(move)
-  const death=move==='defeat'?smooth(t):0
-  const rear=ritual?pulse:move==='tremor'?sin(PI*Math.min(1,t/.53)):0
-  const leap=move==='leap'?sin(PI*smooth((t-.1)/.45)):0
-  const breath=sin(time*1.78),floating=Math.max(0,growth-1)*(.34+.25*breath)
-  frame.scaling.setAll(1+growth*.058)
-  frame.position.y=floating+leap*3.8+(move==='ascend'?pulse*2:0)-death*2.2
-  frame.rotation.z=death*1.22
-  const bob=.06*breath+.12*sin(gait*2)*pace
-  body.position.y=4.15+bob
-  body.rotation.x=.18*bow*release-.35*rear+.014*breath
-  neck.rotation.x=bow*release*.68-.39*rear+.06*sin(gait)*pace+.03*breath
-  neck.rotation.y=move==='antlers'?sin((rise-.5)*PI)*release*1.3:.055*sin(time)
-  head.rotation.x=.16+.35*bow*release-.26*rear+.06*sin(time*2)
-  if(move==='stuck')head.rotation.z=.13*sin(time*15)*release
-  else head.rotation.z=.025*cos(time*1.7)
-  tail.rotation.y=.32*sin(time*3.2)
-  horns.scaling.set(1+growth*.18,1+growth*.1,1+growth*.12)
-  sap.emissiveColor.set(1.23+growth*.38,.62+growth*.23+.2*pulse,.21+growth*.23)
-  timber.diffuseColor.set(.8+.1*growth,.82+.04*growth,.82-.08*growth)
-  for(const {hip,knee,hoof,sign,front} of legs){
-   const cycle=gait+(front*sign<0?PI:0)+(gallop?sign*.6:0)
-   const stride=sin(cycle)*pace*(gallop?1.38:.84)
-   const lift=Math.max(0,cos(cycle))*pace*.64+leap*.62
-   const anchor=4.15+bob-.54*front*rear
-   hip.position.y=anchor
-   const drop=anchor-.38-lift-(front>0?rear*1.05:0)
-   const bend=front*Math.acos(Math.min(1,Math.hypot(drop,stride)/4.08))
-   hip.rotation.x=bend-Math.atan2(stride,drop)
-   knee.rotation.x=-bend*2
-   hoof.rotation.x=-hip.rotation.x-knee.rotation.x+lift*.3
+  const rush=move==='charge'&&t>=.28&&t<.56
+  pace+=((walking||rush?1:0)-pace)*(1-Math.exp(-15*dt))
+  gait+=dt*(rush?14:4.8+phase*.65)
+  const breath=sin(time*1.86),growth=phase-1-(phase>1&&move==='transform'?1-smooth(t/.8):0)
+  let lift=.025*breath,bodyDrop=0,pitch=0,neckPitch=0,headPitch=0,neckYaw=0,neckRoll=0,frontLift=0,frontReach=0,tailWhip=0
+  const attack=curve(t,[[0,0],[.28,.5],[.42,1],[.55,.8],[.76,.23],[1,0]])
+  // Anticipation holds, then impact lands at exactly the combat hit marker
+  // (.55); recovery takes visibly longer than the downswing.
+  switch(move){
+   case 'emerge':{const e=curve(t,[[0,1],[.1,1],[.84,0],[1,0]]);bodyDrop=-1.1*e;pitch=.28*e;neckPitch=.53*e;headPitch=.29*e;break}
+   case 'charge':{
+    const coil=curve(t,[[0,0],[.21,1],[.28,1],[.42,.35],[.55,.48],[.62,1],[.86,.32],[1,0]])
+    bodyDrop=-.6*coil;pitch=.10*coil;neckPitch=.74*coil;headPitch=.27*coil
+    frontReach=curve(t,[[0,0],[.27,-.28],[.39,.45],[.55,.12],[.8,0],[1,0]])
+    tailWhip=.48*coil;break
+   }
+   case 'antlers':{
+    neckYaw=curve(t,[[0,0],[.28,-.85],[.42,-1.04],[.55,1.16],[.64,.84],[1,0]])
+    neckRoll=neckYaw*.12;bodyDrop=-.29*attack;pitch=.13*attack;neckPitch=.42*attack;tailWhip=-neckYaw*.5;break
+   }
+   case 'tremor':{
+    const rear=curve(t,[[0,0],[.28,.83],[.4,1],[.47,.96],[.55,0],[1,0]])
+    const crush=curve(t,[[0,0],[.47,0],[.55,1],[.65,.92],[.9,.1],[1,0]])
+    pitch=-.51*rear+.18*crush;bodyDrop=.30*rear-.59*crush
+    neckPitch=-.14*rear+.52*crush;headPitch=-.15*rear+.23*crush;frontLift=1.6*rear;frontReach=.68*rear+.29*crush;break
+   }
+   case 'leap':{
+    const crouch=curve(t,[[0,0],[.23,1],[.28,.55],[.34,0],[.52,0],[.55,1],[.67,.82],[.94,0],[1,0]])
+    lift=t>=.28&&t<=.55?2.9*sin(PI*(t-.28)/.27):0
+    pitch=curve(t,[[0,0],[.23,.09],[.30,-.28],[.44,-.13],[.55,.18],[.73,.06],[1,0]])
+    bodyDrop=-.63*crouch;frontLift=.66*Math.max(0,lift)/2.9;frontReach=.51*Math.max(0,lift)/2.9;neckPitch=.45*crouch-.16*Math.max(0,lift)/2.9;break
+   }
+   case 'roots':{bodyDrop=-.37*attack;neckPitch=.74*attack;headPitch=.25*attack;frontLift=.3*pulse(t,.32,.42,.55);break}
+   case 'resonance':{neckPitch=-.23*attack-.3*pulse(t,.29,.55,.88);headPitch=-.24*attack;pitch=-.1*attack;tailWhip=.4*attack;break}
+   case 'wisps':{neckYaw=.48*sin(t*PI*2)*attack;neckPitch=-.18*attack;headPitch=-.23*attack;bodyDrop=.13*attack;break}
+   case 'tempest':{neckYaw=sin(t*PI*2)*.7*attack;neckRoll=.24*attack;neckPitch=-.37*attack;pitch=-.12*attack;frontLift=.35*attack;tailWhip=-.5*attack;break}
+   case 'ascend':{const p=pulse(t,.23,.55,.96);lift=2.4*p;pitch=-.18*p;neckPitch=-.48*p;headPitch=-.35*p;frontLift=.68*p;tailWhip=.4*p;break}
+   case 'wrath':{
+    const p=curve(t,[[0,0],[.34,1],[.46,1],[.55,0],[1,0]])
+    const slam=curve(t,[[0,0],[.46,0],[.55,1],[.7,.7],[1,0]])
+    lift=.75*p;bodyDrop=.3*p-.45*slam;pitch=-.37*p+.16*slam;neckPitch=-.47*p+.55*slam
+    headPitch=-.38*p+.21*slam;frontLift=1.35*p;frontReach=.52*p;tailWhip=.46*p;break
+   }
+   case 'stuck':{const p=curve(t,[[0,.92],[.2,1],[.58,.86],[.83,.25],[1,0]]);bodyDrop=-.6*p;pitch=.14*p;neckPitch=.8*p;headPitch=.16*p;neckYaw=.075*sin(time*13)*p;neckRoll=.05*sin(time*16)*p;break}
+   case 'transform':{const p=pulse(t,.33,.55,.94);bodyDrop=.12*p;lift=.52*p;pitch=-.18*p;neckPitch=-.42*p;headPitch=-.25*p;frontLift=.46*p;tailWhip=.3*p;break}
+   case 'defeat':{const p=smooth(t/.88);lift=0;bodyDrop=-1.7*p;pitch=.17*p;neckPitch=.68*p;headPitch=.31*p;break}
+  }
+  const dying=move==='defeat'?smooth(t/.88):0
+  const bob=.035*breath+.10*sin(gait*2)*pace
+  frame.scaling.setAll(1+Math.max(0,growth)*.048)
+  frame.position.y=lift
+  frame.rotation.set(0,0,dying*.68)
+  body.position.y=4.02+bob+bodyDrop
+  body.rotation.set(pitch+.014*breath,move==='antlers'?neckYaw*.10:0,0)
+  neck.rotation.set(neckPitch+.025*sin(gait)*pace+.028*breath,neckYaw+.025*sin(time),neckRoll)
+  head.rotation.set(.06+headPitch+.035*sin(time*2),neckYaw*.18,.015*cos(time*1.7))
+  tail.rotation.y=tailWhip+.15*sin(time*3.1)
+  tail.rotation.x=.12*pace
+  horns.scaling.set(1+growth*.1,1+growth*.075,1+growth*.06)
+  const graft2=Math.max(.001,Math.min(1,growth)),graft3=Math.max(.001,Math.min(1,growth-1))
+  phase2.setEnabled(growth>.015);phase2.scaling.setAll(graft2)
+  phase3.setEnabled(growth>1.015);phase3.scaling.setAll(graft3)
+  // A warm organic luminous current which shifts naturally as the crown changes.
+  sap.emissiveColor.set(1.12+growth*.2+.28*attack,.80-growth*.14+.16*attack,.35-growth*.045)
+  timber.diffuseColor.set(.98,.98-growth*.055,.94-growth*.075)
+  for(const {hip,knee,hoof,sign,front,x,z} of legs){
+   // Maintain planted feet when the body pitches and drops. Diagonal trot pairs
+   // plus forward reach during a rear/impact, instead of oscillating pivots.
+   const cycle=gait+(front*sign<0?PI:0)+(rush?sign*.45:0)
+   const stride=sin(cycle)*pace*(rush?1.62:.72)
+   const step=Math.max(0,cos(cycle))*pace*(rush?.95:.47)
+   const plantedY=.25+step+(front>0?frontLift:0)+dying*.22
+   const targetZ=z+stride+(front>0?frontReach:0)
+   const cy=cos(body.rotation.y),sy=sin(body.rotation.y),rx=x*cy+z*sy,rz=z*cy-x*sy
+   const pitchY=body.rotation.x
+   hip.position.set(rx,body.position.y-rz*sin(pitchY),rz*cos(pitchY))
+   const d=hip.position.y-plantedY,dz=targetZ-hip.position.z
+   const reach=Math.max(.12,Math.min(L1+L2-.015,Math.hypot(d,dz)))
+   const upper=Math.acos(Math.max(-1,Math.min(1,(L1*L1+reach*reach-L2*L2)/(2*L1*reach))))
+   const bend=Math.acos(Math.max(-1,Math.min(1,(reach*reach-L1*L1-L2*L2)/(2*L1*L2))))
+   const s=front>0?1:-1
+   hip.rotation.x=-Math.atan2(dz,d)+s*upper
+   knee.rotation.x=-s*bend
+   hoof.rotation.x=-hip.rotation.x-knee.rotation.x+.22*step
   }
  }
  return {root,pose}
