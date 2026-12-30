@@ -68,3 +68,5 @@ Original generated mock-ups, downscaled reference copies stored in the Mind Bank
 - No Phase 13 geometry, textures, graphics, sound or animations changed; concept art is a reference, not an in-engine screenshot. Remaining full menu, character grid, chest animation, results, encyclopedia and complete settings work belongs to later authorised UI increments.
 
 Verification: TypeScript and Vite production build pass (existing bundle-size warning); 123/123 regression tests pass. Live WebGL browser QA unavailable: local Chromium executable wrapper lacks its binary. Reference screenshots are concept art, not live-game evidence. Owner review required.
+
+Published privately as Eldergrove site version 5, deployment succeeded. [Normal Game](https://ashwrought-eldergrove.cutemerit1024.chatgpt.site/) · [Development Lab](https://ashwrought-eldergrove.cutemerit1024.chatgpt.site/?test=dev) · [Live HUD sandbox](https://ashwrought-eldergrove.cutemerit1024.chatgpt.site/?test=hud). Verified implementation commit: 4b5b95395824dc2d2d2dec8d9b13d5f649d6ca20. No debug controls in normal campaign.
