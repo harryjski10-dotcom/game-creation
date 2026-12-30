@@ -12,11 +12,14 @@ import {flags,type Mechanics} from '../gameplay/traversal'
 import { createMovementScene } from './movement-scene';
 import { KeyboardInput } from '../gameplay/input';
 import {levelMenu} from '../ui/level';
+import {bossMenu} from '../ui/boss-menu';
 import {explorationMenu} from '../ui/exploration-menu';
 
 type Hooks = { status: (message: string) => void; error: (message: string) => void };
 
 export class GameRuntime {
+  private readonly bossTrial=location.hash==='#bosses'||new URLSearchParams(location.search).get('test')==='bosses'
+  private readonly bosses?:ReturnType<typeof bossMenu>
   private readonly practice=location.hash==='#abilities'||new URLSearchParams(location.search).get('test')==='abilities'
   private readonly chests=location.hash==='#chests'||new URLSearchParams(location.search).get('test')==='chests'
   private readonly explorationTrial=location.hash==='#exploration'||new URLSearchParams(location.search).get('test')==='exploration'
@@ -65,7 +68,7 @@ export class GameRuntime {
     const engine = new Engine(canvas, false, { preserveDrawingBuffer: false, stencil: true });
     this.engine = engine;
     try {
-      this.content = createMovementScene(engine,this.lab);
+      this.content = createMovementScene(engine,this.lab,this.bossTrial);
       const query=new URLSearchParams(location.search),name=query.get('kit')??'Ironclad';
       if(!this.lab&&(this.practice||this.chests||['combat','progression'].includes(query.get('test')??''))&&Object.prototype.hasOwnProperty.call(presets,name)){
         const kit=kitFor(name as Preset);
@@ -82,12 +85,14 @@ export class GameRuntime {
     }
     this.input = new KeyboardInput();
     const resume=()=>{this.clock.reset();this.lastFrame=null;this.focusGame()}
-    this.levels=levelMenu(this.content.combat,()=>this.input.clear(),resume,this.chestAction,this.practice||this.explorationTrial)
-    if(!this.lab)this.exploration=explorationMenu(this.content,()=>this.input.clear(),resume,this.explorationTrial,this.practice||this.explorationTrial)
+    this.levels=levelMenu(this.content.combat,()=>this.input.clear(),resume,this.chestAction,this.practice||this.explorationTrial||this.bossTrial)
+    if(!this.lab&&!this.bossTrial)this.exploration=explorationMenu(this.content,()=>this.input.clear(),resume,this.explorationTrial,this.practice||this.explorationTrial||this.bossTrial)
     if(this.practice&&!this.lab){
       this.workshop=abilityLab(this.content.combat,()=>this.input.clear(),resume)
       this.workshop.open()
     }
+    if(this.bossTrial&&!this.lab)this.bosses=bossMenu(this.content,()=>{this.input.clear();resume()})
+    this.app?.classList.toggle('boss-trial',this.bossTrial)
     this.app?.classList.toggle('lab',this.lab);
     if(this.lab)this.removeMenu=movementMenu(this.content,canvas);
     for(let i=0;i<16;i++){
@@ -128,7 +133,7 @@ export class GameRuntime {
       const stage=this.content.gates.stage;
       const name=stage==='sealed'?(Math.hypot(m.position.x,m.position.z-123)<14?'North Gate · G to preview the unlock':placeName(m.position.x,m.position.z)):
         stage==='rising'?'The North Gate rises…':stage==='open'?'Walk north through the amber gate':
-        stage==='arena'?'Hollow King arena · G to simulate victory':stage==='leaving'?'The return gate rises…':
+        stage==='arena'?(this.bossTrial?'Ancient Forest Beast · Collect healing crystals':'Hollow King arena · G to simulate victory'):stage==='leaving'?'The return gate rises…':
         stage==='exit'?'Walk north through the turquoise gate':'Realm complete · Preview ends here · R to reset';
       if(this.place && this.place.textContent!==name)this.place.textContent=name;
       if(this.speed) this.speed.textContent = Math.hypot(m.velocity.x,m.velocity.z).toFixed(1)+' m/s';
@@ -143,7 +148,7 @@ export class GameRuntime {
           if(visible)this.locator.style.transform='translate3d('+Math.round(point.x)+'px,'+Math.round(point.y)+'px,0) translate(-50%,-50%) rotate(45deg)';
         }else this.locator.hidden=true;
       }
-      this.combatHud();this.levels.update();this.exploration?.update();
+      this.combatHud();this.levels.update();this.exploration?.update();this.bosses?.update();
       if(this.dash) this.dash.textContent = m.cooldown>0 ? m.cooldown.toFixed(1)+'s' : 'Ready';
     } catch (error) {
       this.dispose();
@@ -181,7 +186,7 @@ export class GameRuntime {
     if(this.startRun){this.startRun.textContent=this.content.swarmActive?'End survival':'Start survival';}
     if(this.defeat&&this.defeat.hidden===c.defeated){
       this.defeat.hidden=!c.defeated;
-      if(c.defeated){this.input.clear();if(this.score)this.score.textContent=c.kills+' defeated · '+time+' survived · Level '+c.run.level+' · '+c.run.coins+' coins · +'+c.run.earned+((this.practice||this.explorationTrial)?' practice XP':' mastery XP');this.retry?.focus();}
+      if(c.defeated){this.input.clear();if(this.score)this.score.textContent=c.kills+' defeated · '+time+' survived · Level '+c.run.level+' · '+c.run.coins+' coins · +'+c.run.earned+((this.practice||this.explorationTrial||this.bossTrial)?' practice XP':' mastery XP');this.retry?.focus();}
     }
     const cam=this.content.scene.activeCamera,canvas=this.engine.getRenderingCanvas();
     let n=0;
@@ -279,7 +284,7 @@ export class GameRuntime {
     window.removeEventListener('pointerup',this.releaseAttack);
     window.removeEventListener('pointercancel',this.releaseAttack);
     this.numbers.forEach(n=>n.remove());
-    this.workshop?.dispose();this.exploration?.dispose();this.levels.dispose();this.removeMenu?.();this.input.dispose();
+    this.bosses?.dispose();this.workshop?.dispose();this.exploration?.dispose();this.levels.dispose();this.removeMenu?.();this.input.dispose();
     this.content.scene.dispose();
     this.engine.dispose();
   }

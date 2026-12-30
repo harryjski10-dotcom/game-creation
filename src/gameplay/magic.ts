@@ -38,6 +38,7 @@ export class Magic extends Treasure{
   for(const id of this.forged)if(!recipes[id].requires.every(source=>this.owned.has(source)&&!this.borrowed.has(source)))this.forged.delete(id)
   this.clearCasts()
  }
+ clearTransient(){this.clearCasts()}
  private clearCasts(){
   this.sparks=[];this.shots=[];this.fields=[];this.timers.clear()
   this.casts=this.barrier=this.lastTrailTime=0;this.last=undefined

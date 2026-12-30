@@ -6,3 +6,7 @@ Manual workshop triggers replace wave prerequisites for now. Rootbound Sentinel 
 
 ## Checkpoint 1
 Inspected the existing 70 m arena and two animated gates. Preserve the gate traversal state machine. Implementation and verification pending. Use node --test --test-concurrency=1 tests/*.test.mjs and npm run build. Keep player review pending until visuals and timing have been played.
+
+## Checkpoint 2 — integrated workshop
+Both original articulated models have move and phase pose functions; improved arena reuses the gate state machine and includes six crystal clusters. The opt-in ?test=bosses#bosses workshop spawns the Sentinel in Foxglove Downs or transports the player to the north gate; activating the gate still requires walking through it. Boss HP and player base HP are adjustable. Ability selection includes compatible forged combinations, damage multiplier, AI/invincibility, animation and phase controls. Crystal healing is +25 and single-use. Phase thresholds, invulnerable transitions and vulnerability windows are simulated. Fixed health and timing values remain provisional. The current animation set is procedural with articulated meshes; visual quality must be reviewed. Normal gameplay keeps the old preview until wave triggers are integrated in a later combat tuning pass.
+Targeted validation: typecheck and four boss tests passed, including finite transforms for all poses, phase locks, damage and recovery, actual fireball/sword damage, gate crossings, crystal single-use and exit after victory. Full regressions and live rendering review pending.

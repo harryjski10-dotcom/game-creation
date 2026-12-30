@@ -22,7 +22,10 @@ export class Combat {
  get paused(){return this.run.paused||this.magic.offers.length>0}
  readonly run=new Progression()
  private healing=0
- get maxHP(){return MAX_HP+30*this.run.ranks.life+(this.magic.owned.has("universal.vitality")?40:0)}
+ baseHP=MAX_HP
+ invincible=false
+ damageMultiplier=1
+ get maxHP(){return this.baseHP+30*this.run.ranks.life+(this.magic.owned.has("universal.vitality")?40:0)}
  preview(selected:readonly Relic[]){
   const before=this.maxHP
   this.magic.preview(selected)
@@ -43,7 +46,7 @@ export class Combat {
  get defeated(){return this.hp<=0}
  get swinging(){return this.swingTime>=0}
  get swingProgress(){return this.swinging?Math.min(1,this.swingTime/BLADE_END):0}
- reset(){this.magic.reset();this.run.reset();this.healing=0;this.hp=MAX_HP;this.kills=this.dealt=this.elapsed=this.cooldown=this.guard=this.hurt=this.shieldPose=0;this.swingTime=-1;this.swingYaw=0;this.swingDirection=1;this.swingCharged=false;this.clearThreats()}
+ reset(){this.baseHP=MAX_HP;this.invincible=false;this.damageMultiplier=1;this.magic.reset();this.run.reset();this.healing=0;this.hp=MAX_HP;this.kills=this.dealt=this.elapsed=this.cooldown=this.guard=this.hurt=this.shieldPose=0;this.swingTime=-1;this.swingYaw=0;this.swingDirection=1;this.swingCharged=false;this.clearThreats()}
  clearThreats(){this.projectiles.length=this.hazards.length=this.effects.length=0}
  private effect(kind:EffectKind,p:Point,radius:number,total:number,yaw=0,amount=0){
   if(this.effects.length>=MAX_EFFECTS){
@@ -56,6 +59,7 @@ export class Combat {
  }
  private hit(a:Actor,amount:number,knock:number,from:Point,interrupt=false){
   if(a.hp<=0)return
+  if(a.bossDamage){const damage=a.bossDamage(Math.round(amount*(1+.15*this.run.ranks.power)*this.damageMultiplier));this.dealt+=damage;if(damage)this.effect("hit",actorPoint(a,1.6),a.radius,.46,0,damage);return}
   const damage=Math.min(a.hp,Math.round(amount*(1+.15*this.run.ranks.power)));a.hp-=damage;this.dealt+=damage;a.flash=.16
   const x=a.motion.x-from.x,z=a.motion.z-from.z,d=Math.hypot(x,z)||1
   a.knockX+=x/d*knock;a.knockZ+=z/d*knock
@@ -65,8 +69,9 @@ export class Combat {
   // Visibility and collision were already checked by the attack. Removal is
   // deferred until all targets have been evaluated.
  }
+ bossStrike(m:Movement,amount:number,source:Point){const hp=this.hp;this.damage(m,amount,source,4,false);return this.hp<hp}
  private damage(m:Movement,amount:number,source:Point,push=0,frontal=true,window=.36){
-  if(this.defeated||this.hurt>0||m.dashRemaining>0)return
+  if(this.invincible||this.defeated||this.hurt>0||m.dashRemaining>0)return
   const p=m.position,dx=source.x-p.x,dz=source.z-p.z,d=Math.hypot(dx,dz)||1
   const facing=this.swinging?this.swingYaw:m.facing
   const blocked=frontal&&dot(dx,dz,facing)/d>.45

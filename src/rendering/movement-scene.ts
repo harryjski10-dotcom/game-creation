@@ -7,6 +7,8 @@ import {drawCourse} from './lab-course'
 import {kitFor,course,bank,stations,type Preset} from '../gameplay/movement-lab'
 import { Gates, arenaRadius, arenaX, north, exitZ } from '../gameplay/gates';
 import { gateways } from './gates';
+import {Boss,crystalSites} from '../gameplay/boss'
+import {bossView} from './boss-view'
 import type { Engine } from '@babylonjs/core/Engines/engine';
 import { Scene } from '@babylonjs/core/scene';
 import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
@@ -50,7 +52,7 @@ export function obstructsCamera(a: Position, b: Position, box: Box): boolean {
   return hi>.01 && lo<.99;
 }
 
-export function createMovementScene(engine: Engine,lab=false) {
+export function createMovementScene(engine: Engine,lab=false,bossTrial=false) {
   const scene=new Scene(engine);
   scene.ambientColor=new Color3(.38,.38,.38);
   skyProbe(scene);
@@ -84,12 +86,24 @@ export function createMovementScene(engine: Engine,lab=false) {
   const drawMagic=magicView(scene,chests)
   const drawDrops=pickupView(scene);
   const combat=new Combat(),effects=combatView(scene);
+  let boss:Boss|undefined
+  const drawBoss=bossTrial?bossView(scene):undefined
+  const crystals=new Set<number>()
+  const bossTargets=new Swarm(()=>0,[],()=>true)
+  let bossHP=1000,trialHP=300
+  let miniWon=false,miniSpawnWait=0
+  function startBoss(kind:'sentinel'|'beast',hp:number){
+    boss=new Boss(kind,kind==='sentinel'?{x:48,y:world.floor(48,-62),z:-62}:{x:0,y:0,z:3},hp)
+    miniSpawnWait=0
+  }
+  function clearBoss(){boss=undefined;crystals.clear();miniWon=false;bossTargets.clear()}
+
   const stationKinds=['shrine','forge','fountain','merchant'] as const
   const stationNames={forge:['Ember Anvil','Moonfire Forge'],fountain:['Silver Spring','Mosswater Well','Cairn Spring'],merchant:['Wayfarer’s Stall','Bridge Market'],shrine:shrineNames}
   const exploration=new Exploration(stationKinds.flatMap(kind=>sites.filter(s=>s.type===kind).map((s,i)=>({
     id:kind+':'+i,kind:kind as StationKind,name:stationNames[kind][i]!,x:s.x,z:s.z,y:world.floor(s.x,s.z)
   }))),discoveries.map((s,i)=>({id:'secret:'+i,name:placeName(s.x,s.z),x:s.x,z:s.z,y:world.floor(s.x,s.z)})))
-  function resetRun(){combat.reset();exploration.reset()}
+  function resetRun(){combat.reset();exploration.reset();clearBoss()}
   let stress=false,combatYaw=0;
   let swarm:Swarm|undefined;
   let swarmView:ReturnType<typeof createSwarmView>|undefined;
@@ -117,6 +131,7 @@ export function createMovementScene(engine: Engine,lab=false) {
     swarm.seedNear(movement.position,count,5,count>100?17:15);
   }
   function toggleSwarm(){
+    if(bossTrial&&boss&&!boss.finished)return;
     if(swarm&&!combat.defeated){clearSwarm();resetRun();return;}
     if(combat.defeated){gates.reset();relocate(valley,SPAWN.z);}
     if(gates.inside||gates.stage!=='sealed')return;
@@ -125,7 +140,7 @@ export function createMovementScene(engine: Engine,lab=false) {
   let movement=valley;
   const offset=()=>gates.inside?arenaX:0;
   function relocate(m:Movement,z:number){
-    clearSwarm();movement=m;m.reset();m.position.z=z;m.previous={...m.position};
+    clearSwarm();combat.magic.clearTransient();movement=m;m.reset();m.position.z=z;m.previous={...m.position};
     closeView=false;collisionX=Infinity;snap();
   }
   let collisionX=Infinity,collisionZ=Infinity;
@@ -164,8 +179,21 @@ export function createMovementScene(engine: Engine,lab=false) {
   if(lab)goTo(station);else snap();
   return {
     goTo,selectPreset(name:Preset){if(lab)valley.setKit(kitFor(name))},
-    scene,gates,combat,exploration,get movement(){return movement;},toggleSwarm,
+    scene,gates,combat,exploration,get boss(){return boss},get crystals(){return crystals},get miniWon(){return miniWon},get movement(){return movement;},toggleSwarm,
+    startMini(hp=500){
+      if(!bossTrial)return
+      gates.reset();clearBoss();relocate(valley,-72);valley.position={x:48,y:world.floor(48,-72),z:-72};valley.previous={...valley.position};collisionX=Infinity;snap()
+      combat.baseHP=trialHP;combat.hp=combat.maxHP;combat.clearThreats()
+      startBoss('sentinel',hp);swarm=new Swarm(world.floor,world.props,inland,randomStream(314159),2);swarmView??=createSwarmView(scene)
+    },
+    visitBossGate(hp=1000,playerHP=300){
+      if(!bossTrial)return
+      bossHP=hp;trialHP=playerHP;boss=undefined;crystals.clear();gates.reset();relocate(valley,north-7)
+    },
+    unlockBossGate(){if(bossTrial&&Math.hypot(movement.position.x,movement.position.z-north)<14&&!gates.inside)gates.unlock(true)},
+    setBossPlayerHP(hp:number){trialHP=hp;combat.baseHP=hp;combat.hp=combat.maxHP},
     startRun(byChest=false){
+      if(bossTrial){resetRun();gates.reset();relocate(valley,SPAWN.z);return}
       const carry=!swarm&&!combat.defeated&&!lab&&!byChest&&combat.elapsed===0&&(combat.magic.opened.size>0||exploration.used.size>0||exploration.secretsFound.size>0||combat.magic.forged.size>0)
       if(carry){startSwarm(18,true);findChest();scanExploration();return}
       gates.reset();relocate(valley,SPAWN.z)
@@ -207,7 +235,7 @@ export function createMovementScene(engine: Engine,lab=false) {
     },
     get worldOffset(){return offset();},
     setVisualMode(mode:Mode,reduced=false){reducedFX=reduced;atmosphere.configure(mode,reduced);effects.configure(reduced);},
-    fullHorde(){ // Explicit review control: relocate to the existing open combat clearing.
+    fullHorde(){ if(bossTrial)return; // Explicit review control: relocate to the existing open combat clearing.
       if(gates.inside||gates.stage!=='sealed')return;
       relocate(valley,-62);
       movement.position.x=48;movement.position.y=world.floor(48,-62);movement.previous={...movement.position};
@@ -224,6 +252,7 @@ export function createMovementScene(engine: Engine,lab=false) {
     },
     get playerPosition(){return player.position;},
     preview(){
+      if(bossTrial){if(!gates.inside&&Math.hypot(movement.position.x,movement.position.z-north)<14)gates.unlock(true);return}
       if(gates.stage==='sealed'){
         if(Math.hypot(movement.position.x,movement.position.z-north)>14)relocate(valley,north-7);
         else gates.unlock(true);
@@ -248,7 +277,8 @@ export function createMovementScene(engine: Engine,lab=false) {
       if(!gates.inside)refreshColliders();
       if(gates.stage==='complete')return;
       const magic=combat.magic
-      movement.update(dt,input,1+.08*combat.run.ranks.speed+(magic.owned.has('universal.swift')?.15:0),magic.owned.has('universal.feather')?1.2:1);
+      const intent=boss&&boss.stun>0?{...input,x:0,z:0,jump:false,dash:false,roll:false,slide:false,sprint:false}:input
+      movement.update(dt,intent,1+.08*combat.run.ranks.speed+(magic.owned.has('universal.swift')?.15:0),magic.owned.has('universal.feather')?1.2:1);
       const pos=movement.position;
       if(gates.inside){
         const distance=Math.hypot(pos.x,pos.z);
@@ -262,10 +292,24 @@ export function createMovementScene(engine: Engine,lab=false) {
         else pos.z=line+(movement.previous.z<=line?-1.25:1.25);
       }
       gates.step(dt,pos.x,movement.previous.z,pos.z);
-      if(!inside&&gates.inside)relocate(arena,-22);
+      if(!inside&&gates.inside){relocate(arena,-22);if(bossTrial){combat.baseHP=trialHP;combat.hp=combat.maxHP;crystals.clear();startBoss('beast',bossHP)}}
+
       if(gates.stage!=='sealed'&&swarm)clearSwarm();
-      swarm?.step(dt,pos,true,true,combat.elapsed,stress);
-      combat.step(dt,movement,input,swarm);
+      if(bossTrial&&boss&&!boss.finished){
+        const b=boss,ground=gates.inside?()=>0:world.floor
+        if(b.kind==='sentinel'&&swarm){miniSpawnWait-=dt;if(miniSpawnWait<=0&&swarm.actors.length<2){swarm.seedNear(pos,1,8,12);miniSpawnWait=10}}
+        swarm?.step(dt,movement.position,false,true,combat.elapsed,false)
+        b.step(dt,movement.position,ground,(n,src,root)=>{if(combat.bossStrike(movement,n,src)&&root)b.stun=root})
+        const targetSet=swarm??bossTargets
+        if(b.hp>0)targetSet.actors.push(b.actor)
+        combat.step(dt,movement,input,targetSet)
+        const i=targetSet.actors.indexOf(b.actor);if(i>=0)targetSet.actors.splice(i,1)
+        if(b.finished){if(b.kind==='beast')gates.victorious();else{miniWon=true;clearSwarm()}}
+        if(gates.inside&&combat.hp<combat.maxHP)crystalSites.forEach((c,i)=>{if(!crystals.has(i)&&Math.hypot(c.x-movement.position.x,c.z-movement.position.z)<1.5&&movement.position.y<1.8){crystals.add(i);combat.hp=Math.min(combat.maxHP,combat.hp+25)}})
+      }else{
+        swarm?.step(dt,pos,true,true,combat.elapsed,stress);
+        combat.step(dt,movement,input,swarm);
+      }
       findChest();scanExploration()
       if(swarm&&!combat.defeated){
         combat.run.collect(pos,(a,b)=>swarm!.lineClear(a,b),magic.owned.has('universal.magnet')?3:0)
@@ -275,7 +319,7 @@ export function createMovementScene(engine: Engine,lab=false) {
     },
     render(alpha:number,dt:number,fixtureCrowd=0){
       const p=movement.sample(alpha);
-      p.x+=offset();drawGates(gates);
+      p.x+=offset();drawGates(gates,boss?.phase??1,crystals,reducedFX,boss?.time??0);drawBoss?.(boss,offset(),movement.position);
       player.position.set(p.x,p.y,p.z);
       const blend=1-Math.exp(-13*Math.min(.1,Math.max(0,dt)));
       const delta=Math.atan2(Math.sin(movement.facing-yaw),Math.cos(movement.facing-yaw));
@@ -286,7 +330,7 @@ export function createMovementScene(engine: Engine,lab=false) {
       follow.x+=(p.x-follow.x)*blend;follow.y+=(p.y+.8-follow.y)*blend;follow.z+=(p.z-follow.z)*blend;
       const gateDistance=Math.hypot(p.x-offset(),p.z-(gates.inside?exitZ:north));
       const zoom=1+.29*Math.min(1,Math.max(0,(18-gateDistance)/10));
-      placeCamera(zoom*(lab?1+Math.min(.12,Math.hypot(movement.velocity.x,movement.velocity.z)*.007):1));
+      placeCamera((boss&&!boss.finished?(boss.kind==="beast"?1.8:1.4):1)*zoom*(lab?1+Math.min(.12,Math.hypot(movement.velocity.x,movement.velocity.z)*.007):1));
       for(const {b,m} of obstacles){
         const opacity=obstructsCamera(camera.position,{x:p.x,y:p.y+1.1,z:p.z},b)?.14:1;
         m.visibility+=(opacity-m.visibility)*blend;
@@ -307,7 +351,7 @@ export function createMovementScene(engine: Engine,lab=false) {
       if(!gates.inside)forest.animate(dt,combat.magic.opened,reducedFX);
       if(swarm)swarmView?.render(swarm,alpha,dt,p.x,p.z);
       atmosphere.render(p.x,p.z,dt,swarm?.actors.length??fixtureCrowd,gates.inside);
-      drawMagic(combat.magic,combat.elapsed,!lab&&!gates.inside,p,reducedFX)
+      drawMagic(combat.magic,combat.elapsed,!lab&&(!gates.inside||bossTrial),p,reducedFX,offset())
       drawDrops(combat.run,!!swarm,reducedFX?0:combat.elapsed);
       effects.render(combat,gates.inside?()=>0:world.floor,offset());
       rig.trails(movement,reducedFX);scene.render();

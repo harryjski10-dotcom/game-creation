@@ -164,11 +164,12 @@ export function magicView(scene:Scene,chests:{x:number,y:number,z:number}[]){
  const material=new StandardMaterial('Luminous enamel',scene)
  material.disableLighting=true;material.emissiveColor=Color3.White();material.backFaceCulling=false
  const pools=new Map<string,{base:Mesh,items:ReturnType<Mesh['createInstance']>[],count:number}>()
+ let offsetX=0
  function take(kind:string,x:number,y:number,z:number){
   let pool=pools.get(kind)
   if(!pool){pool={base:model(kind).finish(scene,kind,material),items:[],count:0};pools.set(kind,pool)}
   const i=pool.count++,mesh=pool.items[i]??=pool.base.createInstance(kind+' effect')
-  mesh.setEnabled(true);mesh.position.set(x,y,z);mesh.rotation.setAll(0);mesh.scaling.setAll(1)
+  mesh.setEnabled(true);mesh.position.set(x+offsetX,y,z);mesh.rotation.setAll(0);mesh.scaling.setAll(1)
   return mesh
  }
  function ring(v:Spark){
@@ -180,11 +181,12 @@ export function magicView(scene:Scene,chests:{x:number,y:number,z:number}[]){
    default:return 'ward'
   }
  }
- return (magic:Magic,t:number,active:boolean,p:{x:number,z:number},reduced:boolean)=>{
+ return (magic:Magic,t:number,active:boolean,p:{x:number,z:number},reduced:boolean,offset=0)=>{
+  offsetX=offset
   for(const pool of pools.values())pool.count=0
   if(active){
    const time=reduced?0:t
-   chests.forEach(({x,y,z},i)=>{
+   if(!offset)chests.forEach(({x,y,z},i)=>{
     if(Math.hypot(p.x-x,p.z-z)>28||magic.opened.has(i))return
     const mark=take('crest',x,y+1.55+.085*Math.sin(time*3),z)
     mark.rotation.set(.39,.34*Math.sin(time*2),0)

@@ -6,7 +6,7 @@ export const roster=Object.keys(profiles) as Kind[]
 const radii:Record<Kind,number>={Hollowling:.31,Barkbound:.82,Thornstalker:.35,Ruinboar:.70,Blightwisp:.29,Sporekeeper:.53,Duskfang:.36}
 export const SWARM_LIMIT=200
 type Point={x:number,z:number}
-export type Actor={freeze:number,slow:number,root:number,fall:number,hp:number,maxHp:number,flash:number,buff:number,knockX:number,knockZ:number,ramHit:boolean,id:number,motion:EnemyMotion,previous:Point,previousYaw:number,y:number,radius:number,blocked:boolean}
+export type Actor={bossDamage?:(n:number)=>number,freeze:number,slow:number,root:number,fall:number,hp:number,maxHp:number,flash:number,buff:number,knockX:number,knockZ:number,ramHit:boolean,id:number,motion:EnemyMotion,previous:Point,previousYaw:number,y:number,radius:number,blocked:boolean}
 export type AttackEvent={actor:Actor,action:string}
 const crowdMix:Kind[]=[...roster,'Hollowling','Hollowling','Hollowling','Hollowling','Hollowling','Hollowling','Duskfang','Hollowling','Thornstalker','Ruinboar','Hollowling','Duskfang','Sporekeeper','Hollowling']
 const size=2
@@ -41,7 +41,7 @@ export class Swarm {
   }
   return true
  }
- removeDefeated(){for(let i=this.actors.length-1;i>=0;i--)if(this.actors[i]!.hp<=0){
+ removeDefeated(){for(let i=this.actors.length-1;i>=0;i--)if(this.actors[i]!.hp<=0&&!this.actors[i]!.bossDamage){
   const a=this.actors.splice(i,1)[0]!;a.fall=.42;if(this.fallen.length<24)this.fallen.push(a)
  }}
 

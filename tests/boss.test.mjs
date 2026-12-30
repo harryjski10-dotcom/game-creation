@@ -1,0 +1,65 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {createServer} from 'vite'
+import {NullEngine} from '@babylonjs/core/Engines/nullEngine.js'
+import {Scene} from '@babylonjs/core/scene.js'
+const host=await createServer({server:{middlewareMode:true,hmr:false},appType:'custom'})
+test.after(()=>host.close())
+const {Boss,moveList,crystalSites}=await host.ssrLoadModule('/src/gameplay/boss.ts')
+const p={x:0,y:0,z:0},ground=()=>0
+function step(b,seconds=4,pos=p,hit=()=>{}){for(let i=0;i<seconds*60;i++)b.step(1/60,pos,ground,hit)}
+test('boss phases cannot be skipped, emergence and transformations are invulnerable and defeat resolves',()=>{
+ for(const kind of ['sentinel','beast']){
+  const b=new Boss(kind,p);b.ai=false;assert.equal(b.damage(100),0);step(b)
+  b.damage(10000);assert.equal(b.phase,2);assert.equal(b.damage(100),0);step(b)
+  b.damage(10000);if(kind==='beast'){assert.equal(b.phase,3);step(b);b.damage(10000)}
+  assert.equal(b.hp,0);assert.equal(b.move,'defeat');step(b);assert.ok(b.finished)
+ }
+})
+test('boss attack telegraphs before damage, hit once, and grants recovery window',()=>{
+ const b=new Boss('sentinel',p);let hits=0;const player={x:0,y:0,z:3}
+ for(let i=0;i<600&&b.move!=='stuck';i++){
+  if(b.warning)assert.equal(hits,0)
+  b.step(1/60,player,ground,()=>hits++)
+ }
+ assert.equal(hits,1);assert.equal(b.move,'stuck')
+ const hp=b.hp;b.damage(10);assert.equal(hp-b.hp,14)
+})
+test('all animations and phase poses produce finite scene transforms',async()=>{
+ const engine=new NullEngine(),scene=new Scene(engine)
+ try{
+  for(const kind of ['sentinel','beast']){
+   const m=await host.ssrLoadModule('/src/rendering/'+kind+'.ts'),rig=m[kind](scene)
+   for(const phase of Array.from({length:kind==='sentinel'?2:3},(_,i)=>i+1))
+    for(const move of ['emerge','idle',...moveList(kind),'stuck','transform','defeat'])
+     for(const t of [0,.23,.55,.8,1]){
+      rig.pose(move,t,phase,phase*15+t,move==='idle')
+      for(const node of rig.root.getChildTransformNodes())assert.ok([...node.position.asArray(),...node.rotation.asArray(),...node.scaling.asArray()].every(Number.isFinite))
+     }
+  }
+  assert.ok(scene.meshes.length>20)
+ }finally{scene.dispose();engine.dispose()}
+})
+test('boss workshop gate traversal preserves relics, runs actual abilities, healing and exit',async()=>{
+ const engine=new NullEngine()
+ try{
+  const {createMovementScene}=await host.ssrLoadModule('/src/rendering/movement-scene.ts')
+  const {north,exitZ}=await host.ssrLoadModule('/src/gameplay/gates.ts')
+  const g=createMovementScene(engine,false,true),c=g.combat,m=()=>g.movement
+  const idle={x:0,z:0,jump:false,dash:false,sprint:false}
+  const tick=(n)=>{for(let i=0;i<n;i++)g.update(1/60,idle)}
+  g.startMini(500);assert.ok(g.boss);tick(240);assert.ok(g.swarmCount<=2)
+  c.magic.owned.add('universal.fireball');g.visitBossGate(1000,300);g.unlockBossGate();tick(120)
+  assert.equal(g.gates.stage,'open');m().position={x:0,y:0,z:north+.1};m().previous={x:0,y:0,z:north-.1}
+  // Movement updates previous itself; cross naturally from just south.
+  m().position.z=north-.2;for(let i=0;i<40&&!g.gates.inside;i++)g.update(1/60,{...idle,z:1})
+  assert.equal(g.gates.stage,'arena');assert.equal(g.boss.kind,'beast');assert.equal(c.hp,300);assert.ok(c.magic.owned.has('universal.fireball'));assert.equal(g.swarmCount,0)
+  c.invincible=true;g.boss.ai=false;tick(240)
+  m().position={x:0,y:0,z:-2};const hp=g.boss.hp;tick(180);assert.ok(g.boss.hp<hp,'ability/sword damage reaches boss')
+  c.hp=200;const crystal=crystalSites[0];m().position={...crystal,y:0};tick(10);assert.equal(c.hp,225);tick(10);assert.equal(c.hp,225)
+  for(let i=0;i<3;i++){g.boss.damage(1e6);tick(240)}
+  assert.ok(g.boss.finished);tick(120);assert.equal(g.gates.stage,'exit')
+  m().position={x:0,y:0,z:exitZ-.2};for(let i=0;i<40&&g.gates.stage!=='complete';i++)g.update(1/60,{...idle,z:1})
+  assert.equal(g.gates.stage,'complete');g.render(1,1/60);g.scene.dispose()
+ }finally{engine.dispose()}
+})
