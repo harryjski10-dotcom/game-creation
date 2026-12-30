@@ -18,6 +18,9 @@ function swept(a:Point,b:Point,p:Point,r:number){
 }
 /** Fixed-tick combat. No render objects, DOM or timers are used by simulation. */
 export class Combat {
+ style:'balanced'|'blade'|'ward'='balanced'
+ path:'none'|'fortress'|'warlord'='none'
+ get strength(){return (this.style==='blade'?1.1:1)}
  readonly magic=new Magic()
  get paused(){return this.run.paused||this.magic.offers.length>0}
  readonly run=new Progression()
@@ -46,7 +49,7 @@ export class Combat {
  get defeated(){return this.hp<=0}
  get swinging(){return this.swingTime>=0}
  get swingProgress(){return this.swinging?Math.min(1,this.swingTime/BLADE_END):0}
- reset(){this.baseHP=MAX_HP;this.invincible=false;this.damageMultiplier=1;this.magic.reset();this.run.reset();this.healing=0;this.hp=MAX_HP;this.kills=this.dealt=this.elapsed=this.cooldown=this.guard=this.hurt=this.shieldPose=0;this.swingTime=-1;this.swingYaw=0;this.swingDirection=1;this.swingCharged=false;this.clearThreats()}
+ reset(){this.path='none';this.style='balanced';this.baseHP=MAX_HP;this.invincible=false;this.damageMultiplier=1;this.magic.reset();this.run.reset();this.healing=0;this.hp=MAX_HP;this.kills=this.dealt=this.elapsed=this.cooldown=this.guard=this.hurt=this.shieldPose=0;this.swingTime=-1;this.swingYaw=0;this.swingDirection=1;this.swingCharged=false;this.clearThreats()}
  clearThreats(){this.projectiles.length=this.hazards.length=this.effects.length=0}
  private effect(kind:EffectKind,p:Point,radius:number,total:number,yaw=0,amount=0){
   if(this.effects.length>=MAX_EFFECTS){
@@ -59,8 +62,8 @@ export class Combat {
  }
  private hit(a:Actor,amount:number,knock:number,from:Point,interrupt=false){
   if(a.hp<=0)return
-  if(a.bossDamage){const damage=a.bossDamage(Math.round(amount*(1+.15*this.run.ranks.power)*this.damageMultiplier));this.dealt+=damage;if(damage)this.effect("hit",actorPoint(a,1.6),a.radius,.46,0,damage);return}
-  const damage=Math.min(a.hp,Math.round(amount*(1+.15*this.run.ranks.power)));a.hp-=damage;this.dealt+=damage;a.flash=.16
+  if(a.bossDamage){const damage=a.bossDamage(Math.round(amount*this.strength*(1+.15*this.run.ranks.power)*this.damageMultiplier));this.dealt+=damage;if(damage)this.effect("hit",actorPoint(a,1.6),a.radius,.46,0,damage);return}
+  const damage=Math.min(a.hp,Math.round(amount*this.strength*(1+.15*this.run.ranks.power)));a.hp-=damage;this.dealt+=damage;a.flash=.16
   const x=a.motion.x-from.x,z=a.motion.z-from.z,d=Math.hypot(x,z)||1
   a.knockX+=x/d*knock;a.knockZ+=z/d*knock
   if(interrupt&&a.hp>0)a.motion.interrupt()
@@ -75,7 +78,7 @@ export class Combat {
   const p=m.position,dx=source.x-p.x,dz=source.z-p.z,d=Math.hypot(dx,dz)||1
   const facing=this.swinging?this.swingYaw:m.facing
   const blocked=frontal&&dot(dx,dz,facing)/d>.45
-  if(blocked){amount=Math.max(1,Math.ceil(amount*.55));this.guard=Math.min(3,this.guard+1)}
+  if(blocked){amount=Math.max(1,Math.ceil(amount*(this.path==='fortress'?.3:.55)));this.guard=Math.min(3,this.guard+1)}
   if(this.magic.absorb()){this.effect('shield',p,1.5,.36);this.hurt=.3;return}
   if(this.magic.owned.has('universal.iron'))amount=Math.max(1,Math.round(amount*.8))
   this.hp=Math.max(0,this.hp-amount);this.hurt=window
@@ -96,7 +99,7 @@ export class Combat {
   return best
  }
  private slash(m:Movement,s?:Swarm){
-  const p={...m.position,y:m.position.y+.8},amount=this.swingCharged?45:32
+  const p={...m.position,y:m.position.y+.8},amount=this.swingCharged?(this.path==='warlord'?63:45):32
   this.effect('slash',p,BLADE_RANGE,.25,this.swingYaw,this.swingDirection*(this.swingCharged?2:1))
   if(!s)return
   let hits=0
@@ -111,7 +114,7 @@ export class Combat {
   if(hits&&this.swingCharged)this.guard=0
  }
  private shield(m:Movement,s?:Swarm){
-  this.cooldown=SHIELD_COOLDOWN/(1+.15*this.run.ranks.shield);this.shieldPose=.4;this.hurt=Math.max(this.hurt,.2)
+  this.cooldown=SHIELD_COOLDOWN*(this.style==='ward'?.8:1)/(1+.15*this.run.ranks.shield);this.shieldPose=.4;this.hurt=Math.max(this.hurt,.2)
   const p={...m.position,y:m.position.y+.12}
   this.effect('shield',p,4.6,.65)
   if(s){

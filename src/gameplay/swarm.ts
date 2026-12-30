@@ -14,6 +14,7 @@ const key=(x:number,z:number)=>Math.floor(x/size)+','+Math.floor(z/size)
 const clamp=(v:number,a:number,b:number)=>Math.max(a,Math.min(b,v))
 /** One shared grid and local steering for the entire crowd. */
 export class Swarm {
+ wave=0
  readonly actors:Actor[]=[]
  readonly attacks:AttackEvent[]=[]
  readonly fallen:Actor[]=[]
@@ -108,7 +109,7 @@ export class Swarm {
    const angle=this.rng()*Math.PI*2,r=Math.sqrt(minRadius**2+this.rng()*(maxRadius**2-minRadius**2))
    const x=target.x+r*Math.sin(angle),z=target.z+r*Math.cos(angle)
    if(!this.distances.has(key(x,z)))continue
-   if(this.spawn(crowdMix[this.serial%crowdMix.length]!,x,z)){
+   if(this.spawn(this.wave ? (this.serial%3===0?roster[Math.floor(this.serial/3)%Math.min(roster.length,1+Math.floor(this.wave/5))]!: 'Hollowling') : crowdMix[this.serial%crowdMix.length]!,x,z)){
     const a=this.actors[this.actors.length-1]!
     a.motion.yaw=a.previousYaw=Math.atan2(target.x-x,target.z-z)
     break
@@ -131,7 +132,7 @@ export class Swarm {
     if(Math.hypot(a.motion.x-target.x,a.motion.z-target.z)>43){this.actors.splice(i,1);recycled++}
    }
    if(this.actors.length<this.max){
-    const cap=combat&&!stress?Math.min(this.max,18+Math.floor(elapsed*.9)):this.max
+    const cap=combat&&!stress?Math.min(this.max,this.wave?6+this.wave:18+Math.floor(elapsed*.9)):this.max
     const count=combat&&!stress?Math.min(Math.max(0,cap-this.actors.length),5):this.actors.length===0?7:Math.min(12,7+Math.floor(this.actors.length/24))
     if(count)this.fillNear(target,count,12,22)
    }

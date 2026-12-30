@@ -1,5 +1,15 @@
 # ASHWROUGHT handover
 
+## Current checkpoint · Stage 11 review
+
+Player confirmed Stage 10 complete. This supersedes the approval holds in the historical notes below and the Stage 10 instructions. Review branch `ashwrought/stage11-eldergrove` starts at `e8851ef` on `ashwrought/stage10-boss-workshop`. Read [Stage 11](AI_MEMORY/Stage-11.md) and the [index](AI_MEMORY/INDEX.md). No merge or deployment.
+
+Open the normal game and choose Play / Continue. Check Save & leave, reload and Continue, then test both encounters, Ascension, death and first clear. The production build passed with the existing chunk warning. Chromium launcher lacked its executable and the separate browser could not reach the local preview. Live testing and Strong Knight import remain outstanding.
+
+Sequential regression suite passed 112 of 112. The expanded campaign suite passed 5 of 5 separately, including mid-boss resume and mastery thresholds.
+
+## Historical Stage 10 notes
+
 - Branch: `ashwrought/stage10-boss-workshop`. Stage 9 baseline `637d43f6ff6f7f68d9fe0b71697b156766a9b9fb` and prior Stage 9 private playtest remain intact.
 - Current stage: Stage 10 revision 2 implemented and automated checks passed; **player approval pending** (first review approved encounter core only, requested major art/animation/arena/camera/cinematic improvements). Latest branch HEAD is the recovery checkpoint.
 - Requirements and verification: [Stage 10](docs/STAGE-10.md). Original roadmap: [Master specification](ASHWROUGHT-Master-Specification.md); Stage 10 supersedes older boss concepts.

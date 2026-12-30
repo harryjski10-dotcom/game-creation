@@ -1,3 +1,4 @@
+import {campaignMenu} from '../ui/campaign'
 import {abilityLab} from '../ui/ability-lab'
 import {movementMenu} from '../ui/movement-menu';
 import { placeName } from '../gameplay/eldergrove';
@@ -18,6 +19,7 @@ import {explorationMenu} from '../ui/exploration-menu';
 type Hooks = { status: (message: string) => void; error: (message: string) => void };
 
 export class GameRuntime {
+  private readonly campaign?:ReturnType<typeof campaignMenu>
   private readonly bossTrial=location.hash==='#bosses'||new URLSearchParams(location.search).get('test')==='bosses'
   private readonly bosses?:ReturnType<typeof bossMenu>
   private readonly practice=location.hash==='#abilities'||new URLSearchParams(location.search).get('test')==='abilities'
@@ -85,8 +87,10 @@ export class GameRuntime {
     }
     this.input = new KeyboardInput();
     const resume=()=>{this.clock.reset();this.lastFrame=null;this.focusGame()}
-    this.levels=levelMenu(this.content.combat,()=>this.input.clear(),resume,this.chestAction,this.practice||this.explorationTrial||this.bossTrial)
-    if(!this.lab&&!this.bossTrial)this.exploration=explorationMenu(this.content,()=>this.input.clear(),resume,this.explorationTrial,this.practice||this.explorationTrial||this.bossTrial)
+    this.levels=levelMenu(this.content.combat,()=>this.input.clear(),resume,this.chestAction,this.practice||this.explorationTrial||this.bossTrial||this.chests||this.lab||new URLSearchParams(location.search).has('test'))
+    if(!this.lab&&!this.bossTrial&&!this.practice&&!this.chests&&!this.explorationTrial&&!new URLSearchParams(location.search).has('test'))
+      this.campaign=campaignMenu(this.content,resume)
+    if(!this.lab&&!this.bossTrial)this.exploration=explorationMenu(this.content,()=>this.input.clear(),resume,this.explorationTrial,this.practice||this.explorationTrial||this.bossTrial||this.chests||this.lab||new URLSearchParams(location.search).has('test'))
     if(this.practice&&!this.lab){
       this.workshop=abilityLab(this.content.combat,()=>this.input.clear(),resume)
       this.workshop.open()
@@ -125,16 +129,19 @@ export class GameRuntime {
     const dt = this.lastFrame === null ? 0 : (now - this.lastFrame) / 1000;
     this.lastFrame = now;
     try {
+      if(this.campaign?.paused)return
+      this.campaign?.update()
       if(this.workshop?.active||this.exploration?.active)return;
       if(this.content.combat.paused){this.levels.update();return;}
       const { alpha } = this.clock.advance(dt, (step) => this.content.update(step, this.input.sample()));
       this.content.render(alpha, dt);
+      this.campaign?.update()
       const m=this.content.movement;
       const stage=this.content.gates.stage;
-      const name=stage==='sealed'?(Math.hypot(m.position.x,m.position.z-123)<14?'North Gate · G to preview the unlock':placeName(m.position.x,m.position.z)):
+      const name=stage==='sealed'?(Math.hypot(m.position.x,m.position.z-123)<14?'North Gate · Sealed':placeName(m.position.x,m.position.z)):
         stage==='rising'?'The North Gate rises…':stage==='open'?'Walk north through the amber gate':
-        stage==='arena'?(this.bossTrial?'Ancient Forest Beast · Collect healing crystals':'Hollow King arena · G to simulate victory'):stage==='leaving'?'The return gate rises…':
-        stage==='exit'?'Walk north through the turquoise gate':'Realm complete · Preview ends here · R to reset';
+        stage==='arena'?(this.bossTrial||this.campaign?'Ancient Forest Beast · Collect healing crystals':'Hollow King arena · G to simulate victory'):stage==='leaving'?'The return gate rises…':
+        stage==='exit'?'Walk north through the turquoise gate':'Realm complete · R to reset';
       if(this.place && this.place.textContent!==name)this.place.textContent=name;
       if(this.speed) this.speed.textContent = Math.hypot(m.velocity.x,m.velocity.z).toFixed(1)+' m/s';
       if(this.crowd)this.crowd.textContent=this.content.swarmActive?String(this.content.swarmCount):'Off';
@@ -160,14 +167,14 @@ export class GameRuntime {
     this.content.openChest();this.levels.update()
   }
   private readonly focusGame=()=>this.engine.getRenderingCanvas()?.focus({preventScroll:true});
-  private readonly begin=()=>{this.input.clear();if(this.content.swarmActive&&!this.content.combat.defeated)this.content.toggleSwarm();else this.content.startRun(this.chests||this.practice);this.focusGame();};
+  private readonly begin=()=>{this.input.clear();if(this.campaign){this.campaign.open();return}if(this.content.swarmActive&&!this.content.combat.defeated)this.content.toggleSwarm();else this.content.startRun(this.chests||this.practice);this.focusGame();};
   private readonly exploreMap=()=>{this.input.clear();this.content.update(1/60,{x:0,z:0,sprint:false,jump:false,dash:false,reset:true});this.focusGame();};
   private readonly activateShield=()=>{this.input.triggerAbility();this.focusGame();};
   private readonly pressAttack=(event:PointerEvent)=>{if(event.button===0){this.focusGame();this.input.setAttack(true);}};
   private readonly releaseAttack=()=>this.input.setAttack(false);
   private combatHud(){
     const c=this.content.combat,seconds=Math.floor(c.elapsed),time=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
-    this.app?.classList.toggle('in-combat',this.content.swarmActive);
+    this.app?.classList.toggle('in-combat',!!this.content.round||this.content.swarmActive);
     if(this.hp){this.hp.max=c.maxHP;this.hp.value=c.hp;}
     if(this.hpValue)this.hpValue.textContent=c.hp+' / '+c.maxHP;
     if(this.coins&&this.coins.textContent!==String(c.run.coins)){
@@ -183,10 +190,10 @@ export class GameRuntime {
     if(this.guard)this.guard.textContent=c.guard===3?'Charged':c.guard+' / 3';
     if(this.shield){this.shield.disabled=c.cooldown>0||c.defeated;}
     if(this.shieldState)this.shieldState.textContent=c.cooldown>0?c.cooldown.toFixed(1)+'s':'Ready';
-    if(this.startRun){this.startRun.textContent=this.content.swarmActive?'End survival':'Start survival';}
+    if(this.startRun){this.startRun.textContent=this.campaign?(this.content.round?'Save & leave':'Play / Continue'):this.content.swarmActive?'End survival':'Start survival';}
     if(this.defeat&&this.defeat.hidden===c.defeated){
       this.defeat.hidden=!c.defeated;
-      if(c.defeated){this.input.clear();if(this.score)this.score.textContent=c.kills+' defeated · '+time+' survived · Level '+c.run.level+' · '+c.run.coins+' coins · +'+c.run.earned+((this.practice||this.explorationTrial||this.bossTrial)?' practice XP':' mastery XP');this.retry?.focus();}
+      if(c.defeated){this.input.clear();if(this.score)this.score.textContent=c.kills+' defeated · '+time+' survived · Level '+c.run.level+' · '+c.run.coins+' coins · +'+c.run.earned+((this.practice||this.explorationTrial||this.bossTrial||this.chests||this.lab||new URLSearchParams(location.search).has('test'))?' practice XP':' mastery XP');this.retry?.focus();}
     }
     const cam=this.content.scene.activeCamera,canvas=this.engine.getRenderingCanvas();
     let n=0;
@@ -205,6 +212,7 @@ export class GameRuntime {
     for(;n<this.numbers.length;n++)this.numbers[n]!.hidden=true;
   }
   private readonly view = (event: KeyboardEvent): void => {
+    if(this.campaign?.paused)return
     if(event.code==='Escape'&&this.content.cinematic.active){this.content.skipCinematic();this.input.clear();this.focusGame();return}
     if(this.content.cinematic.active||this.content.combat.paused||this.workshop?.active||this.exploration?.active)return;
     if(this.lab&&event.code!=='KeyC')return;
@@ -212,6 +220,10 @@ export class GameRuntime {
     if(event.target===this.selector)return;
     if(event.code==='KeyB'&&!event.repeat&&!event.ctrlKey&&!event.altKey&&!event.metaKey){
       if(this.exploration?.available)this.exploration.open();else this.chestAction();return
+    }
+    if(this.campaign&&['KeyG','KeyH','KeyJ'].includes(event.code)){
+      if(event.code==='KeyH'&&!event.repeat)this.begin()
+      return
     }
     if(event.code==='KeyG' && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey)this.content.preview();
     if(event.code==='KeyH' && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey) this.content.toggleSwarm();
@@ -239,11 +251,12 @@ export class GameRuntime {
   };
 
   private readonly visibility = (): void => {
-    if (document.hidden) this.pause();
+    if (document.hidden) {this.content.checkpoint(true);this.pause();}
     else this.start();
   };
 
   private readonly pagehide = (event: PageTransitionEvent): void => {
+    this.content.checkpoint(true)
     if (event.persisted) this.pause();
     else this.dispose();
   };
@@ -273,6 +286,7 @@ export class GameRuntime {
     window.removeEventListener('resize', this.resize);
     this.reduced.removeEventListener('change',this.resize);
     document.removeEventListener('visibilitychange', this.visibility);
+    this.campaign?.dispose()
     window.removeEventListener('pagehide', this.pagehide);
     window.removeEventListener('pageshow', this.visibility);
     this.clock.reset();

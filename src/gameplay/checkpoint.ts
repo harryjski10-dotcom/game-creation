@@ -1,0 +1,66 @@
+import type {Combat} from './combat'
+import type {Exploration} from './exploration'
+import type {Round} from './round'
+import {upgrades} from './progression'
+import {ids} from './relics'
+import {recipes} from './runes'
+
+export function snapshot(c:Combat,e:Exploration,r:Round,p:{x:number,z:number},crystals:Set<number>,boss?:{hp:number,phase:number}){
+ const {level,xp,coins,earned,ranks,choices,drops}=c.run
+ const {owned,opened,offers,forged}=c.magic
+ const {hp,kills,dealt,elapsed,cooldown,guard,style,path}=c
+ return {boss:boss?{hp:Math.max(1,boss.hp),phase:boss.phase}:null,phase:r.phase,ticks:r.ticks,x:p.x,z:p.z,crystals:[...crystals],
+  combat:{hp,kills,dealt,elapsed,cooldown,guard,style,path},
+  run:{level,xp,coins,earned,ranks,choices,drops},
+  owned:[...owned],opened:[...opened],offers,forged:[...forged],
+  used:[...e.used],secrets:[...e.secretsFound]}
+}
+type Save=ReturnType<typeof snapshot>
+const count=(n:number)=>Number.isSafeInteger(n)&&n>=0
+const coord=(n:number)=>Number.isFinite(n)&&Math.abs(n)<=300
+function valid(s:Save){
+ const a=s.run,b=s.combat
+ const range={first:[0,17999],sentinel:[18000,18000],rest:[18000,18719],second:[18000,35999],gate:[36000,36000],beast:[36000,36000],exit:[36000,36000]}[s.phase]
+ return (!s.boss||(count(s.boss.hp)&&s.boss.hp>0&&s.boss.hp<=1000&&[1,2,3].includes(s.boss.phase)))&&
+ Object.keys(a).length===7&&Object.keys(b).length===8&&Object.keys(a.ranks).length===Object.keys(upgrades).length&&
+ range&&count(s.ticks)&&s.ticks>=range[0]!&&s.ticks<=range[1]!&&coord(s.x)&&coord(s.z)&&
+ [a.level,a.xp,a.coins,a.earned,b.guard,b.kills,b.dealt].every(count)&&a.level>=1&&
+ [b.elapsed,b.cooldown,b.hp].every(n=>Number.isFinite(n)&&n>=0)&&b.hp>0&&
+ ['balanced','blade','ward'].includes(b.style)&&['none','fortress','warlord'].includes(b.path)&&
+ Object.keys(upgrades).every(k=>count(a.ranks[k as keyof typeof upgrades]))&&
+ [a.choices,s.offers,s.owned,s.opened,s.forged,s.used,s.secrets,s.crystals].every(v=>Array.isArray(v)&&new Set<unknown>(v).size===v.length)&&
+ [0,3].includes(a.choices.length)&&[0,3].includes(s.offers.length)&&
+ a.choices.every(k=>Object.hasOwn(upgrades,k))&&s.owned.every(k=>ids.includes(k))&&
+ s.offers.every(k=>ids.includes(k)&&!s.owned.includes(k))&&s.forged.every(k=>Object.hasOwn(recipes,k))&&
+ s.opened.every(count)&&s.crystals.every(count)&&[...s.used,...s.secrets].every(k=>typeof k==='string')&&
+ Array.isArray(a.drops)&&a.drops.length<=256&&a.drops.every(d=>coord(d.x)&&coord(d.y)&&coord(d.z)&&count(d.xp)&&count(d.coins))
+}
+export function restore(s:Save,c:Combat,e:Exploration,r:Round){
+ r.phase=s.phase;r.ticks=s.ticks
+ Object.assign(c.run,s.run);Object.assign(c,s.combat)
+ c.magic.owned=new Set(s.owned);c.magic.opened=new Set(s.opened);c.magic.offers=s.offers
+ s.forged.forEach(k=>c.magic.forged.add(k))
+ s.used.forEach(k=>e.used.add(k));s.secrets.forEach(k=>e.secretsFound.add(k))
+}
+const key='ashwrought.v2.ironclad'
+export function journal(storage:()=>Pick<Storage,'getItem'|'setItem'>){
+ let failed=false
+ function read(){
+  try{
+   const raw=storage().getItem(key)
+   if(raw){
+    const data=JSON.parse(raw) as {version:number,mastery:number,cleared:boolean,active:Save|null}
+    if(data.version!==2||!count(data.mastery)||typeof data.cleared!=='boolean')throw Error()
+    try{if(data.active!==null&&!valid(data.active))throw Error()}catch{failed=true;data.active=null}
+    return data
+   }
+  }catch{failed=true}
+  return {version:2,mastery:0,cleared:false,active:null}
+ }
+ const profile=read()
+ return {profile,get failed(){return failed},
+  write(mastery:number,active:Save|null,clear=false){
+   profile.mastery=Math.max(profile.mastery,mastery);profile.active=structuredClone(active);profile.cleared ||= clear
+   try{storage().setItem(key,JSON.stringify(profile));failed=false}catch{failed=true}
+  }}
+}
