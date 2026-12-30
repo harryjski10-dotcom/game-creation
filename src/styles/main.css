@@ -33,3 +33,6 @@ kbd { font-family: inherit; font-size: .75rem; padding: .2rem .35rem; border-rad
 .graphics { position:absolute;top:1.5rem;right:1.5rem;background:#101710eb;color:#d7e0d2;padding:.45rem .7rem;font-size:.8rem; }
 .graphics select { font:inherit;color:#ffda93;background:#20271d;border:1px solid #88704a;padding:.22rem;margin-left:.4rem; }
 @media(max-width:600px){.graphics{top:9.5rem;left:1rem;right:auto;}}
+
+/* Small locator appears only when nearby enemies obscure the player. */
+#player-locator { position:absolute; left:0; top:0; width:8px; height:8px; pointer-events:none; background:#f3d18a; border:1px solid #49351c; box-shadow:0 0 0 1px #161b1c99; }

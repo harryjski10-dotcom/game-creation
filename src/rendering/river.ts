@@ -2,6 +2,7 @@ import type { Scene } from '@babylonjs/core/scene';
 import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
+import { Vector2 } from '@babylonjs/core/Maths/math.vector';
 import { channel, inland } from '../gameplay/eldergrove';
 
 export function river(scene:Scene){
@@ -23,34 +24,60 @@ export function river(scene:Scene){
     attribute vec2 uv;
     uniform mat4 worldViewProjection;
     varying vec2 riverXZ;
+    varying vec3 waterPoint;
     void main(){
       riverXZ=uv;
+      waterPoint=position+vec3(0.,-.38,0.);
       gl_Position=worldViewProjection*vec4(position,1.);
     }`;
   const fragmentSource=`
     precision highp float;
     varying vec2 riverXZ;
+    varying vec3 waterPoint;
     uniform float clock;
+    uniform vec3 eye;
+    uniform vec3 haze;
+    uniform vec2 fogRange;
     void main(){
-      vec2 p=floor(riverXZ*14.)/14.;
-      float t=clock*.62;
-      float current=sin(p.y*7.+sin(p.x*1.25-t)*1.5+t*.36)
-                   +.66*sin(p.y*12.+p.x*.8-t)+.35*sin(p.x*3.-t*2.+p.y*18.);
-      float bank=smoothstep(2.3,3.9,abs(p.y)+current*.18);
-      vec3 c=mix(vec3(.043,.137,.206),vec3(.085,.254,.299),bank);
-      c+=vec3(.02,.045,.062)*floor(1.2+current*.76);
-      c+=vec3(.14,.22,.24)*smoothstep(1.58,1.9,current);
-      c+=bank*vec3(.11,.16,.13)*step(1.19,current);
+      // Deliberate world-space texels and intersecting wavelets, not sliding blue stripes.
+      vec2 p=floor(riverXZ*13.+.5)/13.;
+      float t=clock*.8;
+      float a=p.x*2.6+p.y*5.3-t;
+      float b=p.x*4.7-p.y*3.5+t*.77;
+      float c=p.y*12.5+p.x*.94-t*1.62;
+      float ripple=sin(a)+.48*sin(b)+.24*sin(c);
+      vec2 slope=vec2(.073*cos(a)+.053*cos(b)+.018*cos(c),.095*cos(a)-.04*cos(b)+.053*cos(c));
+      vec3 normal=normalize(vec3(-slope.x,1.,-slope.y));
+      vec3 viewDir=normalize(eye-waterPoint);
+      vec3 refl=reflect(-viewDir,normal);
+      float fresnel=.055+.70*pow(1.-max(0.,dot(normal,viewDir)),4.);
+      float shallow=smoothstep(2.2,4.0,abs(p.y)+ripple*.19);
+      vec3 water=mix(vec3(.039,.116,.155),vec3(.073,.199,.174),shallow);
+      float sky=smoothstep(-.14,.88,refl.y);
+      vec3 reflection=mix(vec3(.08,.16,.14),vec3(.31,.43,.48),sky);
+      float glint=pow(max(0.,dot(reflect(-normalize(vec3(.48,1.,-.38)),normal),viewDir)),58.);
+      water=mix(water,reflection,fresnel)+glint*vec3(.25,.20,.10);
+      water+=vec3(.013,.026,.027)*floor(1.+ripple*.60);
+      float crest=smoothstep(1.04,1.27,ripple)*smoothstep(.30,.62,sin(p.x*4.1+p.y*2.8-t));
+      water+=crest*vec3(.054,.079,.081);
+      float edge=smoothstep(3.45,3.9,abs(p.y)+ripple*.17)*(1.-smoothstep(4.28,4.65,abs(p.y)));
+      float foam=edge*smoothstep(.67,1.28,ripple+sin(p.x*6.7+p.y*4.)*.26);
+      water=mix(water,vec3(.39,.48,.42),foam*.44);
       float under=1.-smoothstep(2.3,3.65,abs(mod(p.x+45.,90.)-45.));
-      gl_FragColor=vec4(c*(1.-.48*under),1.);
+      water*=1.-.46*under;
+      float fog=smoothstep(fogRange.x,fogRange.y,length(eye-waterPoint));
+      gl_FragColor=vec4(mix(water,haze,fog),1.);
     }`;
-  const mat=new ShaderMaterial('Deep current',scene,{vertexSource,fragmentSource},{
-    attributes:['position','uv'],uniforms:['worldViewProjection','clock']
+  const mat=new ShaderMaterial('Blackwater reflected sky',scene,{vertexSource,fragmentSource},{
+    attributes:['position','uv'],uniforms:['worldViewProjection','clock','eye','haze','fogRange']
   });
-  surface.material=mat;
-  let t=0;
+  surface.material=mat;surface.isPickable=false;
+  let t=0;const fogRange=new Vector2();
   scene.onBeforeRenderObservable.add(()=>{
     t+=Math.min(.08,scene.getEngine().getDeltaTime()/1000);
     mat.setFloat('clock',t);
+    if(scene.activeCamera)mat.setVector3('eye',scene.activeCamera.globalPosition);
+    mat.setColor3('haze',scene.fogColor);
+    mat.setVector2('fogRange',fogRange.set(scene.fogStart,scene.fogEnd));
   });
 }

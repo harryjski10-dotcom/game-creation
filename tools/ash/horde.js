@@ -19,7 +19,7 @@ for(let i=0;i<15000&&swarm.actors.length<200;i++){
 }
 if(swarm.actors.length!==200)throw Error('Expected 200 actors, got '+swarm.actors.length)
 for(let i=0;i<30;i++)swarm.step(1/60,target,false)
-const frame=()=>{view.render(swarm,1,1/60,target.x,target.z);game.render(1,.1)}
+const frame=()=>{view.render(swarm,1,1/60,target.x,target.z);game.render(1,.1,swarm.actors.length)}
 const engineInfo=engine.getGlInfo()
 function countOnScreen(){
  const cam=game.scene.activeCamera,viewport=cam.viewport.toGlobal(engine.getRenderWidth(),engine.getRenderHeight())

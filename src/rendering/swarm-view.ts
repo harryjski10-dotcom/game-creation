@@ -11,7 +11,7 @@ import {Color3} from '@babylonjs/core/Maths/math.color'
 import {Matrix,Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector'
 import {Frustum} from '@babylonjs/core/Maths/math.frustum'
 import {Plane} from '@babylonjs/core/Maths/math.plane'
-import {enemyRig,kinds,crowdParts,limbPose} from './enemies'
+import {enemyRig,kinds,crowdParts,limbPose,crowdDetail} from './enemies'
 import {SWARM_LIMIT,type Kind,type Swarm} from '../gameplay/swarm'
 
 const colors:Record<Kind,string>={Hollowling:'#f4c879',Barkbound:'#dba961',Thornstalker:'#a9e56b',Ruinboar:'#ec9766',Blightwisp:'#69deca',Sporekeeper:'#bf8bea',Duskfang:'#ef759e'}
@@ -67,7 +67,7 @@ export function createSwarmView(scene:Scene){
  function start(){for(const parts of rigs?.values()??[])for(const p of parts)p.buffer.reset();for(const b of cues?.values()??[])b.reset();shadows?.reset()}
  function clear(){start();finish();for(const v of fallback.values())v.root.dispose();fallback.clear();time=0;drawn=0}
  return {clear,get drawn(){return drawn},render(swarm:Swarm,alpha:number,dt:number,x:number,z:number){
-   time+=Math.min(dt,.1);start();drawn=0
+   time+=Math.min(dt,.1);start();drawn=0;crowdDetail(scene,swarm.actors.length)
    const cam=scene.activeCamera
    if(instanced&&cam){
     cam.getViewMatrix();cam.getProjectionMatrix()

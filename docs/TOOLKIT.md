@@ -61,3 +61,7 @@ These four pinned packages are isolated in tools/author. Run only in the develop
 See [Character workflow](CHARACTER-WORKFLOW.md) for the approved remote Blender and isolated GLB toolchain. See [Stage 5 swarm preview](STAGE-5-SWARM.md) for the opt-in swarm prototype and checks. Neither the Blender toolchain nor GLB loader is a runtime requirement.
 
 The [full horde and retro presentation pass](HORDE-PRESENTATION.md) adds a browser-only, repeatable 200-body fixture and production H/J review controls. Reuse the same preset, seed, heights and viewport before increasing graphics load.
+
+## Graphics review baseline
+
+See [Stage 5 Eldergrove graphics overhaul](STAGE-5-GRAPHICS.md) for material selection, visual budgets, actual browser checks and matched crowd-fixture measurements. Start Stage 6 VFX work from this baseline; preserve the adaptive crowd material and atmospheric caps.

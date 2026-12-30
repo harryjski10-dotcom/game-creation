@@ -5,8 +5,10 @@ import {NullEngine} from '@babylonjs/core/Engines/nullEngine.js'
 import {Scene} from '@babylonjs/core/scene.js'
 const host=await createServer({server:{middlewareMode:true,hmr:false},appType:'custom'})
 after(()=>host.close())
-const {enemyRig,kinds,crowdParts}=await host.ssrLoadModule('/src/rendering/enemies.ts')
+const {enemyRig,kinds,crowdParts,crowdDetail}=await host.ssrLoadModule('/src/rendering/enemies.ts')
 const {EnemyMotion,profiles}=await host.ssrLoadModule('/src/gameplay/enemy-behavior.ts')
+const {surfacePixels,atlasUV,surfaceTiles}=await host.ssrLoadModule('/src/rendering/surfaces.ts')
+const {atmosphereBudget}=await host.ssrLoadModule('/src/rendering/atmosphere.ts')
 test('seven different silhouettes use shared geometry and independent joints',()=>{
  const engine=new NullEngine(),scene=new Scene(engine),sizes=new Set()
  try{
@@ -74,4 +76,40 @@ test('all crowd meshes keep valid indexed geometry, bounded atlas UVs and share 
   }
   assert.equal(materials.size,1);assert.ok([...materials][0].backFaceCulling)
  }finally{scene.dispose();engine.dispose()}
+})
+
+test('authored PBR maps are deterministic, tightly packed, and distinguish metallic and rough surfaces',()=>{
+ const a=surfacePixels(),b=surfacePixels()
+ assert.equal(a.width,256);assert.equal(a.height,32)
+ assert.deepEqual(a.albedo,b.albedo);assert.deepEqual(a.orm,b.orm);assert.deepEqual(a.normal,b.normal)
+ assert.equal(a.orm.length,a.width*a.height*4)
+ const steel=(16*a.width+16)*4,bark=(16*a.width+48)*4
+ assert.ok(a.orm[steel+2]>160);assert.equal(a.orm[bark+2],0)
+ assert.ok(a.orm[bark+1]>a.orm[steel+1])
+ assert.ok(a.normal[steel+2]>=240)
+ for(const tile of Object.keys(surfaceTiles)){
+  const lo=atlasUV(tile,0,0),hi=atlasUV(tile,1,1)
+  assert.ok(lo[0]>0&&hi[0]<1&&lo[1]>0&&hi[1]<1&&lo[0]<hi[0]&&lo[1]<hi[1])
+ }
+})
+test('dense material LOD preserves geometry and restores PBR with hysteresis',()=>{
+ const engine=new NullEngine(),scene=new Scene(engine)
+ try{
+  const {mesh}=crowdParts(scene,'Hollowling')[0],p=mesh.getVerticesData('position'),uv=mesh.getVerticesData('uv'),mat=mesh.material
+  assert.equal(mat.getClassName(),'PBRMaterial')
+  crowdDetail(scene,95);assert.equal(mesh.material,mat)
+  crowdDetail(scene,200);assert.equal(mesh.material.getClassName(),'StandardMaterial')
+  assert.deepEqual(mesh.getVerticesData('position'),p);assert.deepEqual(mesh.getVerticesData('uv'),uv)
+  crowdDetail(scene,80);assert.equal(mesh.material.getClassName(),'StandardMaterial')
+  crowdDetail(scene,71);assert.equal(mesh.material,mat)
+ }finally{scene.dispose();engine.dispose()}
+})
+test('atmospheric effects cap density and honour retro and reduced motion',()=>{
+ const calm=atmosphereBudget('Classic',0,false),dense=atmosphereBudget('Classic',200,false)
+ assert.ok(calm.motes+2*calm.glows+calm.shafts<=40)
+ assert.ok(dense.motes<calm.motes&&dense.glows<calm.glows&&dense.shafts===0)
+ for(const mode of ['Retro','Classic','Smooth']){
+  const reduced=atmosphereBudget(mode,0,true)
+  assert.equal(reduced.motes,0);assert.equal(reduced.shafts,0)
+ }
 })

@@ -2,6 +2,7 @@ import { placeName } from '../gameplay/eldergrove';
 import { modeFrom, preferenceKey, renderSize } from './graphics';
 import { pixelPass } from './pixel-pass';
 import { Engine } from '@babylonjs/core/Engines/engine';
+import { Vector3, Matrix } from '@babylonjs/core/Maths/math.vector';
 import { FixedStepClock } from '../core/fixed-step';
 import { RuntimeLifecycle } from '../core/lifecycle';
 import { createMovementScene } from './movement-scene';
@@ -23,6 +24,8 @@ export class GameRuntime {
   private readonly speed = document.querySelector<HTMLElement>('#speed');
   private readonly dash = document.querySelector<HTMLElement>('#dash-status');
   private readonly crowd = document.querySelector<HTMLElement>('#swarm-status');
+  private readonly locator = document.querySelector<HTMLElement>('#player-locator');
+  private readonly reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
 
   constructor(canvas: HTMLCanvasElement, hooks: Hooks) {
     this.hooks = hooks;
@@ -44,6 +47,7 @@ export class GameRuntime {
     }
     window.addEventListener('keydown', this.view);
     window.addEventListener('resize', this.resize);
+    this.reduced.addEventListener('change',this.resize);
     document.addEventListener('visibilitychange', this.visibility);
     window.addEventListener('pagehide', this.pagehide);
     window.addEventListener('pageshow', this.visibility);
@@ -65,6 +69,16 @@ export class GameRuntime {
       if(this.place && this.place.textContent!==name)this.place.textContent=name;
       if(this.speed) this.speed.textContent = Math.hypot(m.velocity.x,m.velocity.z).toFixed(1)+' m/s';
       if(this.crowd)this.crowd.textContent=this.content.swarmActive?String(this.content.swarmCount):'Off';
+      if(this.locator){
+        const canvas=this.engine.getRenderingCanvas(),cam=this.content.scene.activeCamera;
+        if(this.content.focusNeeded&&cam&&canvas){
+          const p=this.content.playerPosition,point=Vector3.Project(new Vector3(p.x,p.y+2.40,p.z),Matrix.IdentityReadOnly,
+            this.content.scene.getTransformMatrix(),cam.viewport.toGlobal(canvas.clientWidth,canvas.clientHeight));
+          const visible=point.z>=0&&point.z<=1&&point.x>5&&point.y>5&&point.x<canvas.clientWidth-5&&point.y<canvas.clientHeight-5;
+          this.locator.hidden=!visible;
+          if(visible)this.locator.style.transform='translate3d('+Math.round(point.x)+'px,'+Math.round(point.y)+'px,0) translate(-50%,-50%) rotate(45deg)';
+        }else this.locator.hidden=true;
+      }
       if(this.dash) this.dash.textContent = m.cooldown>0 ? m.cooldown.toFixed(1)+'s' : 'Ready';
     } catch (error) {
       this.dispose();
@@ -86,6 +100,7 @@ export class GameRuntime {
     if (!canvas) return;
     const mode = modeFrom(this.selector?.value ?? null);
     this.setPass(mode);
+    this.content.setVisualMode(mode,this.reduced.matches);
     const size = renderSize(canvas.clientWidth, canvas.clientHeight, mode);
     this.engine.setSize(size.width, size.height);
     canvas.style.imageRendering = mode === 'Smooth' ? 'auto' : 'pixelated';
@@ -131,6 +146,7 @@ export class GameRuntime {
     this.engine.stopRenderLoop(this.frame);
     window.removeEventListener('keydown', this.view);
     window.removeEventListener('resize', this.resize);
+    this.reduced.removeEventListener('change',this.resize);
     document.removeEventListener('visibilitychange', this.visibility);
     window.removeEventListener('pagehide', this.pagehide);
     window.removeEventListener('pageshow', this.visibility);

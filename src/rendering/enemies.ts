@@ -8,6 +8,8 @@ import { Color3 } from '@babylonjs/core/Maths/math.color'
 import { Vector3 as V } from '@babylonjs/core/Maths/math.vector'
 import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture'
 import { Texture } from '@babylonjs/core/Materials/Textures/texture'
+import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial'
+import { atlasUV, craftedSurface, surfaceForColor, linear, fastCrowdSurface } from './surfaces'
 
 export const kinds=['Hollowling','Barkbound','Thornstalker','Ruinboar','Blightwisp','Sporekeeper','Duskfang'] as const
 export type Kind=typeof kinds[number]
@@ -32,34 +34,27 @@ function paint(scene:Scene){
   palette.set(scene,mat)
   return mat
 }
-// Original pixel atlas: separate material responses, shared by every horde batch.
-const crowdPalette=new WeakMap<Scene,StandardMaterial>()
+// The native V3 shapes keep their authoring palette; live batches share one PBR atlas.
+const crowdPalette=new WeakMap<Scene,PBRMaterial>()
 function crowdPaint(scene:Scene){
  const cached=crowdPalette.get(scene);if(cached)return cached
- const mat=new StandardMaterial('Horde crafted surface atlas',scene)
- const diffuse=new Uint8Array(64*16*4),specular=new Uint8Array(diffuse.length)
- for(let y=0;y<16;y++)for(let x=0;x<64;x++){
-  const tile=x>>4,u=x%16,r=(u*73+y*151+u*y*17+(u^y)*31)%97
-  // Steel chips/edge scratches; wood grain; woven leather; muted organic skin.
-  const v=tile===0?(r<7?151:r>88?255:(u+2*y)%17===0?185:236):
-    tile===1?(u%5===0?151:(u+Math.floor(y/5))%6===0?188:222+r%26):
-    tile===2?((u+y)%5===0?190:230+r%15):(r<9?176:r>89?249:224+r%18)
-  const k=(y*64+x)*4
-  diffuse.set([v,v,v,255],k)
-  const gloss=tile===0?(r>88?229:174):tile===3?61:22
-  specular.set([gloss,gloss,gloss,tile===0?205:tile===3?112:45],k)
- }
- mat.diffuseTexture=RawTexture.CreateRGBATexture(diffuse,64,16,scene,false,false,Texture.NEAREST_SAMPLINGMODE)
- mat.specularTexture=RawTexture.CreateRGBATexture(specular,64,16,scene,false,false,Texture.NEAREST_SAMPLINGMODE)
- mat.specularTexture.hasAlpha=true;mat.useGlossinessFromSpecularMapAlpha=true
- mat.specularColor=new Color3(.25,.26,.28);mat.specularPower=60;mat.backFaceCulling=true
+ const mat=craftedSurface(scene,'Horde crafted PBR atlas',true,true)
+ mat.environmentIntensity=.83;mat.directIntensity=1.52
  crowdPalette.set(scene,mat);return mat
 }
-function atlasTile(r:number,g:number,b:number){
- if((r>.67&&g>.41&&g<b+.35)||(b>r&&b-g<.15&&g-r<.19))return 0
- if(g>r*1.12&&g>b*1.15||r>g*1.22&&g>b*1.12)return 1
- if(b>g*1.13&&r>g*1.04)return 2
- return 3
+type CrowdChart={mesh:Mesh,raw:Float32Array,physical:Float32Array}
+const crowdCharts=new WeakMap<Scene,{fast:boolean,charts:CrowdChart[]}>()
+export function crowdDetail(scene:Scene,count:number){
+ const state=crowdCharts.get(scene);if(!state)return
+ // Hysteresis prevents recompiling shaders as a horde crosses the boundary.
+ const dense=state.fast?count>=72:count>=96
+ if(dense===state.fast)return
+ state.fast=dense
+ const mat=dense?fastCrowdSurface(scene):crowdPaint(scene)
+ for(const chart of state.charts){
+  chart.mesh.material=mat
+  chart.mesh.setVerticesData('color',dense?chart.raw:chart.physical,false,4)
+ }
 }
 // Build a single indexed surface per articulated region, in local pivot space.
 class Part {
@@ -125,12 +120,23 @@ class Part {
        const dot=x*(this.n[A]!+this.n[B]!+this.n[C]!)+y*(this.n[A+1]!+this.n[B+1]!+this.n[C+1]!)+z*(this.n[A+2]!+this.n[B+2]!+this.n[C+2]!)
        if(dot>1e-9)clean.push(a,c,b);else clean.push(a,b,c)
       }
-      d.indices=clean;d.uvs=this.uv.map((v,i)=>{
-       const k=Math.floor(i/2)*4,tile=atlasTile(this.c[k]!,this.c[k+1]!,this.c[k+2]!)
-       return i%2?(v*14+.5)/16:(tile*16+v*14+.5)/64
-      })
+      d.indices=clean
+      d.colors=this.c.map((v,i)=>i%4===3?v:linear(v))
+      const uv:number[]=[]
+      for(let i=0;i<this.uv.length;i+=2){
+       const j=i*2,tile=surfaceForColor(this.c[j]!,this.c[j+1]!,this.c[j+2]!)
+       uv.push(...atlasUV(tile,this.uv[i]!,this.uv[i+1]!))
+      }
+      d.uvs=uv
     }
     d.applyToMesh(m);m.material=forCrowd?crowdPaint(scene):paint(scene);m.position.set(...this.joint);m.isPickable=false
+    if(forCrowd){
+      let state=crowdCharts.get(scene)
+      if(!state){state={fast:false,charts:[]};crowdCharts.set(scene,state)}
+      const raw=new Float32Array(this.c),physical=new Float32Array(this.c.map((v,i)=>i%4===3?v:linear(v)))
+      state.charts.push({mesh:m,raw,physical})
+      if(state.fast){m.material=fastCrowdSurface(scene);m.setVerticesData('color',raw,false,4)}
+    }
     return m
   }
 }

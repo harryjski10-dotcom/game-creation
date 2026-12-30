@@ -5,9 +5,8 @@ import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder';
 import { CreateTube } from '@babylonjs/core/Meshes/Builders/tubeBuilder';
-import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
-import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture';
-import { Texture } from '@babylonjs/core/Materials/Textures/texture';
+import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
+import { craftedSurface, atlasUV, type Surface } from './surfaces';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import type { Movement } from '../gameplay/movement';
 
@@ -16,33 +15,26 @@ export function createIronclad(scene:Scene) {
     const node=new TransformNode(name,scene);
     node.parent=parent??null;node.position.set(x,y,z);return node;
   }
-  // Deterministic hammered metal flecks.
-  function paint(name:string,hex:string){
-    const m=new StandardMaterial(name,scene);
-    const data=new Uint8Array(16*16*4);
-    for(let i=0;i<256;i++){
-      const x=i%16,y=i>>4;
-      const chip=(x*73+y*43+x*y*7)%29;
-      const c=Color3.FromHexString(hex);
-      const seam = (y===1 || y===14) && x%4!==0;
-      const glint = (x+y*2)%16<2 && y>7;
-      const shade=seam?.79:glint?1.19:chip<2?.85:chip>26?1.11:1;
-      data.set([c.r,c.g,c.b].map(v=>Math.min(255,Math.round(255*v*shade))).concat(255),i*4);
-    }
-    m.diffuseTexture=RawTexture.CreateRGBATexture(data,16,16,scene,false,false,Texture.NEAREST_SAMPLINGMODE);
-    m.specularColor=new Color3(.06,.06,.06);
-    return m;
+  // Colour-tinted original PBR maps shared with the woodland and horde.
+  const materialTiles=new Map<PBRMaterial,Surface>();
+  function paint(name:string,hex:string,tile:Surface){
+    const m=craftedSurface(scene,name,true,true);
+    m.albedoColor=Color3.FromHexString(hex).toLinearSpace();
+    m.directIntensity=1.7;m.environmentIntensity=1.27
+    materialTiles.set(m,tile);return m;
   }
-  const iron=paint('tempered steel','#8899B9'),edge=paint('silver','#C6D4E8'),black=paint('mail','#172039');
-  const trim=paint('gunmetal','#405173'),red=paint('carmine','#CC1634'),wine=paint('crimson shadow','#870F2D');
-  for(const m of [iron,edge,trim]){
-    m.specularColor=new Color3(.42,.48,.56);
-    m.specularPower=21;
-    m.emissiveColor=new Color3(.048,.058,.085);
+  const iron=paint('tempered steel','#9EACC5','steel'),edge=paint('silver','#CDD7E3','steel'),black=paint('mail','#283044','cloth');
+  const trim=paint('gunmetal','#566783','steel'),red=paint('carmine','#D62B3A','cloth'),wine=paint('crimson shadow','#8F172B','cloth');
+  for(const m of [iron,edge,trim]){m.emissiveColor=new Color3(.026,.030,.040);m.specularIntensity=.85}
+  function chart(mesh:Mesh,mat:PBRMaterial){
+    const uv=mesh.getVerticesData('uv');if(!uv)return
+    const tile=materialTiles.get(mat)!
+    for(let i=0;i<uv.length;i+=2){const v=atlasUV(tile,uv[i]!,uv[i+1]!);uv[i]=v[0];uv[i+1]=v[1]}
+    mesh.setVerticesData('uv',uv);mesh.material=mat
   }
   // A series of elliptical cross sections from bottom to top defines each forged shell.
   type Ring=[number,number,number,number?];
-  function shell(parent:TransformNode,name:string,mat:StandardMaterial,x:number,y:number,z:number,rings:Ring[],segments=20){
+  function shell(parent:TransformNode,name:string,mat:PBRMaterial,x:number,y:number,z:number,rings:Ring[],segments=20){
     const mesh=new Mesh(name,scene),v=new VertexData();
     const positions:number[]=[],indices:number[]=[],uvs:number[]=[],normals:number[]=[];
     rings.forEach(([h,rx,rz,offset=0],j)=>{
@@ -56,11 +48,11 @@ export function createIronclad(scene:Scene) {
     });
     VertexData.ComputeNormals(positions,indices,normals);
     v.positions=positions;v.indices=indices;v.normals=normals;v.uvs=uvs;v.applyToMesh(mesh);
-    mesh.parent=parent;mesh.material=mat;mesh.position.set(x,y,z);return mesh;
+    mesh.parent=parent;chart(mesh,mat);mesh.position.set(x,y,z);return mesh;
   }
-  function oval(parent:TransformNode,name:string,m:StandardMaterial,x:number,y:number,z:number,w:number,h:number,d:number){
+  function oval(parent:TransformNode,name:string,m:PBRMaterial,x:number,y:number,z:number,w:number,h:number,d:number){
     const mesh=CreateSphere(name,{segments:8,diameterX:w,diameterY:h,diameterZ:d},scene);
-    mesh.parent=parent;mesh.material=m;mesh.position.set(x,y,z);return mesh;
+    mesh.parent=parent;chart(mesh,m);mesh.position.set(x,y,z);return mesh;
   }
   const root=joint('ironclad'),hips=joint('hips',root,0,.91),body=joint('cuirass',hips);
   oval(body,'hauberk',black,0,.25,0,.45,.69,.32);
@@ -90,7 +82,7 @@ export function createIronclad(scene:Scene) {
       return new Vector3(.46*t+s*.039*Math.sin(t*3),.046+.17*Math.sin(t*5.97)-.108*t+.062*Math.sin(t*9)+s*.023*t,-.85*t);
     });
     const lock=CreateTube('swept plume',{path,tessellation:10,radiusFunction:i=>.003+(.041+.046*Math.sin(i/24*Math.PI))*Math.pow(1-i/24,.47)},scene);
-    lock.parent=plume;lock.material=s<0?wine:red;
+    lock.parent=plume;chart(lock,s<0?wine:red);
   }
   const limbs=[-1,1].map(s=>{
     const leg=joint('thigh',hips,s*.129,0);

@@ -13,6 +13,9 @@ import '@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent';
 import { ShadowGenerator } from '@babylonjs/core/Lights/Shadows/shadowGenerator';
 import { grove, radius, inland, randomStream } from '../gameplay/eldergrove';
 import { woodland } from './woodland';
+import { skyProbe } from './surfaces';
+import { createAtmosphere } from './atmosphere';
+import type { Mode } from './graphics';
 import {Swarm} from '../gameplay/swarm';
 import {createSwarmView} from './swarm-view';
 import { SPAWN } from '../gameplay/course';
@@ -41,21 +44,22 @@ export function obstructsCamera(a: Position, b: Position, box: Box): boolean {
 export function createMovementScene(engine: Engine) {
   const scene=new Scene(engine);
   scene.ambientColor=new Color3(.38,.38,.38);
+  skyProbe(scene);
   const camera=new FreeCamera('elevated-follow',new Vector3(0,13,-23),scene);
   camera.minZ=.1;camera.maxZ=105;camera.fov=.88;
   scene.activeCamera=camera;
   const ambient=new HemisphericLight('sky',new Vector3(0,1,0),scene);
-  ambient.intensity=.66;ambient.diffuse=new Color3(.82,.91,1);ambient.groundColor=new Color3(.16,.17,.24);
+  ambient.intensity=.60;ambient.diffuse=new Color3(.83,.91,1);ambient.groundColor=new Color3(.21,.23,.26);
   const sun=new DirectionalLight('sun',new Vector3(-.55,-1,.45),scene);
-  sun.position.set(15,26,-13);sun.intensity=.86;sun.diffuse=Color3.FromHexString('#FFE0B0');
+  sun.position.set(15,26,-13);sun.intensity=.92;sun.diffuse=Color3.FromHexString('#FFE0AC');
   const shadow=new ShadowGenerator(512,sun);
   shadow.usePoissonSampling=true;
   shadow.bias=.002;shadow.normalBias=.045;
-  const world=grove(), forest=woodland(scene,world);
+  const world=grove(), forest=woodland(scene,world), atmosphere=createAtmosphere(scene,world);
   scene.fogMode=Scene.FOGMODE_LINEAR;
-  scene.fogStart=26;scene.fogEnd=50;
-  scene.fogColor=new Color3(.30,.40,.45);
-  scene.clearColor=new Color4(.30,.40,.45,1);
+  scene.fogStart=27;scene.fogEnd=54;
+  scene.fogColor=new Color3(.28,.36,.39);
+  scene.clearColor=new Color4(.28,.36,.39,1);
   forest.refresh(SPAWN.x,SPAWN.z);
   const rig=createIronclad(scene);
   const player=rig.root;
@@ -111,6 +115,7 @@ export function createMovementScene(engine: Engine) {
   snap();
   return {
     scene,gates,get movement(){return movement;},toggleSwarm,
+    setVisualMode(mode:Mode,reduced=false){atmosphere.configure(mode,reduced);},
     fullHorde(){ // Explicit review control: relocate to the existing open combat clearing.
       if(gates.inside||gates.stage!=='sealed')return;
       relocate(valley,-62);
@@ -120,6 +125,13 @@ export function createMovementScene(engine: Engine) {
     },
     get swarmDrawn(){return swarmView?.drawn??0;},
     get swarmCount(){return swarm?.actors.length??0;},get swarmActive(){return !!swarm;},
+    get focusNeeded(){
+      if(!swarm||swarm.actors.length<20)return false;
+      const {x,z}=movement.position;let near=0;
+      for(const a of swarm.actors)if(Math.hypot(a.motion.x-x,a.motion.z-z)<3.6&&++near>=5)return true;
+      return false;
+    },
+    get playerPosition(){return player.position;},
     preview(){
       if(gates.stage==='sealed'){
         if(Math.hypot(movement.position.x,movement.position.z-north)>14)relocate(valley,north-7);
@@ -154,7 +166,7 @@ export function createMovementScene(engine: Engine) {
       rig.update(movement,dt,input.reset);
       if(input.reset) snap();
     },
-    render(alpha:number,dt:number){
+    render(alpha:number,dt:number,fixtureCrowd=0){
       const p=movement.sample(alpha);
       p.x+=offset();drawGates(gates);
       player.position.set(p.x,p.y,p.z);
@@ -180,6 +192,7 @@ export function createMovementScene(engine: Engine) {
       }
       if(!gates.inside)forest.animate(dt);
       if(swarm)swarmView?.render(swarm,alpha,dt,p.x,p.z);
+      atmosphere.render(p.x,p.z,dt,swarm?.actors.length??fixtureCrowd,gates.inside);
       scene.render();
     },
   };

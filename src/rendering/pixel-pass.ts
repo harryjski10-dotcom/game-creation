@@ -24,12 +24,13 @@ void main(){
   float ink=smoothstep(.21,.55,neighbor-l);
   vec3 color=mix(vec3(l),rgb,1.035);
   // Warm illuminated stone/metal, cooler open shadows. Keep highlights controlled.
-  color+=vec3(.021,.009,-.017)*smoothstep(.35,.85,l);
+  color+=vec3(.030,.013,-.019)*smoothstep(.35,.85,l);
   color+=vec3(.005,.014,.032)*(1.0-smoothstep(.05,.51,l));
   color=mix(color,color*color*(3.-2.*color),.15);
-  color*=.975;
+  float edgeShade=smoothstep(.34,.74,length((vUV-.5)*vec2(1.,.85)));
+  color*=1.0-edgeShade*.065;
   color=floor(clamp(color,0.0,1.0)*levels+.5)/levels;
-  gl_FragColor=vec4(mix(color,vec3(.042,.055,.105),ink*.32),1.0);
+  gl_FragColor=vec4(mix(color,vec3(.042,.055,.105),ink*.23),1.0);
 }`;
 
 export function pixelPass(camera: Camera) {
@@ -38,7 +39,7 @@ export function pixelPass(camera: Camera) {
   let mode:Mode='Classic';
   pass.onApply=effect=>{
     effect.setFloat2('pixel',1/pass.width,1/pass.height);
-    effect.setFloat('levels',mode==='Retro'?10:34);
+    effect.setFloat('levels',mode==='Retro'?12:48);
   };
   return (next:Mode)=>{
     if(next===mode)return;

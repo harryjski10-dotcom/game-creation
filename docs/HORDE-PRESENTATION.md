@@ -54,3 +54,5 @@ Active meshes down 83.4%; representative median software frame interval down 27.
 ![Actual in-game full 200-horde preview](horde-200.jpg)
 
 ![Close-up camera with the same crowd](horde-close.jpg)
+
+**Subsequent graphics review:** [Stage 5 graphics overhaul](STAGE-5-GRAPHICS.md) supersedes the material and atmosphere descriptions above; this document preserves the earlier horde baseline.
