@@ -28,9 +28,9 @@ void main(){
   color+=vec3(.005,.014,.032)*(1.0-smoothstep(.05,.51,l));
   color=mix(color,color*color*(3.-2.*color),.15);
   float edgeShade=smoothstep(.34,.74,length((vUV-.5)*vec2(1.,.85)));
-  color*=1.0-edgeShade*.065;
+  color*=1.0-edgeShade*.035;
   color=floor(clamp(color,0.0,1.0)*levels+.5)/levels;
-  gl_FragColor=vec4(mix(color,vec3(.042,.055,.105),ink*.16),1.0);
+  gl_FragColor=vec4(mix(color,vec3(.042,.055,.105),ink*.10),1.0);
 }`;
 
 export function pixelPass(camera: Camera) {
@@ -39,7 +39,7 @@ export function pixelPass(camera: Camera) {
   let mode:Mode='Retro';
   pass.onApply=effect=>{
     effect.setFloat2('pixel',1/pass.width,1/pass.height);
-    effect.setFloat('levels',56);
+    effect.setFloat('levels',96);
   };
   return (next:Mode)=>{
     if(next===mode)return;

@@ -1,4 +1,6 @@
-import {terrainColour} from './terrain-art'
+import {terrainColour,terrainMicroPixels} from './terrain-art'
+import {taperedTube,archStone} from './procedural-mesh'
+import {PBRMaterial} from '@babylonjs/core/Materials/PBR/pbrMaterial'
 import type {Mode} from './graphics'
 import { river } from './river';
 import type { Scene } from '@babylonjs/core/scene';
@@ -48,10 +50,22 @@ class Batch {
       if(ring===0&&i>0&&i<n-1)this.idx.push(start,start+i+1,start+i,start+3*n,start+3*n+i,start+3*n+i+1);
     }
   }
-  finish(scene:Scene,material:Material,name:string,dynamic=false){
+  tube(sections:Parameters<typeof taperedTube>[0],c:number,sides=8,seed=0){
+    const g=taperedTube(sections,sides,seed),start=this.pos.length/3
+    for(let i=0;i<g.positions.length;i+=3)this.point(g.positions[i]!,g.positions[i+1]!,g.positions[i+2]!,c,g.tones[i/3]!,g.uv[i/3*2]!,g.uv[i/3*2+1]!,'bark')
+    this.idx.push(...g.indices.map(k=>k+start))
+  }
+  arch(x:number,y:number,z:number,inner:number,outer:number,depth:number,c:number,n=13){
+    for(let j=0;j<n;j++){
+     const g=archStone(x,y,z,inner,outer,depth,j*Math.PI/n+.012,(j+1)*Math.PI/n-.012),start=this.pos.length/3
+     for(let i=0;i<g.positions.length;i+=3)this.point(g.positions[i]!,g.positions[i+1]!,g.positions[i+2]!,c,.83+.16*Math.sin(j*.81)**2,g.uv[i/3*2]!,g.uv[i/3*2+1]!,'stone')
+     this.idx.push(...g.indices.map(k=>k+start))
+    }
+  }
+  finish(scene:Scene,material:Material,name:string,dynamic=false,normalOverride?:number[]){
     const mesh=new Mesh(name,scene),v=new VertexData(),normal:number[]=[];
     VertexData.ComputeNormals(this.pos,this.idx,normal);
-    v.positions=this.pos;v.indices=this.idx;v.normals=normal;v.colors=this.rgb;
+    v.positions=this.pos;v.indices=this.idx;v.normals=normalOverride??normal;v.colors=this.rgb;
     if(this.uv.length)v.uvs=this.uv;
     v.applyToMesh(mesh,dynamic);mesh.material=material;mesh.freezeWorldMatrix();return mesh;
   }
@@ -60,6 +74,14 @@ export function woodland(scene:Scene,world:ReturnType<typeof grove>){
   const water=river(scene);
   let visualMode:Mode='Retro';
   const shared=craftedSurface(scene,'Woodland crafted PBR atlas',true,false);
+  const micro=terrainMicroPixels(),makeMicro=(data:Uint8Array,name:string)=>{
+    const t=RawTexture.CreateRGBATexture(data,micro.size,micro.size,scene,true,false,Texture.TRILINEAR_SAMPLINGMODE)
+    t.name=name;t.gammaSpace=false;t.uScale=t.vScale=10;t.wrapU=t.wrapV=Texture.WRAP_ADDRESSMODE;t.anisotropicFilteringLevel=8;return t
+  };
+  const groundORM=makeMicro(micro.orm,'Turf PBR roughness and occlusion'),groundNormal=makeMicro(micro.normal,'Turf PBR height relief');groundNormal.level=.27;
+  const torches=world.props.filter(o=>['pillar','forge','shrine'].includes(o.style));
+  const roofs=new Map<Mesh,{body:Mesh,x:number,z:number,w:number,d:number}>();
+
   const far=new Batch(false),ridgeMat=new StandardMaterial('Distant mountain silhouettes',scene);
   ridgeMat.diffuseColor=new Color3(.62,.67,.65);ridgeMat.specularColor=Color3.Black();ridgeMat.backFaceCulling=false
   for(let i=0;i<=120;i++){
@@ -123,11 +145,12 @@ export function woodland(scene:Scene,world:ReturnType<typeof grove>){
     if(style==='oak'||style==='pine'){
       const oak=style==='oak',lean=(random()-.5)*.78;
       const bark=oak?0x65442f:0x473833;
-      b.form(x,y-.45,z,w*1.11,h*.37+.45,d*1.09,bark,.63,9,lean,0,'bark');
-      b.form(x+lean,y+h*.37,z,w*.60,h*.48,d*.58,bark,.24,8,-lean*.6,.12,'bark');
+      b.tube([{point:[x,y-.48,z],radius:w*.65},{point:[x+lean*.28,y+h*.21,z-.12],radius:w*.43},{point:[x+lean,y+h*.48,z+.10],radius:w*.29},{point:[x+lean*.38,y+h*.86,z+.16],radius:w*.09}],bark,9,x*.17+z*.2);
+
       for(let i=0;i<6;i++){
         const a=i*1.047;
-        b.form(x+Math.cos(a)*.66,y-.34,z+Math.sin(a)*.66,.42,.95,.44,bark,.44,5,-Math.cos(a)*.6,-Math.sin(a)*.6,'bark');
+        const dx=Math.cos(a),dz=Math.sin(a);
+        b.tube([{point:[x+dx*.18,y+.63,z+dz*.18],radius:w*.22},{point:[x+dx*.65,y+.05,z+dz*.65],radius:w*.15},{point:[x+dx*1.27,y-.18,z+dz*1.27],radius:.045}],bark,5,i+x*.08);
       }
       if(oak){
         const leaves=random()<.16?[0x6a4025,0x9c5425,0xb5742a,0xce9139]:
@@ -136,7 +159,7 @@ export function woodland(scene:Scene,world:ReturnType<typeof grove>){
           const a=i*2.399+random()*.32,r=i===7?0:h*(.19+random()*.092)*(1-i*.055);
           const dx=Math.cos(a)*r,dz=Math.sin(a)*r,dy=h*(.58+i*.045+random()*.055);
           const size=h*(.31+random()*.14);
-          b.form(x+lean,y+h*.31,z,.31,dy-h*.31,.32,bark,.32,6,dx-lean,dz,'bark');
+          b.tube([{point:[x+lean*.7,y+h*.34,z],radius:.18},{point:[x+dx*.57,y+dy-h*.10,z+dz*.57],radius:.115},{point:[x+dx,y+dy,z+dz],radius:.045}],bark,6,a);
           const shade=i<3?0:i<6?1:2;
           b.crown(x+dx,y+dy,z+dz,size,size*.76,size*.93,leaves[shade]!,leaves[shade+1]!,random,'leaf');
           if(i%3===0)b.crown(x+dx*1.35,y+dy+.18,z+dz*1.35,size*.57,size*.52,size*.56,leaves[shade]!,leaves[shade+1]!,random,'leaf');
@@ -237,8 +260,42 @@ export function woodland(scene:Scene,world:ReturnType<typeof grove>){
       b.form(x-.67,y+1.16,z-.23,.16,.12,.37,0x828d93,.10,4,-.08,0,'steel');
       b.form(x+.43,y+1.626,z-.239,.21,.21,.034,0xdaa458,.75,4,0,0,'brass');
       b.form(x+.43,y+1.68,z-.261,.084,.127,.021,0xf9be64,.6,4,0,0,'brass');
-    }else if(style==='mill'||style==='lodge'){
-      const mill=style==='mill',wood=0x4c3027,eave=y+h-1.45;
+    }else if(style==='lodge'){
+      const wall=0xb09475,wood=0x584234,stone=0x716e65;
+      // Walls and front opening match lodgeCollision() exactly. No solid proxy
+      // cube inside this occupied building. The roof is a separate occluder.
+      b.form(x,y-.11,z,w+.04,.13,d+.04,stone,1,4,0,0,'stone');
+      for(let i=0;i<9;i++)b.form(x+(i-4)*w/9,y+.025,z,w/9-.034,.035,d-.21,i%2?0x765b3d:0x8d7052,1,4,0,0,'bark');
+      for(const side of [-1,1]){
+       b.form(x+side*(w/2-.14),y,z,.28,3.1,d,wall,1,4,0,0,'clay');
+       b.form(x+side*(w+2.3)/4,y,z+d/2-.14,(w-2.3)/2,3.1,.28,wall,1,4,0,0,'clay');
+       for(const end of [-1,1]){
+        b.form(x+side*(w/2-.13),y,z+end*(d/2-.14),.25,3.22,.25,wood,1,4,0,0,'bark');
+        b.form(x+side*(w/2-.22),y+.11,z+end*d*.32,.18,1.38,.16,wood,1,4,0,-end*.88,'bark');
+       }
+       b.form(x+side*(w/2-.14),y+2.93,z,.20,.20,d+.1,wood,1,4,0,0,'bark');
+       b.form(x+side*1.17,y,z+d/2-.1,.24,3.12,.33,wood,1,4,0,0,'bark');
+       b.form(x+side*(w/2-.67),y+.08,z-.35,.56,.42,2.05,wood,1,4,0,0,'bark');
+       b.form(x+side*(w/2-.67),y+.49,z-.35,.65,.12,2.15,0xa27e57,1,4,0,0,'bark');
+       // Glazed window set on the facade, framed with original mullions.
+       b.form(x+side*2.06,y+1.42,z+d/2+.01,.91,1.07,.075,wood,1,4,0,0,'bark');
+       b.form(x+side*2.06,y+1.54,z+d/2+.061,.68,.83,.052,0xe5c482,1,4,0,0,'organic');
+       b.form(x+side*2.06,y+1.51,z+d/2+.097,.07,.88,.04,wood,1,4,0,0,'bark');
+      }
+      b.form(x,y,z-d/2+.14,w,3.1,.28,wall,1,4,0,0,'clay');
+      b.form(x,y+2.93,z-d/2+.12,w,.20,.22,wood,1,4,0,0,'bark');
+      b.form(x,y+2.65,z+d/2-.14,2.45,.46,.29,wood,1,4,0,0,'bark');
+      // Low hearth along the rear with a dark inset, and a wall-mounted shelf.
+      b.form(x,y+.035,z-d/2+.72,1.65,.85,.90,stone,1,4,0,0,'stone');
+      b.form(x,y+.88,z-d/2+.66,1.85,.18,1.10,0x827b6e,1,4,0,0,'stone');
+      b.form(x,y+.23,z-d/2+1.18,.82,.49,.055,0x2e2b2b,1,4,0,0,'stone');
+      for(let i=-1;i<=1;i++)b.form(x+i*.24,y+.24,z-d/2+1.23,.17,.22,.07,i%2?0xf08f39:0xc75622,.6,5,0,0,'clay');
+      for(const side of [-1,1]){
+       b.form(x+side*1.83,y+1.36,z-d/2+.38,1.13,.10,.4,wood,1,4,0,0,'bark');
+       for(let i=0;i<3;i++)b.form(x+side*1.83+(i-1)*.27,y+1.46,z-d/2+.39,.17,.31,.18,[0x568a7a,0x876d57,0xa78455][i]!,.68,7,0,0,'clay')
+      }
+    }else if(style==='mill'){
+      const mill=true,wood=0x4c3027,eave=y+h-1.45;
       b.form(x,y-.12,z,w+.24,.86,d+.25,0x5a5661,.97);
       b.form(x,y+.65,z,w,h-2,d,mill?0xb5a78c:0xb99368);
       for(const side of [-1,1]){
@@ -308,6 +365,25 @@ export function woodland(scene:Scene,world:ReturnType<typeof grove>){
       for(let j=0;j<3;j++)b.form(x,y+h+j*.65,z,w*(1.49-j*.45),.79,w*(1.49-j*.45),[0x293449,0x34435a,0x40536c][j]!,j===2?.04:.61,8);
       b.form(x,y+h+2,z,.1,.74,.1,0xc28a46,.2,6);
       b.form(x+.4,y+h+2.21,z,.8,.29,.05,0xa52636,.86,4,.08);
+    }else if(style==='watch'){
+      // Broken observatory/watch walls: open weathered courses, buttresses and
+      // surviving window recesses. Retain the original tower collision footprint.
+      b.form(x,y-.14,z,w+.32,.34,d+.28,0x6c7067,.98,4,0,0,'stone')
+      for(let row=0;row<Math.ceil(h/.44);row++){
+       const yy=y+.16+row*.44,limit=Math.min(.43,y+h-yy);
+       if(limit<=.015)continue;
+       for(const side of [-1,1])for(let j=0;j<4;j++){
+        if(row>5&&row%5===2&&j===1&&side===1)continue
+        b.form(x+(j-1.5)*w/4,yy,z+side*(d/2-.20),w/4-.027,limit,.40,[0x827f78,0x6c6e65,0x949184][(j+row)%3]!,.98,4,0,0,'stone')
+        b.form(x+side*(w/2-.18),yy,z+(j-1.5)*d/4,.36,limit,d/4-.027,[0x777a70,0x8a887e,0x65695e][(j+row+1)%3]!,.98,4,0,0,'stone')
+       }
+      }
+      for(const side of [-1,1]){
+       b.form(x+side*w*.48,y,z+d*.42,.36,h*.7,.52,0x77776d,.55,4,0,-d*.1,'stone')
+       b.form(x+side*w*.34,y+h-.24,z-d*.32,.73,.52,.69,0x7f8176,.82,4,.09*side,0,'stone')
+      }
+      b.form(x,y+h*.62,z+d/2+.005,.74,1.12,.022,0x373e40,1,4,0,0,'stone')
+      b.form(x,y+h*.60,z+d/2+.036,.96,.12,.13,0x9c998b,1,4,0,0,'stone')
     }else if(style==='chest'){
       b.form(x,y+.012,z,1.20,.384,.8,0x442635)
       for(let i=0;i<3;i++)b.form(x,y+.083+i*.121,z,1.224,.115,.82,i===1?0x8c3a22:0xa6562e,1,4,0,0,'bark')
@@ -415,6 +491,25 @@ export function woodland(scene:Scene,world:ReturnType<typeof grove>){
       }
     }
   }
+  function lodgeRoof(o:Feature,body:Mesh){
+    const {x,z,bottom:y,width:w,depth:d}=o,b=new Batch(),eave=y+3.08
+    for(const side of [-1,1]){
+      for(let row=0;row<9;row++){
+        const dx=(w/2+.42)/9,xx=x+side*(9-row)*dx,yy=eave+row*.245
+        for(let i=0;i<11;i++){
+          const dz=(d+.7)/11;
+          b.form(xx,yy,z+(i-5)*dz,dx*1.18,.27,dz*.99,[0x66443b,0x805448,0x93604b][(i+row)%3]!,.91,4,-side*dx*.78,0,'clay')
+        }
+      }
+      for(const end of [-1,1])b.form(x+side*(w/2+.26),eave-.08,z+end*(d/2+.34),.22,2.25,.22,0x493c33,1,4,-side*(w/2+.26),0,'bark')
+    }
+    b.form(x,eave+2.1,z,.32,.27,d+.84,0x59463c,1,4,0,0,'bark')
+    for(const end of [-1,1])for(let i=0;i<7;i++)b.form(x,eave+i*.29,z+end*(d/2-.11),w*(1-i/7),.31,.18,0xb29476,1,4,0,0,'clay')
+    b.form(x+.68,eave+.86,z-d*.26,.72,1.85,.8,0x746b64,1,4,0,0,'stone')
+    b.form(x+.68,eave+2.67,z-d*.26,.91,.19,1,0x655b55,1,4,0,0,'stone')
+    const m=b.finish(scene,shared,'lodge roof');m.isPickable=false
+    roofs.set(m,{body,x,z,w,d});m.onDisposeObservable.add(()=>roofs.delete(m));return m
+  }
   // One pivot and one draw for the complete rotor. Dispose it with its terrain chunk.
   const rotors=new Map<Mesh,Mesh>();
   function sails(o:Feature,body:Mesh){
@@ -439,7 +534,7 @@ export function woodland(scene:Scene,world:ReturnType<typeof grove>){
     rotor.onDisposeObservable.add(()=>rotors.delete(rotor));
     return rotor;
   }
-  const chunks=new Map<string,{meshes:Mesh[],mat:StandardMaterial,trees:Feature[],base:RawTexture,pixels:Uint8Array,detail?:RawTexture}>();
+  const chunks=new Map<string,{meshes:Mesh[],mat:PBRMaterial,trees:Feature[],base:RawTexture,pixels:Uint8Array,detail?:RawTexture}>();
   function terrainDetail(base:Uint8Array){
     const n=320,out=new Uint8Array(n*n*4)
     for(let j=0;j<n;j++)for(let i=0;i<n;i++){
@@ -451,15 +546,16 @@ export function woodland(scene:Scene,world:ReturnType<typeof grove>){
     }
     const t=RawTexture.CreateRGBATexture(out,n,n,scene,true,false,Texture.TRILINEAR_SAMPLINGMODE);t.anisotropicFilteringLevel=8;return t
   }
-  function applyTerrain(c:{mat:StandardMaterial,base:RawTexture,pixels:Uint8Array,detail?:RawTexture}){
-   if(visualMode==='Realistic'){c.detail??=terrainDetail(c.pixels);c.mat.diffuseTexture=c.detail}
-   else {c.base.updateSamplingMode(visualMode==='Retro'?Texture.NEAREST_SAMPLINGMODE:Texture.TRILINEAR_SAMPLINGMODE);c.mat.diffuseTexture=c.base}
+  function applyTerrain(c:{mat:PBRMaterial,base:RawTexture,pixels:Uint8Array,detail?:RawTexture}){
+   if(visualMode!=='Retro'){c.detail??=terrainDetail(c.pixels);c.mat.albedoTexture=c.detail}
+   else {c.base.updateSamplingMode(Texture.NEAREST_NEAREST_MIPLINEAR);c.mat.albedoTexture=c.base}
   }
   function build(X:number,Z:number){
     const ground=new Batch(false),decor=new Batch(),grass=new Batch(),trees:Feature[]=[],meshes:Mesh[]=[];
     const rand=randomStream(seed+X*91+Z*747);
-    const mat=new StandardMaterial('sward',scene);
-    mat.specularColor=Color3.Black();
+    const mat=new PBRMaterial('sward',scene);
+    mat.metallic=0;mat.roughness=1;mat.metallicTexture=groundORM;mat.useRoughnessFromMetallicTextureAlpha=false;mat.useRoughnessFromMetallicTextureGreen=true;mat.useAmbientOcclusionFromMetallicTextureRed=true;
+    mat.bumpTexture=scene.getEngine().getCaps().standardDerivatives?groundNormal:null;mat.specularIntensity=.24;mat.directIntensity=1.12;mat.environmentIntensity=.74;
     const pixels=new Uint8Array(160*160*4);
     for(let j=0;j<160;j++)for(let i=0;i<160;i++){
       const x=X+(i+.5)/8,z=Z+(j+.5)/8;
@@ -496,14 +592,16 @@ export function woodland(scene:Scene,world:ReturnType<typeof grove>){
         shade(o.x,o.z,Math.max(.7,o.width*.74),Math.max(.7,o.depth*.74),.24)
       }
     }
-    const base=RawTexture.CreateRGBATexture(pixels,160,160,scene,true,false,Texture.TRILINEAR_SAMPLINGMODE);base.anisotropicFilteringLevel=4;mat.diffuseTexture=base;
+    const base=RawTexture.CreateRGBATexture(pixels,160,160,scene,true,false,Texture.TRILINEAR_SAMPLINGMODE);base.anisotropicFilteringLevel=4;mat.albedoTexture=base;
+    const landNormals:number[]=[];
     for(let j=0;j<=20;j++)for(let i=0;i<=20;i++){
       const x=X+i,z=Z+j,k=ground.pos.length/3;
       ground.point(x,world.ground(x,z),z,0xffffff);ground.uv.push(i/20,j/20);
+      const dx=(world.ground(Math.min(149.99,x+.45),z)-world.ground(Math.max(-149.99,x-.45),z))/.9,dz=(world.ground(x,Math.min(149.99,z+.45))-world.ground(x,Math.max(-149.99,z-.45)))/.9,l=Math.hypot(dx,1,dz);landNormals.push(-dx/l,1/l,-dz/l);
       if(i&&j&&inland(x-.5,z-.5))ground.idx.push(k-22,k-21,k-1,k-1,k-21,k);
     }
     if(ground.idx.length){
-      const land=ground.finish(scene,mat,'meadow');land.receiveShadows=true;meshes.push(land);
+      const land=ground.finish(scene,mat,'meadow',false,landNormals);land.receiveShadows=true;meshes.push(land);
     }
     const inside=(x:number,z:number)=>x>=X&&x<X+20&&z>=Z&&z<Z+20;
     for(const o of world.props)if(inside(o.x,o.z)&&o.style!=='water'){
@@ -512,6 +610,7 @@ export function woodland(scene:Scene,world:ReturnType<typeof grove>){
         if(tree)wind(m,o.x,o.z,o.bottom,o.height);m.receiveShadows=true;
         treeMeshes.set(o,m);trees.push(o);meshes.push(m);
         if(o.style==='mill')meshes.push(sails(o,m));
+        if(o.style==='lodge')meshes.push(lodgeRoof(o,m));
       }else {
         prop(o,decor)
         if(o.style==='chest')meshes.push(lid(o))
@@ -526,9 +625,10 @@ export function woodland(scene:Scene,world:ReturnType<typeof grove>){
       }
       const flower=rand()<.14;
       for(let j=0;j<3;j++){
-        const k=grass.pos.length/3,a=x+rand()*.36,h=.13+rand()*.34;
-        grass.point(a,y-.04,z,0x354b2a);grass.point(a+.075,y+h,z+.095,0x91a660);
-        grass.point(a+.125,y-.04,z,0x5b723e);grass.idx.push(k,k+1,k+2);
+        const k=grass.pos.length/3,a=x+rand()*.25,b=z+rand()*.25,h=.14+rand()*.30,angle=rand()*6.283,dx=Math.cos(angle)*.058,dz=Math.sin(angle)*.058;
+        grass.point(a-dx,y-.025,b-dz,0x3d532f);grass.point(a+dz*.58,y+h*.55,b-dx*.58,0x718b47);
+        grass.point(a+dx,y-.025,b+dz,0x496337);grass.point(a+dz*2.4,y+h,b-dx*2.4,0x8ba55c);
+        grass.idx.push(k,k+1,k+2,k+1,k+3,k+2);
       }
       if(flower){grass.form(x,y,z,.025,.27,.025,0x537443,.7,4,.018,0);grass.form(x+.018,y+.24,z,.13,.08,.13,[0xd7bb59,0xe9e0c4,0xb092bf][i%3]!,.8,6)}
     }
@@ -550,13 +650,20 @@ export function woodland(scene:Scene,world:ReturnType<typeof grove>){
     }
 
     if(inside(0,25)){
-      for(const s of [-1,1])for(let i=0;i<6;i++)decor.form(s*(1.98-i*.34),3.64+i*.27,25,.54,.68,.98,0x797986);
-      decor.form(0,5,25,.55,.78,1.13,0xab914e);
-      decor.form(0,5.25,24.4,.26,.26,.09,0x46c9be);
+      decor.arch(0,3.48,25,2.05,2.59,.92,0x85867e,15);
+      decor.arch(0,3.48,24.58,2.03,2.24,.19,0xaaa597,15);
+      decor.form(0,5.76,25,.63,.65,1.13,0xab914e);
+      decor.form(0,5.96,24.4,.26,.26,.09,0x46c9be);
+      // Broken flagstone axis inside the chapel is level with the existing route.
+      for(let j=0;j<11;j++)for(let i=-2;i<=2;i++){
+       const x=i*.78,z=25+j*.91;
+       if((i+j*3)%7===0)continue
+       decor.form(x,world.ground(x,z)-.026,z,.74,.048,.82,[0x858477,0x96907f,0x74776c][Math.abs(i+j)%3]!,1,4,0,0,'stone')
+      }
     }
     if(decor.idx.length)meshes.push(decor.finish(scene,shared,'riverbank, masonry and undergrowth'));
     if(grass.idx.length){const m=grass.finish(scene,shared,'wind-bent grasses',true);meshes.push(m);wind(m,X+10,Z+10,0,1,true)}
-    const chunk:{meshes:Mesh[],mat:StandardMaterial,trees:Feature[],base:RawTexture,pixels:Uint8Array,detail?:RawTexture}={meshes,mat,trees,base,pixels};applyTerrain(chunk);return chunk;
+    const chunk:{meshes:Mesh[],mat:PBRMaterial,trees:Feature[],base:RawTexture,pixels:Uint8Array,detail?:RawTexture}={meshes,mat,trees,base,pixels};applyTerrain(chunk);return chunk;
   }
   let last='';
   const pending=new Map<string,[number,number]>();
@@ -566,15 +673,23 @@ export function woodland(scene:Scene,world:ReturnType<typeof grove>){
     const [key,[a,b]]=first;
     chunks.set(key,build(a*20-150,b*20-150));pending.delete(key);
   }
-  return {treeMeshes,configure(mode:Mode,reduced:boolean){visualMode=mode;water.configure(mode,reduced);for(const c of chunks.values())applyTerrain(c);horizon.visibility=mode==='Retro'?.81:1},animate(dt:number,opened?:ReadonlySet<number>,reduced=false,x=0,z=0){
+  return {treeMeshes,nearestTorch(x:number,z:number){
+    let best=15*15,point:{x:number,y:number,z:number}|undefined
+    for(const o of torches){const d=(o.x-x)**2+(o.z-z)**2;if(d<best){best=d;point={x:o.x,y:o.bottom+(o.style==='shrine'?2.08:o.style==='forge'?1.12:o.height+.30),z:o.z}}}return point
+  },configure(mode:Mode,reduced:boolean){visualMode=mode;water.configure(mode,reduced);groundNormal.level=mode==='Retro'?.27:mode==='Smooth'?.40:.61;for(const c of chunks.values())applyTerrain(c);horizon.visibility=mode==='Retro'?.81:1},animate(dt:number,opened?:ReadonlySet<number>,reduced=false,x=0,z=0,closeView=false){
     if(!reduced)windTime=(windTime+Math.min(.1,Math.max(0,dt)))%3600;windTick+=dt;
-    if(reduced!==windWasReduced||!reduced&&windTick>.12){windTick=0;windWasReduced=reduced;for(const [mesh,w] of swaying){if(!mesh.isEnabled()||Math.hypot(w.x-x,w.z-z)>23)continue;const phase=windTime*1.65+w.seed,sx=reduced?0:Math.sin(phase),sz=reduced?0:Math.cos(phase*.76)*.55;for(let i=0;i<w.weights.length;i++){const q=i*3,weight=w.weights[i]!;w.out[q]=w.base[q]!+sx*weight;w.out[q+2]=w.base[q+2]!+sz*weight}mesh.updateVerticesData('position',w.out,false,false)}}
+    if(reduced!==windWasReduced||!reduced&&windTick>.067){windTick=0;windWasReduced=reduced;for(const [mesh,w] of swaying){if(!mesh.isEnabled()||Math.hypot(w.x-x,w.z-z)>23)continue;const phase=windTime*1.65+w.seed,sx=reduced?0:Math.sin(phase),sz=reduced?0:Math.cos(phase*.76)*.55;for(let i=0;i<w.weights.length;i++){const q=i*3,weight=w.weights[i]!;w.out[q]=w.base[q]!+sx*weight;w.out[q+2]=w.base[q+2]!+sz*weight}mesh.updateVerticesData('position',w.out,false,false)}}
     for(const [mesh,{index,light}] of lids){
       const goal=opened?.has(index)?1.72:0
       mesh.rotation.x+=(goal-mesh.rotation.x)*(reduced?1:1-Math.exp(-8*dt))
       const lift=mesh.rotation.x/1.72
       light.isVisible=mesh.isEnabled()&&goal>0&&!reduced&&lift>.03&&lift<.999
       light.scaling.y=Math.sin(lift*Math.PI)*lift*2.4
+    }
+    for(const [roof,r] of roofs){
+      const inside=Math.abs(x-r.x)<r.w/2+.22&&Math.abs(z-r.z)<r.d/2+.22
+      const target=inside&&!closeView?.16:r.body.visibility
+      roof.visibility+=(target-roof.visibility)*(reduced?1:1-Math.exp(-10*dt))
     }
     for(const [rotor,body] of rotors){
       rotor.visibility=body.visibility;

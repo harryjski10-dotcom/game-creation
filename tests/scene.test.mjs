@@ -93,7 +93,7 @@ test('mill clears the player sightline, turns its sails and releases the rotor o
    visit(-51,-106)
    const sails=game.scene.getMeshByName('mill sails')
    const mill=game.scene.getMeshByName('mill')
-   assert.ok(sails && mill && mill.visibility<.05)
+   assert.ok(sails && mill && mill.visibility<.50&&mill.visibility>.20)
    assert.equal(sails.visibility,mill.visibility)
    const angle=sails.rotation.z
    visit(-45,-108)

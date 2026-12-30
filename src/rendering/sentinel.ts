@@ -6,8 +6,7 @@ import {Mesh} from '@babylonjs/core/Meshes/mesh'
 import {TransformNode} from '@babylonjs/core/Meshes/transformNode'
 import {VertexData} from '@babylonjs/core/Meshes/mesh.vertexData'
 import {StandardMaterial} from '@babylonjs/core/Materials/standardMaterial'
-import {RawTexture} from '@babylonjs/core/Materials/Textures/rawTexture'
-import {Texture} from '@babylonjs/core/Materials/Textures/texture'
+import {craftedSurface,chartSculpt,surfaceLightBias} from './surfaces'
 import {Matrix,Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector'
 import {Color3} from '@babylonjs/core/Maths/math.color'
 
@@ -29,23 +28,16 @@ export function sentinel(scene:Scene){
  }
  const root=joint('Rootbound Sentinel'),hips=joint('root knot',root,0,2.6),torso=joint('granite mantle',hips)
  const head=joint('witness mask',torso,0,2.48,.68),growth=joint('elder branches',torso)
- const surface=new StandardMaterial('ancient oak and granite',scene),fire=new StandardMaterial('heart of amber',scene)
- surface.diffuseColor=Color3.White();surface.specularColor=new Color3(.09,.08,.05);surface.specularPower=24
+ const surface=craftedSurface(scene,'ancient oak and granite',true,true),fire=new StandardMaterial('heart of amber',scene)
+ surface.albedoColor=Color3.White();surfaceLightBias(scene,surface,1.12,1.08,.72)
  // Outward winding lets the rasterizer discard hidden sides of the fitted shells.
  surface.backFaceCulling=fire.backFaceCulling=true
  fire.disableLighting=true;fire.emissiveColor=new Color3(1.05,.52,.10)
  let seed=691
  const rng=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
- // Subtle nearest-neighbour mineral flecks and weathered grain. This small,
- // deterministic grayscale map modulates the hand-authored vertex palette.
- const grain=new Uint8Array(64*64*4)
- for(let y=0;y<64;y++)for(let x=0;x<64;x++){
-  const striation=(Math.sin(x*1.3+Math.sin(y*.24)*1.2)+Math.sin(x*.61+y*.12))*.5
-  const value=Math.round(226+12*striation+22*(rng()-.5)-(rng()<.035?28:0))
-  grain.set([value,value,value,255],(y*64+x)*4)
- }
- const grainTexture=RawTexture.CreateRGBATexture(grain,64,64,scene,true,false,Texture.NEAREST_SAMPLINGMODE)
- grainTexture.wrapU=grainTexture.wrapV=Texture.WRAP_ADDRESSMODE;surface.diffuseTexture=grainTexture
+ // Preserve the original sculpture RNG stream; the former 64px texture
+ // consumed two samples per pixel. Now share the mode-specific PBR atlas.
+ for(let i=0;i<64*64*2;i++)rng()
  const batches=new Map<TransformNode,{p:number[],c:number[],i:number[],lit:boolean}[]>()
  function bucket(n:TransformNode,color:number){
   let bins=batches.get(n)
@@ -246,11 +238,7 @@ export function sentinel(scene:Scene){
   if(!i.length)continue
   const mesh=new Mesh(bone.name+(lit?' · ember':' · sculpt'),scene),data=new VertexData(),normals:number[]=[]
   VertexData.ComputeNormals(p,i,normals);data.positions=p;data.indices=i;data.colors=c;data.normals=normals
-  if(!lit){
-   const uv:number[]=[]
-   for(let j=0;j<p.length;j+=3)uv.push((p[j]!+p[j+2]!*.61)*.52,p[j+1]!*.44)
-   data.uvs=uv
-  }
+  if(!lit)Object.assign(data,chartSculpt(p,c,i,normals))
   data.applyToMesh(mesh);mesh.parent=bone;mesh.material=lit?fire:surface;mesh.isPickable=false;mesh.receiveShadows=true
  }
  batches.clear()
@@ -326,7 +314,7 @@ export function sentinel(scene:Scene){
   head.rotation.set(headPitch-.09*breathe,-twist*.22, -.06*stride)
   growth.scaling.setAll(.08+.92*rage)
   growth.position.y=-.08*(1-rage)
-  surface.diffuseColor.set(1,.99-rage*.08,.91-rage*.1)
+  surface.albedoColor.set(1,.99-rage*.08,.91-rage*.1)
   fire.emissiveColor.set(1.05+.58*rage+.18*cast,.66+.1*rage+.06*breathe,.14+.04*rage)
   // World-space roots may translate/rotate with the gameplay actor. Transform a
   // model-local target through root, then into the shoulder parent's coordinate space.

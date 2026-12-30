@@ -6,7 +6,7 @@ import {RawCubeTexture} from '@babylonjs/core/Materials/Textures/rawCubeTexture'
 import {Texture} from '@babylonjs/core/Materials/Textures/texture'
 import '@babylonjs/core/Materials/Textures/baseTexture.polynomial'
 import {SphericalPolynomial} from '@babylonjs/core/Maths/sphericalPolynomial'
-import type {Mode} from './graphics'
+import {graphicsProfiles,type Mode} from './graphics'
 import {Color3} from '@babylonjs/core/Maths/math.color'
 
 export const surfaceTiles={steel:0,bark:1,cloth:2,organic:3,stone:4,leaf:5,clay:6,brass:7} as const
@@ -86,44 +86,61 @@ export function detailedSurfacePixels(scale=4){
   const tile=Math.floor(x/(32*scale)),u=x/scale-tile*32,v=y/scale,i=Math.floor(u),j=Math.floor(v),a=u-i,b=v-j
   const x0=tile*32+i,x1=tile*32+Math.min(31,i+1),y1=Math.min(31,j+1)
   const uv=(map:Uint8Array,ch:number)=>((1-a)*map[(j*base.width+x0)*4+ch]!+a*map[(j*base.width+x1)*4+ch]!)*(1-b)+((1-a)*map[(y1*base.width+x0)*4+ch]!+a*map[(y1*base.width+x1)*4+ch]!)*b
-  const k=(y*w+x)*4,grain=Math.sin(u*4.3+Math.sin(v*.9))*Math.sin(v*6.1+u*.16),fine=tile===1?.055:tile===4?.043:.024
+  // Different coherent, material-specific signals, rather than a universal noise wash.
+  // Macro surface markings are present even in the lowest-resolution atlas.
+  const k=(y*w+x)*4
+  const grain= tile===1?Math.sin(u*5.0+Math.sin(v*.72)*1.8+Math.cos(v*.19)*1.6):
+   tile===4?Math.sin(u*2.3+Math.sin(v*1.7))*Math.cos(v*2.0+Math.sin(u*.91)):
+   tile===2?.62*Math.sin(u*6.28)*Math.sin(v*6.28)+.38*Math.cos(u*3.14):
+   tile===5?Math.sin(u*3.3+Math.sin(v*1.69))*Math.sin(v*2.7-u*.8):
+   tile===0||tile===7?Math.sin(u*.8+Math.sin(v*.31))*.45+Math.sin(v*17.5+u*.015)*.55:
+   Math.sin(u*4.3+Math.sin(v*.9))*Math.sin(v*6.1+u*.16)
+  const fine=tile===1?.075:tile===4?.060:tile===2?.045:tile===5?.055:.028
+  const nx=(uv(base.normal,0)/127.5-1)+grain*(tile===1?.14:.07)
+  const ny=(uv(base.normal,1)/127.5-1)+Math.cos(v*6.1+u*.13)*.05
+  const nz=Math.max(.1,uv(base.normal,2)/127.5-1),len=Math.hypot(nx,ny,nz)
   for(let c=0;c<3;c++){
-   output.albedo[k+c]=Math.max(0,Math.min(255,Math.round(uv(base.albedo,c)+255*fine*grain)))
-   output.orm[k+c]=Math.max(0,Math.min(255,Math.round(uv(base.orm,c)+(c===1?grain*5:0))))
-   output.normal[k+c]=Math.max(0,Math.min(255,Math.round(uv(base.normal,c)+(c===0?grain*5:c===1?Math.cos(v*6.1)*3:0))))
+   output.albedo[k+c]=byte(uv(base.albedo,c)/255+fine*grain)
+   output.orm[k+c]=byte(uv(base.orm,c)/255+(c===1?grain*.035:0))
   }
+  output.normal[k]=byte(.5+.5*nx/len);output.normal[k+1]=byte(.5+.5*ny/len);output.normal[k+2]=byte(.5+.5*nz/len)
   output.albedo[k+3]=output.orm[k+3]=output.normal[k+3]=255
  }
  return output
 }
 type Atlas={albedo:RawTexture,orm:RawTexture,normal:RawTexture}
-const maps=new WeakMap<Scene,{base?:Atlas,detail?:Atlas,mode:Mode,materials:Map<PBRMaterial,boolean>}>()
+const maps=new WeakMap<Scene,{atlases:Map<number,Atlas>,mode:Mode,materials:Map<PBRMaterial,boolean>}>()
 function registry(scene:Scene){
  let r=maps.get(scene)
- if(!r){r={mode:'Retro',materials:new Map()};maps.set(scene,r)}
+ if(!r){r={mode:'Retro',materials:new Map(),atlases:new Map()};maps.set(scene,r)}
  return r
 }
-function atlas(scene:Scene,detail=false){
- const r=registry(scene),key=detail?'detail':'base';if(r[key])return r[key]!
- const p=detail?detailedSurfacePixels():surfacePixels()
+function atlas(scene:Scene,scale=2){
+ const r=registry(scene),cached=r.atlases.get(scale);if(cached)return cached
+ const p=scale===1?surfacePixels():detailedSurfacePixels(scale)
  const make=(data:Uint8Array,gamma:boolean,name:string)=>{
   const t=RawTexture.CreateRGBATexture(data,p.width,p.height,scene,true,false,Texture.TRILINEAR_SAMPLINGMODE)
-  t.gammaSpace=gamma;t.name=name;t.anisotropicFilteringLevel=4;return t
+  t.gammaSpace=gamma;t.name=name;t.anisotropicFilteringLevel=8
+  t.wrapU=Texture.CLAMP_ADDRESSMODE;t.wrapV=Texture.CLAMP_ADDRESSMODE;return t
  }
- const result={albedo:make(p.albedo,true,'Eldergrove '+key+' albedo'),orm:make(p.orm,false,'Eldergrove '+key+' ORM'),normal:make(p.normal,false,'Eldergrove '+key+' relief')}
- result.normal.level=detail?.82:.35;r[key]=result;return result
+ const result={albedo:make(p.albedo,true,'Eldergrove '+scale+'x albedo'),orm:make(p.orm,false,'Eldergrove '+scale+'x ORM'),normal:make(p.normal,false,'Eldergrove '+scale+'x relief')}
+ result.normal.level=scale===2?.40:scale===4?.57:.84;r.atlases.set(scale,result);return result
 }
 function applySurface(m:PBRMaterial,detail:boolean,mode:Mode,scene:Scene){
- const t=atlas(scene,mode==='Realistic')
+ const t=atlas(scene,graphicsProfiles[mode].atlasScale)
  m.albedoTexture=t.albedo;m.metallicTexture=t.orm
- m.bumpTexture=detail&&mode!=='Retro'&&scene.getEngine().getCaps().standardDerivatives?t.normal:null
- m.directIntensity=mode==='Realistic'?1.48:1.32;m.environmentIntensity=mode==='Realistic'?.94:.78;m.specularIntensity=mode==='Realistic'?.90:.55
+ // Normal relief is important for reading short armour, stone and wood edges; retain
+ // it in Retro too. Low-cost/crowd material may intentionally opt out.
+ m.bumpTexture=detail&&scene.getEngine().getCaps().standardDerivatives?t.normal:null
+ const bias=lightBias.get(m)
+ m.directIntensity=(mode==='Realistic'?1.40:1.36)*(bias?.direct??1);m.environmentIntensity=(mode==='Realistic'?.96:.89)*(bias?.environment??1);m.specularIntensity=(mode==='Realistic'?.86:.69)*(bias?.specular??1)
 }
 export function configureSurfaces(scene:Scene,mode:Mode){
  const r=registry(scene);r.mode=mode
- const base=atlas(scene)
- for(const t of Object.values(base))t.updateSamplingMode(mode==='Retro'?Texture.NEAREST_SAMPLINGMODE:Texture.TRILINEAR_SAMPLINGMODE)
+ const t=atlas(scene,graphicsProfiles[mode].atlasScale)
+ for(const tex of Object.values(t))tex.updateSamplingMode(mode==='Retro'?Texture.NEAREST_NEAREST_MIPLINEAR:Texture.TRILINEAR_SAMPLINGMODE)
  for(const [m,detail] of r.materials)applySurface(m,detail,mode,scene)
+ const crowd=fast.get(scene);if(crowd)crowd.diffuseTexture=t.albedo
 }
 // Small original sky-light probe. Standard mipmaps are a cheap roughness approximation;
 // no external HDRI, capture, realtime reflection pass or GPU readback.
@@ -165,7 +182,7 @@ export function craftedSurface(scene:Scene,name:string,normalDetail:boolean,oneS
 const fast=new WeakMap<Scene,StandardMaterial>()
 export function fastCrowdSurface(scene:Scene){
  const prior=fast.get(scene);if(prior)return prior
- const t=atlas(scene),pixels=surfacePixels(),gloss=new Uint8Array(pixels.orm.length)
+ const t=atlas(scene,graphicsProfiles[registry(scene).mode].atlasScale),pixels=surfacePixels(),gloss=new Uint8Array(pixels.orm.length)
  for(let i=0;i<gloss.length;i+=4){
   const rough=pixels.orm[i+1]!/255,metal=pixels.orm[i+2]!/255
   const reflectance=.14+.46*metal*(1-rough)
@@ -180,3 +197,33 @@ export function fastCrowdSurface(scene:Scene){
  fast.set(scene,mat);return mat
 }
 export function linear(rgb:number){return Math.pow(Math.max(0,rgb),2.2)}
+
+/** Preserve authored material lighting through mode switches (hero metal,
+ * woodland and articulated bosses use the same atlas but different fill). */
+const lightBias=new WeakMap<PBRMaterial,{direct:number,environment:number,specular:number}>()
+export function surfaceLightBias(scene:Scene,m:PBRMaterial,direct:number,environment:number,specular=1){
+ lightBias.set(m,{direct,environment,specular})
+ const r=registry(scene);applySurface(m,r.materials.get(m)??true,r.mode,scene)
+}
+/** Chart an existing articulated model against stable material tiles. A vertex
+ * is only split when adjacent triangles actually use different surface tiles;
+ * normals/indices otherwise preserve the underlying approved sculpt. */
+export function chartSculpt(p:number[],c:number[],indices:number[],normals:number[]){
+ const positions:number[]=[],colors:number[]=[],uvs:number[]=[],outNormals:number[]=[],outIndices:number[]=[],mapped=new Map<string,number>()
+ const colorAt=(i:number)=>[c[i*4]!,c[i*4+1]!,c[i*4+2]!]
+ for(let t=0;t<indices.length;t+=3){
+  const face=indices.slice(t,t+3),rgb=face.map(colorAt).reduce((a,b)=>a.map((v,j)=>v+b[j]!/3),[0,0,0]),[r,g,b]=rgb as [number,number,number]
+  const tile:Surface=g>r*1.1&&g>b*1.12?'leaf':r>g*1.13&&g>b*1.065?'bark':r>.62&&g>.56&&b>.36?'organic':Math.max(r,g,b)-Math.min(r,g,b)<.15?'stone':'organic'
+  for(const i of face){
+   const key=i+':'+tile;let n=mapped.get(key)
+   if(n===undefined){
+    n=positions.length/3;const x=p[i*3]!,y=p[i*3+1]!,z=p[i*3+2]!
+    positions.push(x,y,z);outNormals.push(...normals.slice(i*3,i*3+3))
+    colors.push(...colorAt(i).map(linear),c[i*4+3]!);
+    uvs.push(...atlasUV(tile,.5+.46*Math.tanh((x+.63*z)*.63),.5+.46*Math.tanh((y+z*.17)*.66)));mapped.set(key,n)
+   }
+   outIndices.push(n)
+  }
+ }
+ return {positions,colors,uvs,normals:outNormals,indices:outIndices}
+}

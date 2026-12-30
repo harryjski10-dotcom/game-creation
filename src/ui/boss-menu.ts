@@ -24,7 +24,7 @@ export function bossMenu(game:ReturnType<typeof createMovementScene>,resume:()=>
  action('visit-gate',()=>game.visitBossGate(num('beast-hp',50,100000,1000),getHP()))
  action('unlock-gate',()=>game.unlockBossGate())
  action('preview-boss',()=>game.boss?.demonstrate(motion.value))
- action('force-phase',()=>game.boss?.forcePhase(Number(phase.value)))
+ action('force-phase',()=>game.forceBossPhase(Number(phase.value)))
  const checks=()=>Array.from(gifts.querySelectorAll<HTMLInputElement>('input'))
  action('equip-all',()=>checks().forEach(i=>i.checked=true))
  action('clear-loadout',()=>checks().forEach(i=>i.checked=false))
@@ -52,6 +52,6 @@ export function bossMenu(game:ReturnType<typeof createMovementScene>,resume:()=>
   $<HTMLButtonElement>('unlock-gate').disabled=!near||game.gates.stage!=='sealed'
   $<HTMLButtonElement>('preview-boss').disabled=!b||b.finished
   $<HTMLButtonElement>('force-phase').disabled=!b||b.finished
-  complete.hidden=game.gates.stage!=='complete'
+  complete.hidden=game.gates.stage!=='complete'||game.cinematic.active
  },dispose(){panel.remove();hud.remove();complete.remove();cinema.remove();app.classList.remove('boss-cinematic')}}
 }

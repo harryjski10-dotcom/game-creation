@@ -32,7 +32,7 @@ test('river depth remains zero on decks and enemy collision accepts traversable 
  const world=grove(),x=18,z=channel(x)
  assert.equal(waterDepth(world.floor,0,0),0)
  assert.ok(waterDepth(world.floor,x,z/1)>.4);assert.equal(wadingSpeed(.2),1);assert.ok(wadingSpeed(.7)<1)
- const swarm=new Swarm(world.floor,world.props,inland)
+ const swarm=new Swarm(world.floor,world.colliders,inland)
  assert.ok(swarm.free(x,z,.35),'enemy can enter actual river')
 })
 test('music chooses current scene and volume settings recover safely',()=>{
@@ -48,9 +48,16 @@ test('same visual fixture, three modes and orbit do not modify character or prog
  const engine=new NullEngine({renderWidth:960,renderHeight:540})
  try{
  const game=createMovementScene(engine,false,false,true)
+ const sizes=[]
  assert.ok(game.visualFixture('bank'));const start={...game.movement.position}
  for(const mode of ['Retro','Smooth','Realistic']){
   game.setVisualMode(mode,true);game.setCameraMode('Tactical');game.render(1,1/60)
+  const wood=game.scene.getMaterialByName('Woodland crafted PBR atlas')
+  sizes.push(wood.albedoTexture.getSize().width)
+  assert.ok(wood.metallicTexture&&wood.albedoTexture)
+  assert.equal(game.scene.getMeshByName('Eldergrove scattering sky').isEnabled(),true)
+  assert.equal(game.scene.particleSystems.length,0,'NullEngine has safe CPU fallback')
+  const sward=game.scene.getMaterialByName('sward');assert.ok(sward?.albedoTexture&&sward?.metallicTexture)
   const wide=game.scene.activeCamera.position.clone()
   game.setCameraMode('Close');game.render(1,1/60)
   const close=game.scene.activeCamera.position.clone();assert.ok(close.y<wide.y-15)
@@ -58,6 +65,62 @@ test('same visual fixture, three modes and orbit do not modify character or prog
   assert.deepEqual(game.movement.position,start);assert.equal(game.graphicsMode,mode)
   assert.equal(game.saves.profile.active,null);assert.equal(game.combat.run.level,1)
  }
+ assert.deepEqual(sizes,[512,1024,2048])
  game.scene.dispose()
  }finally{engine.dispose()}
+})
+
+test('procedural trunks and voussoirs are deterministic, finite and nondegenerate',async()=>{
+ const {taperedTube,archStone}=await load('rendering/procedural-mesh')
+ const sections=[{point:[0,0,0],radius:.55},{point:[.35,2,.2],radius:.3},{point:[1.5,3,.5],radius:.09}]
+ const tube=taperedTube(sections,9,27)
+ assert.deepEqual(tube,taperedTube(sections,9,27))
+ for(const g of [tube,archStone(0,3.48,25,2.05,2.59,.92,0.1,.32)]){
+  assert.ok(g.positions.every(Number.isFinite)&&g.uv.every(Number.isFinite))
+  assert.equal(g.uv.length,g.positions.length/3*2)
+  for(let i=0;i<g.indices.length;i+=3){
+   const [a,b,c]=g.indices.slice(i,i+3).map(j=>g.positions.slice(j*3,j*3+3))
+   const u=b.map((v,j)=>v-a[j]),v=c.map((v,j)=>v-a[j])
+   assert.ok(Math.hypot(u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0])>1e-7)
+  }
+ }
+})
+test('PBR ground microtexture, GPU capability fallback and bounded particle budgets',async()=>{
+ const {terrainMicroPixels}=await load('rendering/terrain-art')
+ const {gpuParticleBudget,gpuParticlesSupported}=await load('rendering/gpu-atmosphere')
+ const {scatteringProfiles,atmosphereHorizon}=await load('rendering/scattering')
+ const m=terrainMicroPixels();assert.equal(m.orm.length,m.size**2*4)
+ for(let k=0;k<m.orm.length;k+=4){assert.equal(m.orm[k+2],0);assert.ok(m.normal[k+2]>230);assert.ok(m.orm[k+1]>160)}
+ assert.equal(gpuParticlesSupported({supportTransformFeedbacks:false,supportComputeShaders:false}),false)
+ assert.equal(gpuParticlesSupported({supportTransformFeedbacks:true,supportComputeShaders:false}),true)
+ for(const mode of ['Retro','Smooth','Realistic']){
+  assert.equal(gpuParticleBudget(mode,200,true).pollen,0)
+  assert.ok(gpuParticleBudget(mode,200,false).pollen<gpuParticleBudget(mode,0,false).pollen)
+  assert.ok(gpuParticleBudget(mode,0,false,true).embers>gpuParticleBudget(mode,0,false).embers)
+  assert.ok(scatteringProfiles[mode].haze>0)
+  const day=atmosphereHorizon(mode,false),dusk=atmosphereHorizon(mode,true)
+  assert.ok(day.r>dusk.r&&day.g>dusk.g)
+ }
+})
+test('lodge opening is genuinely traversable; walls and furniture block actors',async()=>{
+ const {Movement,HEAVY}=await load('gameplay/movement')
+ const world=grove(),m=new Movement(HEAVY,world.colliders,150,world.floor)
+ m.position={x:0,y:0,z:-113};m.previous={...m.position}
+ const step=(x,z,n)=>{for(let i=0;i<n;i++)m.update(1/60,{x,z,jump:false,dash:false,sprint:false})}
+ step(0,-1,95);assert.ok(m.position.z<-117&&m.position.z>-120.1)
+ const inside=m.position.z;step(1,0,110);assert.ok(m.position.x<2.65&&m.position.x>1)
+ assert.ok(Math.abs(m.position.z-inside)<.1)
+ const swarm=new Swarm(world.floor,world.colliders,inland)
+ assert.ok(swarm.free(0,-117,.82));assert.ok(!swarm.free(2.9,-118,.36));assert.ok(!swarm.free(0,-120,.36))
+})
+test('intro, transformation and gate completion cinematics have authored rails, captions and skip',async()=>{
+ const {BossCinematic}=await load('gameplay/boss-cinematic')
+ const d=new BossCinematic()
+ d.start('intro',{x:0,y:0,z:-12});assert.equal(d.sample.title,'Eldergrove')
+ d.step(8);assert.equal(d.sample.cut,1);assert.equal(d.sample.title,'A broken kingdom')
+ d.step(21.9);assert.ok(d.active);d.step(.2);assert.equal(d.active,false)
+ d.start('beast-transform',{x:400,y:0,z:0},false,3);d.step(4);assert.match(d.sample.subtitle,/Phase III/);d.step(1);assert.equal(d.active,false)
+ d.start('completion',{x:400,y:0,z:22});d.step(4);assert.equal(d.sample.title,'Eldergrove cleared')
+ d.stop();assert.equal(d.active,false)
+ d.start('intro',{x:0,y:0,z:0},true);assert.equal(d.active,false)
 })

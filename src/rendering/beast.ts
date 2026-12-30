@@ -5,6 +5,8 @@ import type {Scene} from '@babylonjs/core/scene'
 import {Mesh} from '@babylonjs/core/Meshes/mesh'
 import {VertexData} from '@babylonjs/core/Meshes/mesh.vertexData'
 import {StandardMaterial} from '@babylonjs/core/Materials/standardMaterial'
+import type {Material} from '@babylonjs/core/Materials/material'
+import {craftedSurface,chartSculpt,surfaceLightBias} from './surfaces'
 import {Color3} from '@babylonjs/core/Maths/math.color'
 import {Vector3} from '@babylonjs/core/Maths/math.vector'
 import {TransformNode} from '@babylonjs/core/Meshes/transformNode'
@@ -38,10 +40,10 @@ export function beast(scene:Scene){
  const horns=joint(head,'Crown of the elder grove',0,.6,-.1)
  const phase2=joint(horns,'Second crown graft'),phase3=joint(horns,'Third crown graft')
  const tail=joint(body,'Trailing root',0,.16,-2.74)
- const timber=new StandardMaterial('Weathered heartwood',scene),sap=new StandardMaterial('Emerald sap channels',scene)
- timber.diffuseColor=new Color3(.98,.98,.94);timber.specularColor=new Color3(.1,.075,.045);timber.specularPower=12
+ const timber=craftedSurface(scene,'Weathered heartwood',true,false),sap=new StandardMaterial('Emerald sap channels',scene)
+ timber.albedoColor=new Color3(.98,.98,.94);surfaceLightBias(scene,timber,1.14,1.12,.75)
  timber.backFaceCulling=false;sap.backFaceCulling=false;sap.disableLighting=true;sap.emissiveColor=new Color3(.28,.94,.72)
- const batches=new Map<TransformNode,Map<StandardMaterial,{p:number[],i:number[],c:number[]}>>()
+ const batches=new Map<TransformNode,Map<Material,{p:number[],i:number[],c:number[]}>>()
  let seed=84
  function rand(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
  function bucket(j:TransformNode,lit:boolean){
@@ -229,7 +231,7 @@ export function beast(scene:Scene){
   const mesh=new Mesh('Heartwood · '+parent.name,scene),d=new VertexData()
   const normals:number[]=[]
   VertexData.ComputeNormals(data.p,data.i,normals)
-  d.positions=data.p;d.colors=data.c;d.indices=data.i;d.normals=normals;d.applyToMesh(mesh)
+  d.positions=data.p;d.colors=data.c;d.indices=data.i;d.normals=normals;if(material===timber)Object.assign(d,chartSculpt(data.p,data.c,data.i,normals));d.applyToMesh(mesh)
   mesh.parent=parent;mesh.material=material;mesh.isPickable=false;mesh.receiveShadows=true
  }
  batches.clear()
@@ -314,7 +316,7 @@ export function beast(scene:Scene){
   phase3.setEnabled(growth>1.015);phase3.scaling.setAll(graft3)
   // A warm organic luminous current which shifts naturally as the crown changes.
   sap.emissiveColor.set(.28+.12*attack,.94+.06*growth+.13*attack,.72+.04*growth)
-  timber.diffuseColor.set(.98,.98-growth*.055,.94-growth*.075)
+  timber.albedoColor.set(.98,.98-growth*.055,.94-growth*.075)
   for(const {hip,knee,hoof,sign,front,x,z} of legs){
    // Maintain planted feet when the body pitches and drops. Diagonal trot pairs
    // plus forward reach during a rear/impact, instead of oscillating pivots.

@@ -5,6 +5,7 @@ Run blender -b --python tools/ash/phase13-offline.py -- /tmp/ash-phase13
 import bpy,json,sys,os,math
 from mathutils import Vector
 root=sys.argv[sys.argv.index('--')+1]
+selected_modes=sys.argv[sys.argv.index('--')+2:] or ['Retro','Smooth','Realistic']
 with open(os.path.join(root,'geometry.json')) as f:data=json.load(f)
 bpy.ops.object.select_all(action='SELECT');bpy.ops.object.delete(use_global=False)
 scene=bpy.context.scene
@@ -39,13 +40,13 @@ sun_data=bpy.data.lights.new('Sun','SUN');sun=bpy.data.objects.new('Sun',sun_dat
 sun.rotation_euler=Vector((-.55,.45,-1)).to_track_quat('-Z','Y').to_euler();sun_data.energy=2.4;sun_data.angle=.13
 cam_data=bpy.data.cameras.new('Matched camera');camera=bpy.data.objects.new('Matched camera',cam_data);scene.collection.objects.link(camera);scene.camera=camera
 cam_data.sensor_fit='VERTICAL';cam_data.clip_end=200;cam_data.clip_start=.08
-for mode in ('Retro','Smooth','Realistic'):
+for mode in selected_modes:
   sun_data.energy={'Retro':1.9,'Smooth':2.3,'Realistic':2.8}[mode]
   sun_data.color=(1,.91,.78) if mode!='Realistic' else (1,.83,.66)
   scene.world.color={'Retro':(.38,.43,.45),'Smooth':(.32,.38,.45),'Realistic':(.20,.26,.34)}[mode]
   for name,(mat,bump) in materials.items():
-    bump.inputs['Strength'].default_value={'Retro':0.,'Smooth':.10,'Realistic':.28}[mode]
-  scene.render.resolution_percentage=84 if mode=='Retro' else 100
+    bump.inputs['Strength'].default_value={'Retro':.08,'Smooth':.15,'Realistic':.28}[mode]
+  scene.render.resolution_percentage=90 if mode=='Retro' else 100
   for view,v in data['views'].items():
     p=v['position'];t=v['target'];camera.location=(p[0],p[2],p[1]);target=Vector((t[0],t[2],t[1]))
     camera.rotation_euler=(target-camera.location).to_track_quat('-Z','Y').to_euler();cam_data.angle=v['fov']

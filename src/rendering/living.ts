@@ -19,7 +19,7 @@ export function livingEnvironment(scene:Scene){
   return m
  })
  let time=0,wait=0,serial=0;let birdX=0,birdZ=12,birdY=0
- return {render(p:Position,depth:number,speed:number,dt:number,reduced:boolean,arena:boolean){
+ return {render(p:Position,depth:number,speed:number,dt:number,reduced:boolean,arena:boolean,gpu=false){
   const tick=Math.min(.1,Math.max(0,dt));if(!reduced)time=(time+tick)%3600
   wait-=tick
   if(!reduced&&!arena&&depth>.055&&speed>.65&&wait<=0){
@@ -29,7 +29,7 @@ export function livingEnvironment(scene:Scene){
    w.life=Math.max(0,w.life-tick);w.m.setEnabled(w.life>0&&!reduced&&!arena)
    if(w.m.isEnabled()){const size=.38+1.1*(1-w.life/.75);w.m.scaling.set(size,.4,size);w.m.visibility=Math.min(1,w.life*2)}
   }
-  for(const d of droplets){d.life=Math.max(0,d.life-tick);d.m.setEnabled(d.life>0&&!reduced&&!arena);if(d.m.isEnabled()){const age=1-d.life/.42;d.m.position.set(d.x+age*.65*d.dx,waterLevel+.04+Math.sin(age*Math.PI)*.27,d.z+age*.65*d.dz);d.m.visibility=d.life/.42}}
+  for(const d of droplets){d.life=Math.max(0,d.life-tick);d.m.setEnabled(d.life>0&&!reduced&&!arena&&!gpu);if(d.m.isEnabled()){const age=1-d.life/.42;d.m.position.set(d.x+age*.65*d.dx,waterLevel+.04+Math.sin(age*Math.PI)*.27,d.z+age*.65*d.dz);d.m.visibility=d.life/.42}}
   if(Math.hypot(p.x-birdX,p.z-birdZ)>48){birdX=Math.round(p.x/35)*35;birdZ=Math.round(p.z/35)*35;birdY=p.y}
   birds.forEach((m,i)=>{
    m.setEnabled(!arena&&!reduced);if(!m.isEnabled())return

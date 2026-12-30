@@ -65,11 +65,18 @@ export function createAtmosphere(scene:Scene,world:ReturnType<typeof grove>){
  }
  return {
   configure(next:Mode,reduce:boolean){mode=next;reduced=reduce},
-  render(x:number,z:number,dt:number,crowd:number,arena:boolean){
+  render(x:number,z:number,dt:number,crowd:number,arena:boolean,gpu=false,cinematic?:{x:number,y:number,z:number}){
    const budget=atmosphereBudget(mode,crowd,reduced),cam=scene.activeCamera
-   if(!cam||arena){mesh.setEnabled(false);return}
+   if(!cam||arena&&(!cinematic||gpu||reduced)){mesh.setEnabled(false);return}
    mesh.setEnabled(true);count=0
    if(!reduced)time=(time+Math.min(.1,Math.max(0,dt)))%3600
+   if(arena&&cinematic){
+    view.copyFrom(cam.position);view.x-=cinematic.x;view.y-=cinematic.y;view.z-=cinematic.z;view.normalize()
+    Vector3.CrossToRef(Vector3.UpReadOnly,view,right);right.normalize();Vector3.CrossToRef(view,right,up);up.normalize()
+    for(let i=0;i<18;i++){const a=i*2.399+time*.12,r=.7+(i%5)*.62;pos.set(cinematic.x+Math.sin(a)*r,cinematic.y+.65+(i%6)*.66+Math.sin(time*1.3+i)*.25,cinematic.z+Math.cos(a)*r);billboard(.12+(i%3)*.06,magic,.40)}
+    mesh.updateVerticesData('position',positions,false,false);mesh.updateVerticesData('uv',uvs,false,false);mesh.updateVerticesData('color',colors,false,false);
+    if(mesh.subMeshes[0])mesh.subMeshes[0].indexCount=count*6;mesh.setEnabled(count>0);return
+   }
    if(Math.hypot(x-lastX,z-lastZ)>3||!Number.isFinite(lastX)){
     lastX=x;lastZ=z
     const nearby=world.props.filter(o=>Math.hypot(o.x-x,o.z-z)<29)
@@ -93,7 +100,7 @@ export function createAtmosphere(scene:Scene,world:ReturnType<typeof grove>){
    // Stable cells of floating pollen, limited during dense combat and disabled for reduced motion.
    const bx=Math.floor(x/4),bz=Math.floor(z/4)
    let made=0
-   for(let i=-3;i<=3&&made<budget.motes;i++)for(let j=-3;j<=3&&made<budget.motes;j++){
+   for(let i=-3;i<=3&&made<(gpu?0:budget.motes);i++)for(let j=-3;j<=3&&made<(gpu?0:budget.motes);j++){
     const cx=bx+i,cz=bz+j
     if(hash(cx,cz,0)>.70)continue
     const u=cx*4+hash(cx,cz,1)*4+.23*Math.sin(time*.42+cx)
@@ -103,8 +110,8 @@ export function createAtmosphere(scene:Scene,world:ReturnType<typeof grove>){
     pos.set(u,world.floor(u,w)+.48+hash(cx,cz,3)*2.9+.14*Math.sin(time*.8+cx+cz),w)
     billboard(.042+hash(cx,cz,4)*.040,dust,.40*(1-d/15));made++
    }
-   if(!reduced&&crowd<80&&mode!=='Retro'&&Math.abs(z-channel(x))<20){
-    for(let i=0;i<(mode==='Realistic'?3:2);i++){
+   if(!reduced&&crowd<80&&Math.abs(z-channel(x))<20){
+    for(let i=0;i<(mode==='Realistic'?3:mode==='Smooth'?2:1);i++){
      const u=x+(i-1)*9+Math.sin(time*.19+i)*3,w=channel(u)+Math.sin(time*.15+i)*2
      pos.set(u,Math.max(-.05,world.floor(u,w)+.55),w)
      const a=right.scale(4.2),b=up.scale(.67)

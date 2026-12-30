@@ -67,7 +67,7 @@
 #app.campaign-ui .character-health progress{width:48px;height:5px;border-radius:0}
 #app.campaign-ui .character-health progress::-webkit-progress-value{background:#d85e50}
 #app.campaign-ui .character-health progress::-moz-progress-bar{background:#d85e50}
-#app.campaign-ui.cinematic-active :is(.hud,#ability-build,#hud-shortcuts,.notice,#station-prompt,#chest-prompt){visibility:hidden}
+#app.campaign-ui.cinematic-active :is(.hud,#ability-build,#hud-shortcuts,.notice,#station-prompt,#chest-prompt,#objective,#combat-numbers,#player-locator){visibility:hidden}
 #app.campaign-ui :is(button,summary):focus-visible,.hud-dialog :is(button,select):focus-visible,.dev-hub a:focus-visible{outline:2px solid #ffe5a5;outline-offset:3px}
 #app.campaign-ui .defeat{z-index:15}
 .hud-dialog{width:min(92vw,850px);max-height:90dvh;overflow:auto;padding:clamp(15px,2.5vw,27px);color:#f8e7c2;background:radial-gradient(ellipse at top,#2b3643,#111822 75%);border:1px solid #c4a16d;box-shadow:0 0 0 4px #0d131a,0 0 0 5px #755c3c,0 18px 80px #000d;scrollbar-color:#a98b56 #121922}

@@ -11,7 +11,7 @@ test('same seed reproduces terrain and props, alternate seed changes terrain',()
 });
 test('bridges and riverbed support a heavy sprint',()=>{
  for(const x of [...bridges,18]){
-  const m=new Movement(HEAVY,world.props,radius,world.floor);
+  const m=new Movement(HEAVY,world.colliders,radius,world.floor);
   m.position.x=x;m.position.z=channel(x)-10;
   for(let i=0;i<175;i++)m.update(1/60,{x:0,z:1,sprint:true,jump:false,dash:false});
   assert.ok(m.position.z>channel(x)+8);assert.equal(m.position.y,world.floor(x,m.position.z));
@@ -20,7 +20,8 @@ test('bridges and riverbed support a heavy sprint',()=>{
 test('flood fill from spawn reaches every landmark approach with player clearance',()=>{
  const key=(x,z)=>(z+150)*301+x+150;
  const map=new Uint8Array(301*301);
- for(const o of world.props){
+ for(const o of world.colliders){
+   if(o.bottom>world.floor(o.x,o.z)+1.9)continue;
    const w=o.width/2+.45,d=o.depth/2+.45;
    for(let x=Math.ceil(o.x-w);x<=o.x+w;x++)for(let z=Math.ceil(o.z-d);z<=o.z+d;z++)
     if(Math.abs(x)<=150&&Math.abs(z)<=150)map[key(x,z)]=1;
@@ -35,7 +36,7 @@ test('flood fill from spawn reaches every landmark approach with player clearanc
  for(const s of [...sites,...clearings,...discoveries])assert.equal(map[key(s.x,s.z-2)],2,JSON.stringify(s));
 });
 test('the chapel has a traversable north exit',()=>{
- const m=new Movement(HEAVY,world.props,radius,world.floor);
+ const m=new Movement(HEAVY,world.colliders,radius,world.floor);
  for(let i=0;i<420;i++)m.update(1/60,{x:0,z:1,sprint:true,jump:false,dash:false});
  assert.ok(m.position.z>40);
 });

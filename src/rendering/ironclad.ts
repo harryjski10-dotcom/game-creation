@@ -8,7 +8,7 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder';
 import { CreateTube } from '@babylonjs/core/Meshes/Builders/tubeBuilder';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
-import { craftedSurface, atlasUV, type Surface } from './surfaces';
+import { craftedSurface, atlasUV, surfaceLightBias, type Surface } from './surfaces';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import type { Movement } from '../gameplay/movement';
 import type { Combat } from '../gameplay/combat';
@@ -24,7 +24,7 @@ export function createIronclad(scene:Scene) {
   function paint(name:string,hex:string,tile:Surface){
     const m=craftedSurface(scene,name,true,true);
     m.albedoColor=Color3.FromHexString(hex).toLinearSpace();
-    m.directIntensity=1.7;m.environmentIntensity=1.27
+    surfaceLightBias(scene,m,1.18,1.3,1.13)
     materialTiles.set(m,tile);return m;
   }
   const iron=paint('tempered steel','#B7C3D2','steel'),edge=paint('silver','#CDD7E3','steel'),black=paint('mail','#283044','cloth');

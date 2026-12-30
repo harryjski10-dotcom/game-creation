@@ -32,6 +32,8 @@ import {graphicsProfiles} from './graphics';
 import {cameraZoom,cameraPitch,thirdPersonOffset,safeCamera,cameraRelative} from './camera-motion';
 import '@babylonjs/core/Rendering/outlineRenderer';
 import { createAtmosphere } from './atmosphere';
+import { createScattering } from './scattering';
+import { createGpuAtmosphere } from './gpu-atmosphere';
 import {livingEnvironment} from './living';
 import type { Mode } from './graphics';
 import {Swarm} from '../gameplay/swarm';
@@ -75,11 +77,11 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
   const shadow=new ShadowGenerator(1024,sun);
   shadow.usePoissonSampling=true;
   shadow.bias=.002;shadow.normalBias=.045;
-  const world=grove(), forest=woodland(scene,world), atmosphere=createAtmosphere(scene,world),living=livingEnvironment(scene);
+  const world=grove(), forest=woodland(scene,world), atmosphere=createAtmosphere(scene,world),living=livingEnvironment(scene),scattering=createScattering(scene),gpuAtmosphere=createGpuAtmosphere(scene);
   scene.fogMode=Scene.FOGMODE_LINEAR;
   scene.fogStart=27;scene.fogEnd=54;
   scene.fogColor=new Color3(.28,.36,.39);
-  scene.clearColor=new Color4(.28,.36,.39,1);
+  scene.clearColor=new Color4(.48,.55,.53,1);scattering.configure('Retro');
   forest.refresh(SPAWN.x,SPAWN.z);
   const rig=createIronclad(scene);
   const player=rig.root;
@@ -93,6 +95,15 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
   arena.setKit(kitFor('Ironclad'));let reducedFX=false;
   const gates=new Gates(), drawGates=gateways(scene);
   const cinematic=new BossCinematic()
+  const cinemaRim=new DirectionalLight('Cinematic rim',new Vector3(.76,-.38,-.44),scene);
+  cinemaRim.diffuse=new Color3(.76,.87,1);cinemaRim.intensity=0;cinemaRim.setEnabled(false)
+  const filmedPhase=new WeakMap<Boss,number>()
+  function filmTransformation(){
+    const b=boss;if(!b||b.move!=='transform'||b.phase<2||filmedPhase.get(b)===b.phase)return
+    filmedPhase.set(b,b.phase)
+    cinematic.start(b.kind==='sentinel'?'sentinel-transform':'beast-transform',{...b.p,x:b.p.x+(gates.inside?arenaX:0)},reducedFX,b.phase)
+  }
+
   const chests=sites.filter(s=>s.type==='chest').map(s=>({...s,y:world.floor(s.x,s.z)}))
   const drawMagic=magicView(scene,chests)
   const drawDrops=pickupView(scene);
@@ -153,7 +164,7 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
   }
   function startSwarm(count:number,keepExploration=false){
     clearSwarm();if(!keepExploration)resetRun();stress=count>=100;
-    swarm=new Swarm(world.floor,world.props,inland,randomStream(314159));
+    swarm=new Swarm(world.floor,world.colliders,inland,randomStream(314159));
     swarmView??=createSwarmView(scene);
     swarm.seedNear(movement.position,count,5,count>100?17:15);
   }
@@ -175,7 +186,7 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
     const {x,z}=movement.position;
     if(Math.abs(x-collisionX)<5 && Math.abs(z-collisionZ)<5)return;
     collisionX=x;collisionZ=z;nearby.length=0;if(lab)nearby.push(...course);
-    for(const o of world.props)if(Math.abs(o.x-x)<o.width/2+9 && Math.abs(o.z-z)<o.depth/2+9)nearby.push(o);
+    for(const o of world.colliders)if(Math.abs(o.x-x)<o.width/2+9 && Math.abs(o.z-z)<o.depth/2+9)nearby.push(o);
   }
   refreshColliders();
   const follow=new Vector3(SPAWN.x,SPAWN.y+.8,SPAWN.z);
@@ -198,7 +209,7 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
       const p=movement.position,shift=.55,anchor={x:p.x+offset()+Math.cos(heading)*shift,y:p.y+1.48,z:p.z-Math.sin(heading)*shift}
       const o=thirdPersonOffset(heading,orbitPitch,6.5*zoomFactor*Math.min(1.24,gateScale))
       const wanted={x:anchor.x+o.x,y:anchor.y+o.y,z:anchor.z+o.z}
-      const boxes=gates.inside?[]:world.props.filter(o=>Math.abs(o.x-p.x)<15&&Math.abs(o.z-p.z)<15)
+      const boxes=gates.inside?[]:world.colliders.filter(o=>Math.abs(o.x-p.x)<15&&Math.abs(o.z-p.z)<15)
       const actual=safeCamera(anchor,wanted,boxes,gates.inside?()=>0:(x,z)=>world.floor(x,z))
       camera.position.set(actual.x,actual.y,actual.z)
       // Pitch controls horizon/ground aim as well as boom angle.
@@ -223,7 +234,7 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
     collisionX=Infinity;refreshColliders();snap()
   }
   let round:Round|undefined
-  const peaceTargets=new Swarm(world.floor,world.props,inland)
+  const peaceTargets=new Swarm(world.floor,world.colliders,inland)
   let spawnWait=0
   let sandboxSave:string|null=null
   const saves=journal(()=>sandbox?{getItem:()=>sandboxSave,setItem:(_key:string,value:string)=>{sandboxSave=value}}:localStorage)
@@ -241,7 +252,7 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
   }
   function populate(){
     if(!round)return
-    swarm=new Swarm(world.floor,world.props,inland,randomStream(314159+round.ticks))
+    swarm=new Swarm(world.floor,world.colliders,inland,randomStream(314159+round.ticks))
     swarm.wave=round.wave
     swarmView??=createSwarmView(scene)
     spawnWait=0
@@ -253,7 +264,7 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
     valley.previous={...valley.position};snap()
     startBoss('sentinel',campaignBossHP.sentinel)
   }
-  function campaign(resume:boolean,style:Combat['style']='balanced'){
+  function campaign(resume:boolean,style:Combat['style']='balanced',showIntro=false){
     const saved=resume?saves.profile.active:null
     if(resume&&!saved)return
     resetRun();lastResult=undefined;gates.reset();relocate(valley,SPAWN.z)
@@ -279,6 +290,7 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
       boss.restorePhase(saved.boss.phase,saved.boss.hp*boss.maxHp/priorMax)
     }
     if(round.phase==='first'||round.phase==='second')populate()
+    if(showIntro&&!saved&&!sandbox)cinematic.start('intro',{...SPAWN},reducedFX)
     checkpoint(true)
   }
   function suspend(){
@@ -291,7 +303,7 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
     campaign,suspend,checkpoint,saves,get round(){return round},get result(){return lastResult},
     visualFixture(name:string){
       if(!sandbox)return false
-      const fixtures:Record<string,[number,number]>={bank:[0,-9],chapel:[0,19],meadow:[-41,35],lodge:[0,-108],river:[18,channelForFixture(18)]}
+      const fixtures:Record<string,[number,number]>={bank:[0,-9],chapel:[0,19],meadow:[-41,35],lodge:[0,-108],interior:[0,-117.8],river:[18,channelForFixture(18)]}
       const point=fixtures[name];if(!point)return false
       round=undefined;lastResult=undefined;resetRun();gates.reset();relocate(valley,point[1])
       valley.position={x:point[0],y:world.floor(point[0],point[1]),z:point[1]};valley.previous={...valley.position}
@@ -341,7 +353,7 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
       if(!bossTrial)return
       gates.reset();clearBoss();relocate(valley,-72);valley.position={x:48,y:world.floor(48,-72),z:-72};valley.previous={...valley.position};collisionX=Infinity;snap()
       combat.baseHP=trialHP;combat.hp=combat.maxHP;combat.clearThreats()
-      startBoss('sentinel',hp);swarm=new Swarm(world.floor,world.props,inland,randomStream(314159),2);swarmView??=createSwarmView(scene)
+      startBoss('sentinel',hp);swarm=new Swarm(world.floor,world.colliders,inland,randomStream(314159),2);swarmView??=createSwarmView(scene)
     },
     startBeast(hp=1000,playerHP=300){
       if(!bossTrial)return
@@ -351,6 +363,7 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
       if(!bossTrial)return
       bossHP=hp;trialHP=playerHP;clearBoss();gates.reset();relocate(valley,north-7);combat.baseHP=trialHP;combat.hp=combat.maxHP
     },
+    forceBossPhase(phase:number){if(!bossTrial||!boss)return;boss.forcePhase(phase);filmedPhase.delete(boss);filmTransformation()},
     unlockBossGate(){if(bossTrial&&Math.hypot(movement.position.x,movement.position.z-north)<14&&!gates.inside&&gates.unlock(true))cinematic.start('threshold',{x:0,y:0,z:north},reducedFX)},
     setBossPlayerHP(hp:number){trialHP=hp;combat.baseHP=hp;combat.hp=combat.maxHP},
     startRun(byChest=false){
@@ -374,7 +387,7 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
       const candidates=Array.from({length:12},(_,i)=>({x:station.x+Math.sin(i*Math.PI/6)*2.7,z:station.z-Math.cos(i*Math.PI/6)*2.7}))
       const approach=candidates.find(p=>{
         const y=world.floor(p.x,p.z),a={...p,y:y+1.2},b={...station,y:station.y+1.2}
-        return inland(p.x,p.z)&&Math.abs(y-station.y)<1.8&&!world.props.some(o=>
+        return inland(p.x,p.z)&&Math.abs(y-station.y)<1.8&&!world.colliders.some(o=>
           (Math.abs(p.x-o.x)<o.width/2+.55&&Math.abs(p.z-o.z)<o.depth/2+.55&&o.bottom<y+2&&o.bottom+o.height>y)||
           (!(o.x===station.x&&o.z===station.z)&&obstructsCamera(a,b,o)))
       })
@@ -403,7 +416,7 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
       shadow.usePoissonSampling=mode!=='Realistic';shadow.usePercentageCloserFiltering=mode==='Realistic'
       if(shadow.getShadowMap()?.getSize().width!==p.shadowSize)shadow.getShadowMap()?.resize(p.shadowSize)
       for(const mesh of player.getChildMeshes())mesh.outlineWidth=p.outline*.15
-      configureSurfaces(scene,mode);forest.configure(mode,reduced);atmosphere.configure(mode,reduced);effects.configure(reduced);
+      configureSurfaces(scene,mode);scattering.configure(mode);forest.configure(mode,reduced);atmosphere.configure(mode,reduced);effects.configure(reduced);
     },
     get graphicsMode(){return visualMode},
     get waterDepth(){return gates.inside?0:waterDepth(world.floor,movement.position.x,movement.position.z)},
@@ -457,10 +470,14 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
       if(input.reset&&round){cameraMode='Normal';suspend();return}
       if(input.reset){cameraMode='Normal';gates.reset();resetRun();relocate(valley,SPAWN.z);}
       if(combat.defeated)return;
+      if(!cinematic.active)filmTransformation();
       if(cinematic.active){
         // Gate and emergence animations advance, but the player cannot be hurt or move during a shot.
         cinematic.step(dt);gates.step(dt,movement.position.x,movement.position.z,movement.position.z);
-        if(boss?.move==='emerge')boss.step(dt,movement.position,gates.inside?()=>0:world.floor,()=>{});
+        if(boss?.move==='emerge'||boss?.move==='transform'){
+          const phaseShot=cinematic.kind==='sentinel-transform'||cinematic.kind==='beast-transform';
+          boss.step(phaseShot?dt*2.8/4.65:dt,movement.position,gates.inside?()=>0:world.floor,()=>{});
+        }
         rig.update(movement,dt,false,combat);return
       }
       if(!gates.inside)refreshColliders();
@@ -481,6 +498,9 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
         else pos.z=line+(movement.previous.z<=line?-1.25:1.25);
       }
       gates.step(dt,pos.x,movement.previous.z,pos.z);
+      if((gates.stage as string)==='complete'){
+        cinematic.start('completion',{x:arenaX,y:0,z:exitZ},reducedFX);rig.update(movement,dt,false,combat);return
+      }
       if(!inside&&gates.inside){relocate(arena,-22);if(round){round.phase='beast';startBoss('beast',campaignBossHP.beast)}else if(bossTrial){combat.baseHP=trialHP;combat.hp=combat.maxHP;crystals.clear();startBoss('beast',bossHP)}}
 
       const killsBefore=combat.kills
@@ -500,6 +520,7 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
         const targetSet=swarm??bossTargets
         if(b.hp>0)targetSet.actors.push(b.actor)
         combat.step(dt,movement,input,targetSet)
+        filmTransformation()
         const i=targetSet.actors.indexOf(b.actor);if(i>=0)targetSet.actors.splice(i,1)
         if(b.finished){
           if(round?.win()){
@@ -554,9 +575,19 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
       placeCamera(bossScale*zoom*(lab?1+Math.min(.12,Math.hypot(movement.velocity.x,movement.velocity.z)*.007):1),dt);
       camera.maxZ=wideView?175:gates.inside?160:closeView?140:110;
       const shot=cinematic.sample;
+      const strength=shot?.blend??0,profile=graphicsProfiles[visualMode];
+      cinemaRim.setEnabled(strength>0);cinemaRim.intensity=strength*(gates.inside?.83:.58);
+      cinemaRim.diffuse=gates.inside?new Color3(.48,.82,.73):new Color3(.78,.88,1);
+      const desiredShadow=strength>.01?Math.max(profile.shadowSize,1024):profile.shadowSize;
+      if(shadow.getShadowMap()?.getSize().width!==desiredShadow)shadow.getShadowMap()?.resize(desiredShadow)
+
       const baseFov=closeView?1.12:.88;camera.fov=shot?.blend ? baseFov+(shot.fov-baseFov)*shot.blend : baseFov
-      if(shot){camera.position.copyFrom(Vector3.Lerp(camera.position,Vector3.FromArray([shot.position.x,shot.position.y,shot.position.z]),shot.blend));camera.setTarget(Vector3.Lerp(camera.getTarget(),new Vector3(shot.target.x,shot.target.y,shot.target.z),shot.blend))}
+      if(shot){const shotPosition=new Vector3(shot.position.x,shot.position.y,shot.position.z);
+        if(!gates.inside)shotPosition.y=Math.max(shotPosition.y,world.floor(shotPosition.x,shotPosition.z)+.62)
+        camera.position.copyFrom(Vector3.Lerp(camera.position,shotPosition,shot.blend));camera.setTarget(Vector3.Lerp(camera.getTarget(),new Vector3(shot.target.x,shot.target.y,shot.target.z),shot.blend))}
       drawGates(gates,boss?.phase??1,crystals,reducedFX,boss?.time??0)
+      sun.intensity=profile.sun*(1+strength*.16);ambient.intensity=profile.ambient*(gates.inside?1.09:1)*(1-strength*.12)
+      if(!gates.inside){sun.diffuse.set(1,visualMode==='Realistic'?.88:.92,visualMode==='Realistic'?.72:.80);ambient.diffuse.set(.83,.91,1)}
       if(wideView){scene.fogStart=66;scene.fogEnd=112}
       else {scene.fogStart=closeView?34:31;scene.fogEnd=closeView?78:64}
       if(gates.inside){
@@ -569,7 +600,7 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
         const opacity=obstructsCamera(camera.position,{x:p.x,y:p.y+1.1,z:p.z},b)?.14:1;
         m.visibility+=(opacity-m.visibility)*blend;
       }
-      if(!gates.inside)forest.refresh(p.x,p.z,closeView||wideView);
+      if(!gates.inside)forest.refresh(p.x,p.z,true);
       sun.position.set(p.x+15,p.y+26,p.z-13);
       for(const [shape,mesh] of forest.treeMeshes){
         if(Math.abs(shape.x-p.x)>(wideView?38:closeView?22:12) || Math.abs(shape.z-p.z)>(wideView?43:27)){mesh.visibility=1;continue;}
@@ -578,7 +609,10 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
         const house=shape.style==='lodge'||shape.style==='mill';
         const bounds=house?{...o,width:o.width+1.2,depth:o.depth+1.5,height:o.height+1.7}:o;
         const blocked=obstructsCamera(camera.position,{x:p.x,y:p.y+1.1,z:p.z},bounds);
-        const target=blocked?(house?.028:.23):1;
+        // In close mode the swept camera boom already avoids solid obstructions.
+        // In tactical views fade only when the object covers the actual player,
+        // retaining the silhouette instead of making the entire building vanish.
+        const target=blocked?(closeView?.85:house?.34:.42):1;
         mesh.visibility+=(target-mesh.visibility)*blend;
         if(mesh.visibility>.995)mesh.visibility=1;
       }
@@ -587,10 +621,15 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
       const nextCasters=new Set([...forest.treeMeshes].filter(([o,m])=>m.isEnabled()&&m.visibility>.8&&Math.hypot(o.x-p.x,o.z-p.z)<18).sort((a,b)=>Math.hypot(a[0].x-p.x,a[0].z-p.z)-Math.hypot(b[0].x-p.x,b[0].z-p.z)).slice(0,graphicsProfiles[visualMode].shadowCasters).map(([,m])=>m))
       for(const m of landscapeCasters)if(!nextCasters.has(m)){shadow.removeShadowCaster(m);landscapeCasters.delete(m)}
       for(const m of nextCasters)if(!landscapeCasters.has(m)){shadow.addShadowCaster(m);landscapeCasters.add(m)}}
-      if(!gates.inside)forest.animate(dt,combat.magic.opened,reducedFX,p.x,p.z);
-      living.render(p,gates.inside?0:waterDepth(world.floor,p.x,p.z),Math.hypot(movement.velocity.x,movement.velocity.z),dt,reducedFX,gates.inside);
+      if(!gates.inside)forest.animate(dt,combat.magic.opened,reducedFX,p.x,p.z,closeView);
+      const depth=gates.inside?0:waterDepth(world.floor,p.x,p.z),speed=Math.hypot(movement.velocity.x,movement.velocity.z),count=swarm?.actors.length??fixtureCrowd;
+      const nearTorch=!gates.inside?forest.nearestTorch(p.x,p.z):undefined;
+      const shotOrigin=shot?cinematic.origin:undefined
+      const gpu=gpuAtmosphere.render(p.x,p.y,p.z,visualMode,count,reducedFX,gates.inside,shotOrigin??nearTorch,depth>.05&&speed>.65,!!shot)
+      scattering.render(gates.inside,shot?.blend??0,boss?.phase??1)
+      living.render(p,depth,speed,dt,reducedFX,gates.inside,gpu);
       if(swarm)swarmView?.render(swarm,alpha,dt,p.x,p.z);
-      atmosphere.render(p.x,p.z,dt,swarm?.actors.length??fixtureCrowd,gates.inside);
+      atmosphere.render(p.x,p.z,dt,count,gates.inside,gpu,shotOrigin);
       drawMagic(combat.magic,combat.elapsed,!lab&&(!gates.inside||bossTrial||!!round),p,reducedFX,offset())
       drawDrops(combat.run,!!swarm||!!round,reducedFX?0:combat.elapsed);
       effects.render(combat,gates.inside?()=>0:world.floor,offset());

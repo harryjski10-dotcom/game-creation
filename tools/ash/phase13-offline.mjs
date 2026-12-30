@@ -11,21 +11,21 @@ const engine=new NullEngine({renderWidth:960,renderHeight:540})
 const g=createMovementScene(engine,false,false,true)
 const dest=process.argv[2]??'/tmp/ash-phase13'
 try{
- g.visualFixture('bank');g.setVisualMode('Smooth',true)
+ const fixture=process.argv[3]??'bank';g.visualFixture(fixture);g.setVisualMode('Smooth',true)
  const views={}
  for(const mode of ['Tactical','Close']){
-  g.setCameraMode(mode);for(let i=0;i<24;i++)g.render(1,1/60)
+  g.setCameraMode(mode);if(mode==='Close'&&['lodge','interior'].includes(fixture))g.orbitCamera(Math.PI/.005,0);for(let i=0;i<24;i++)g.render(1,1/60)
   const c=g.scene.activeCamera
   views[mode]={position:c.position.asArray(),target:c.getTarget().asArray(),fov:c.fov}
  }
  // Merge by material family; export actual positions and vertex colours from the scene.
- const groups={}
+ const groups={},origin=g.movement.position
  for(const m of g.scene.meshes){
-  if(!m.isEnabled()||!m.isVisible||m.visibility<.15||m.name.startsWith('Ambient bird')||m.name.includes('atmosphere')||m.name.includes('ripple')||m.name.startsWith('player')||m.name.includes('glint'))continue
+  if(!m.isEnabled()||!m.isVisible||m.visibility<.15||m.name.startsWith('Ambient bird')||m.name.includes('atmosphere')||m.name.includes('scattering sky')||m.name.includes('ripple')||m.name.startsWith('player')||m.name.includes('glint'))continue
   const p=m.getVerticesData('position'),idx=m.getIndices(),color=m.getVerticesData('color')
   if(!p?.length||!idx?.length)continue
   const mat=m.material,world=m.computeWorldMatrix(true),centre=m.getBoundingInfo().boundingSphere.centerWorld
-  if(m.name!=='Blackwater reach'&&m.name!=='Eldergrove distant ridgeline'&&Math.hypot(centre.x,centre.z+9)>55)continue
+  if(m.name!=='Blackwater reach'&&m.name!=='Eldergrove distant ridgeline'&&Math.hypot(centre.x-origin.x,centre.z-origin.z)>55)continue
   const type=m.name==='meadow'?'terrain':m.name==='Blackwater reach'?'river':mat?.name?.includes('steel')||mat?.name==='silver'||mat?.name==='gunmetal'?'metal':m.name.includes('bird')?'bird':'general'
   const data=groups[type]??={position:[],indices:[],colour:[]},offset=data.position.length/3
   const base=mat?.albedoColor??mat?.diffuseColor??{r:.42,g:.47,b:.43}

@@ -3,6 +3,11 @@ import {VertexData} from '@babylonjs/core/Meshes/mesh.vertexData';
 import {RawTexture} from '@babylonjs/core/Materials/Textures/rawTexture';
 import {Texture} from '@babylonjs/core/Materials/Textures/texture';
 import {randomStream} from '../gameplay/eldergrove';
+import {PBRMaterial} from '@babylonjs/core/Materials/PBR/pbrMaterial'
+import type {Material} from '@babylonjs/core/Materials/material'
+import {terrainMicroPixels,smooth} from './terrain-art'
+import {craftedSurface,surfaceForColor,atlasUV,linear} from './surfaces'
+
 export const crystalSites=Array.from({length:6},(_,i)=>({x:24*Math.sin((i+.5)*Math.PI/3),z:24*Math.cos((i+.5)*Math.PI/3)}));
 const empty=new Set<number>();
 import type { Scene } from '@babylonjs/core/scene';
@@ -46,9 +51,9 @@ export function gateways(scene:Scene){
     data.positions=positions;data.normals=normals;data.indices=indices;data.applyToMesh(mesh)
     mesh.parent=parent;mesh.material=m;mesh.isPickable=false
   }
-  function disk(parent:TransformNode,m:StandardMaterial,d:number,y:number){
+  function disk(parent:TransformNode,m:PBRMaterial|StandardMaterial,d:number,y:number){
     const b=CreateCylinder('paving',{height:.22,diameter:d,tessellation:64},scene);
-    if(m.diffuseTexture){
+    if(m instanceof PBRMaterial?m.albedoTexture:m.diffuseTexture){
       // Project both caps in metres to avoid radial streaks at the apron seam.
       const xyz=b.getVerticesData('position')!,uv=[]
       for(let i=0;i<xyz.length;i+=3)uv.push(xyz[i]!/70,xyz[i+2]!/70)
@@ -61,31 +66,40 @@ export function gateways(scene:Scene){
   const arena=new TransformNode('Ancient Forest Beast · The dusk sanctuary',scene);
   arena.position.x=arenaX;
   const rand=randomStream(7091)
-  const earth=material('#ffffff'),pixels=new Uint8Array(256*256*4)
+  // Continuous moss/soil blending and real roughness/normal data for the
+  // sanctuary surface. Paths and the collision plane remain unchanged.
+  const earth=new PBRMaterial('Sanctuary moss and weathered soil',scene),pixels=new Uint8Array(256*256*4)
   for(let j=0;j<256;j++)for(let i=0;i<256;i++){
     const x=i*Math.PI/128,z=j*Math.PI/128,k=4*(j*256+i)
-    const moss=Math.sin(x*2+Math.sin(z*3))+Math.sin(z*3-x)+.55*Math.sin(x*5+z*6)+.32*Math.cos(x*14-z*7)
-    const leaf=rand()<.011
-    const n=Math.floor(rand()*4)*4
-    pixels.set(leaf?[150,112,51,255]:moss>.63?[76+n,94+n,56+n,255]:moss<-.65?[112+n,96+n,68+n,255]:[91+n,104+n,72+n,255],k)
+    const moss=.5+.20*Math.sin(x*2+Math.sin(z*3))+.16*Math.sin(z*3-x)+.04*Math.sin(x*5+z*6)
+    const soil=1-smooth(.15,.78,moss),grain=2.4*Math.sin(x*32+Math.cos(z*21))*Math.cos(z*27+x*8)
+    pixels.set([Math.round(81+soil*34+grain),Math.round(104-soil*8+grain),Math.round(62+soil*10+grain),255],k)
   }
-  const ground=RawTexture.CreateRGBATexture(pixels,256,256,scene,true,false,Texture.NEAREST_SAMPLINGMODE)
-  ground.wrapU=ground.wrapV=Texture.WRAP_ADDRESSMODE
-  ground.uScale=ground.vScale=3;earth.diffuseTexture=ground
-  disk(arena,earth,arenaRadius*2,0)
-  // The playable floor stays flat; the outer moss apron prevents the forest
-  // from looking like a platform suspended in empty space.
-  const outskirts=material('#A2A382');outskirts.diffuseTexture=ground
+  const ground=RawTexture.CreateRGBATexture(pixels,256,256,scene,true,false,Texture.TRILINEAR_SAMPLINGMODE)
+  ground.wrapU=ground.wrapV=Texture.WRAP_ADDRESSMODE;ground.uScale=ground.vScale=3;ground.anisotropicFilteringLevel=8
+  const maps=terrainMicroPixels(),micro=(data:Uint8Array,name:string)=>{
+    const t=RawTexture.CreateRGBATexture(data,maps.size,maps.size,scene,true,false,Texture.TRILINEAR_SAMPLINGMODE)
+    t.name=name;t.gammaSpace=false;t.wrapU=t.wrapV=Texture.WRAP_ADDRESSMODE;t.uScale=t.vScale=28;t.anisotropicFilteringLevel=4;return t
+  }
+  const rough=micro(maps.orm,'Sanctuary PBR surface ORM'),relief=micro(maps.normal,'Sanctuary surface normal');relief.level=.48
+  function paving(m:PBRMaterial){
+    m.albedoTexture=ground;m.metallic=0;m.roughness=1;m.metallicTexture=rough;m.useRoughnessFromMetallicTextureAlpha=false;m.useRoughnessFromMetallicTextureGreen=true;m.useAmbientOcclusionFromMetallicTextureRed=true
+    m.bumpTexture=scene.getEngine().getCaps().standardDerivatives?relief:null;m.specularIntensity=.34;m.environmentIntensity=.78;return m
+  }
+  paving(earth);disk(arena,earth,arenaRadius*2,0)
+  const outskirts=paving(new PBRMaterial('Sanctuary outer earth',scene));outskirts.albedoColor=new Color3(.78,.80,.68)
   disk(arena,outskirts,108,-.24)
   // Tapered segments batched by sector so foreground trunks never mask the player.
-  function batch(name:string,m:StandardMaterial,parent=arena){
-    const pos:number[]=[],idx:number[]=[],rgb:number[]=[]
+  function batch(name:string,m:Material,parent=arena){
+    const pos:number[]=[],idx:number[]=[],rgb:number[]=[],uv:number[]=[]
     function form(x:number,y:number,z:number,r:number,X:number,Y:number,Z:number,R:number,c:number,n=7){
       for(let i=0;i<n;i++){
         const j=pos.length/3,hue=.86+.14*Math.sin(i*11.3)
         const v=(u:number,v:number,w:number,radius:number,a:number,f:number)=>{
           pos.push(u+Math.sin(a)*radius,v,w+Math.cos(a)*radius)
-          rgb.push((c>>16)/255*f,((c>>8)&255)/255*f,(c&255)/255*f,1)
+          const R=(c>>16)/255,G=((c>>8)&255)/255,B=(c&255)/255
+          rgb.push(linear(R*f),linear(G*f),linear(B*f),1)
+          uv.push(...atlasUV(surfaceForColor(R,G,B),(a%(Math.PI*2)+Math.PI*2)%(Math.PI*2)/(Math.PI*2),Y===y?.5:Math.max(0,Math.min(1,(v-y)/(Y-y)))))
         }
         const a=i*2*Math.PI/n,b=(i+1)*2*Math.PI/n
         v(x,y,z,r,a,hue*.92);v(X,Y,Z,R,a,hue);v(X,Y,Z,R,b,hue);v(x,y,z,r,b,hue*.92)
@@ -95,7 +109,9 @@ export function gateways(scene:Scene){
     }
     function polygon(points:number[][],color:number){
       const j=pos.length/3
-      for(const p of points){pos.push(p[0]!,p[1]!,p[2]!);rgb.push((color>>16)/255,((color>>8)&255)/255,(color&255)/255,1)}
+      const r=(color>>16)/255,g=((color>>8)&255)/255,b=(color&255)/255,surface=surfaceForColor(r,g,b)
+      const a=points[0]!,range=Math.max(.001,...points.map(p=>Math.hypot(p[0]!-a[0]!,p[1]!-a[1]!,p[2]!-a[2]!)))
+      for(const p of points){pos.push(p[0]!,p[1]!,p[2]!);rgb.push(linear(r),linear(g),linear(b),1);uv.push(...atlasUV(surface,.5+(p[0]!-a[0]!)/range*.5,.5+(p[1]!-a[1]!+p[2]!-a[2]!)/range*.35))}
       for(let k=1;k<points.length-1;k++)idx.push(j,j+k,j+k+1)
     }
     // Bevelled stones defined by a flat footprint. Sides close cracks between
@@ -114,12 +130,12 @@ export function gateways(scene:Scene){
     function finish(){
       const mesh=new Mesh(name,scene),data=new VertexData(),normal:number[]=[]
       VertexData.ComputeNormals(pos,idx,normal)
-      data.positions=pos;data.indices=idx;data.normals=normal;data.colors=rgb;data.applyToMesh(mesh)
+      data.positions=pos;data.indices=idx;data.normals=normal;data.colors=rgb;data.uvs=uv;data.applyToMesh(mesh)
       mesh.parent=parent;mesh.material=m;mesh.isPickable=false;mesh.receiveShadows=true;return mesh
     }
     return {form,polygon,slab,finish}
   }
-  const bark=material('#ffffff');bark.backFaceCulling=false
+  const bark=craftedSurface(scene,'Sanctuary crafted bark and masonry',true,false)
   // The great inner seal is a worn mosaic, not a solid bright platform.
   // Every component below is decorative and kept under .12m above the flat
   // collision plane; large shapes remain beyond the 35m playable boundary.
@@ -470,7 +486,10 @@ export function gateways(scene:Scene){
       if(cam)forest.forEach((m,i)=>{
         const a=(3*i+1)*Math.PI/24,dx=cam.x-arenaX,dz=cam.z,d=Math.hypot(dx,dz)
         const foreground=d>30&&(dx*Math.sin(a)+dz*Math.cos(a))/d>.84
-        m.setEnabled(!foreground&&Math.hypot(dx-41*Math.sin(a),dz-41*Math.cos(a))>14)
+        m.setEnabled(true)
+        const distance=Math.hypot(dx-41*Math.sin(a),dz-41*Math.cos(a))
+        const target=distance<10?.20:foreground||distance<14?.43:1
+        m.visibility+=(target-m.visibility)*(reduced?1:.24)
       })
     }else if(inside){
       inside=false;scene.fogColor.copyFrom(fog);scene.clearColor.copyFrom(sky);scene.fogStart=savedFogStart;scene.fogEnd=savedFogEnd

@@ -23,6 +23,9 @@ export function campaignMenu(game:Game,resume:()=>void,clear:()=>void,prefs:Pref
  panel.id='campaign';banner.id='objective';banner.setAttribute('aria-label','Current wave and objective')
  const app=document.querySelector<HTMLElement>('#app')!
  app.classList.add('campaign-ui')
+ const cinema=document.createElement('section');cinema.id='boss-cinema';cinema.hidden=true
+ cinema.innerHTML='<div class="cinema-top"></div><div class="cinema-bottom"><small></small><h2></h2><button type="button">Skip cinematic</button></div>'
+ cinema.querySelector('button')!.onclick=()=>{game.skipCinematic();clear();resume()};app.append(cinema)
  document.body.append(panel);app.append(banner)
  banner.innerHTML='<strong></strong><span></span><small></small>'
  const results=document.createElement('dialog');results.id='run-results';results.className='hud-dialog';results.setAttribute('aria-labelledby','results-title');document.body.append(results)
@@ -39,7 +42,7 @@ export function campaignMenu(game:Game,resume:()=>void,clear:()=>void,prefs:Pref
  function play(continuing:boolean){
   if(continuing&&!saves.profile.active)return
   menu.close()
-  game.campaign(continuing,allowedKit(kit,c.run.masteryLevel))
+  game.campaign(continuing,allowedKit(kit,c.run.masteryLevel),!sandbox)
   resume()
  }
  const stat=(name:string,value:string|number)=>'<div class="menu-stat"><span>'+name+'</span><strong>'+value+'</strong></div>'
@@ -185,11 +188,13 @@ export function campaignMenu(game:Game,resume:()=>void,clear:()=>void,prefs:Pref
  let previous=''
  function update(){
   game.checkpoint()
-  if(game.result){showResults();return}
+  if(game.result&&!game.cinematic.active){cinema.hidden=true;app.classList.remove('cinematic-active');showResults();return}
   const r=game.round,b=game.boss
   const objective=waveHud(r,game.gates.stage==='complete')
   const cinematic=game.cinematic.active
   app.classList.toggle('cinematic-active',cinematic)
+  const shot=game.cinematic.sample;cinema.hidden=!shot;
+  if(shot){cinema.querySelector('small')!.textContent=shot.subtitle;cinema.querySelector('h2')!.textContent=shot.title}
   encounter.hidden=!r||!b||b.finished||cinematic
   if(b&&!encounter.hidden){
    bar.max=b.maxHp;bar.value=b.hp
@@ -209,7 +214,7 @@ export function campaignMenu(game:Game,resume:()=>void,clear:()=>void,prefs:Pref
   }
   shortcuts.querySelector('#hud-camera')!.textContent=game.cameraMode
   if(r){
-   if(r.phase==='rest'&&c.path==='none'&&c.run.masteryLevel>=10&&!panel.open&&!c.paused){
+   if(!cinematic&&r.phase==='rest'&&c.path==='none'&&c.run.masteryLevel>=10&&!panel.open&&!c.paused){
     panel.innerHTML='<h2>Ascend Ironclad</h2><button>Fortress · stronger blocks</button><button>Warlord · +40% charged damage (M20)</button>'
     const buttons=panel.querySelectorAll('button')
     buttons[1]!.disabled=c.run.masteryLevel<20
@@ -219,5 +224,5 @@ export function campaignMenu(game:Game,resume:()=>void,clear:()=>void,prefs:Pref
    }
   }
  }
- return {open,pauseRun,showMap,update,get preview(){return menu.open},get turn(){return turn},get paused(){return results.open||panel.open||menu.open||pause.open||map.open},dispose(){results.remove();menu.remove();encounter.remove();panel.remove();banner.remove();pause.remove();map.remove();shortcuts.remove();dev.remove()}}
+ return {open,pauseRun,showMap,update,get preview(){return menu.open},get turn(){return turn},get paused(){return results.open||panel.open||menu.open||pause.open||map.open},dispose(){cinema.remove();results.remove();menu.remove();encounter.remove();panel.remove();banner.remove();pause.remove();map.remove();shortcuts.remove();dev.remove()}}
 }

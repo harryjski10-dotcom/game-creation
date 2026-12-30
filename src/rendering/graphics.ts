@@ -2,9 +2,9 @@ export type Mode = 'Retro' | 'Smooth' | 'Realistic';
 export const preferenceKey = 'ashwrought.graphics.v1';
 export const modes=['Retro','Smooth','Realistic'] as const
 export const graphicsProfiles={
- Retro:{height:540,atlasScale:1,shadowSize:512,shadowCasters:4,sun:1.02,ambient:.72,outline:.16},
- Smooth:{height:Infinity,atlasScale:1,shadowSize:1024,shadowCasters:8,sun:1.12,ambient:.67,outline:.055},
- Realistic:{height:Infinity,atlasScale:4,shadowSize:1536,shadowCasters:14,sun:1.27,ambient:.54,outline:.028}
+ Retro:{height:720,atlasScale:2,shadowSize:768,shadowCasters:6,sun:1.13,ambient:.76,outline:.13},
+ Smooth:{height:Infinity,atlasScale:4,shadowSize:1024,shadowCasters:10,sun:1.18,ambient:.72,outline:.055},
+ Realistic:{height:Infinity,atlasScale:8,shadowSize:1536,shadowCasters:16,sun:1.24,ambient:.64,outline:.028}
 } as const
 export function modeFrom(value: string | null): Mode {
   return value === 'Smooth' || value === 'Realistic' ? value : 'Retro';

@@ -67,6 +67,24 @@ export const sites=[
 ];
 export const discoveries=locations('discovery',[[-109,34],[36,-107],[-16,94]]);
 export type Feature=Box & {style:string};
+/** The lodge is an open building, not a solid collision proxy. Keep the visual
+ * feature coordinates unchanged, share precise walls/roof with all navigation. */
+export function lodgeCollision(o:Feature):Box[]{
+ const {x,z,bottom:y,width:w,depth:d}=o,boxes:Box[]=[]
+ const add=(x:number,z:number,width:number,depth:number,height:number,bottom=y)=>boxes.push({x,z,width,depth,height,bottom,kind:'ruin'})
+ for(const side of [-1,1]){
+  add(x+side*(w/2-.14),z,.28,d,3.1)
+  add(x+side*(w+2.3)/4,z+d/2-.14,(w-2.3)/2,.28,3.1)
+  add(x+side*(w/2-.67),z-.35,.65,2.15,.61)
+ }
+ add(x,z-d/2+.14,w,.28,3.1)
+ add(x,z-d/2+.72,1.85,1.1,1.06)
+ add(x,z+d/2-.14,2.45,.29,.46,y+2.65)
+ // Clear headroom for Ironclad; roof stops jumping through the solid rafters.
+ add(x,z,w+.50,d+.60,.25,y+3.1)
+ return boxes
+}
+
 export function grove(seedValue=seed){
   const noise=new Noise(seedValue);noise.SetFrequency(.022);
   const rng=randomStream(seedValue),heights=new Float32Array(301*301);
@@ -191,7 +209,7 @@ export function grove(seedValue=seed){
     if(fronts.some(([x,z])=>o.z>z && o.z<z+16 && Math.abs(o.x-x)<7))
       props.splice(i,1);
   }
-  return {ground,floor,props,heights};
+  return {ground,floor,props,heights,colliders:props.flatMap(o=>o.style==='lodge'?lodgeCollision(o):[o])};
 }
 
 const places:[number,number,number,string][]=[

@@ -4,6 +4,10 @@ import type {BossCinematic,ShotKind} from '../gameplay/boss-cinematic'
 // filtered grit. The simulation clock triggers cues even on a slow renderer.
 type Cue=[at:number,hz:number,length:number,grit:number]
 export const cinematicCues:Record<ShotKind,Cue[]>={
+ intro:[[.5,82,1.0,420],[7.55,138,.7,760],[14.7,207,.6,1800],[22.15,110,1.1,980]],
+ 'sentinel-transform':[[.1,69,1.15,340],[1.25,126,.65,900],[2.44,87,.9,640],[3.45,181,.5,1750]],
+ 'beast-transform':[[.1,53,1.2,260],[1.35,115,.67,730],[2.6,179,.72,1360],[3.4,64,1.2,420]],
+ completion:[[.1,110,.95,560],[1.5,188,.76,1450],[3.2,229,.7,2300]],
  sentinel:[[.08,74,.94,340],[.54,181,.27,2300],[.96,128,.52,1370],[1.62,92,.64,680],[2.64,66,.71,410]],
  threshold:[[0,82,.86,510],[.49,194,.21,2350],[.83,123,.66,860],[1.49,106,.32,1820],[1.8,77,.44,520]],
  beast:[[.15,61,.91,215],[1,113,.58,1270],[1.65,166,.36,1730],[2.14,89,1.21,380]],

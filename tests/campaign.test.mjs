@@ -52,7 +52,7 @@ test('normal campaign, suspended checkpoint, Sentinel, rest, gate, Beast and fir
  try{
   const g=createMovementScene(engine),c=g.combat
   const tick=(n,z=0)=>{while(n--){if(c.paused)c.choose(0);g.update(1/60,{x:0,z,jump:false,dash:false,sprint:false})}}
-  g.campaign(false);assert.equal(g.devReward('chest'),false);assert.equal(g.devResult('clear'),false);tick(20);g.render(1,1/60);assert.equal(g.round.wave,1);assert.ok(g.swarmCount<=3);assert.equal(g.healthMarkers(1)[0].name,'Ironclad')
+  g.campaign(false,'balanced',true);assert.equal(g.cinematic.kind,'intro');const arrival={...g.movement.position};tick(120,1);assert.deepEqual(g.movement.position,arrival);assert.equal(g.round.ticks,0);g.skipCinematic();assert.equal(g.devReward('chest'),false);assert.equal(g.devResult('clear'),false);tick(20);g.render(1,1/60);assert.equal(g.round.wave,1);assert.ok(g.swarmCount<=3);assert.equal(g.healthMarkers(1)[0].name,'Ironclad')
   c.run.coins=7;g.suspend();assert.equal(c.run.coins,0)
   g.campaign(true);assert.equal(c.run.coins,7);assert.equal(g.round.ticks,0)
   // Real first-wave play: allow foes to approach the automatic blade, using shield as available.
@@ -65,16 +65,16 @@ test('normal campaign, suspended checkpoint, Sentinel, rest, gate, Beast and fir
   c.invincible=true;g.round.ticks=17999;g.round.breakTicks=0;g.round.defeated=g.round.total;tick(1)
   assert.equal(g.swarmCount,0);assert.equal(g.boss.kind,'sentinel');assert.equal(g.boss.maxHp,950)
   tick(260);g.boss.damage(50);const hp=g.boss.hp;g.suspend();g.campaign(true);assert.equal(g.boss.hp,hp);c.invincible=true;tick(260)
-  for(let i=0;i<2;i++){g.boss.damage(1e6);tick(240)}
+  for(let i=0;i<2;i++){g.boss.damage(1e6);tick(g.boss.move==='transform'?360:240)}
   assert.equal(g.round.phase,'rest');assert.ok(c.run.coins>=32);tick(720)
   assert.equal(g.round.phase,'second');assert.ok(g.swarmActive)
   g.round.ticks=35999;g.round.breakTicks=0;g.round.defeated=g.round.total;tick(200);assert.equal(g.gates.stage,'open')
   g.movement.position={x:0,y:0,z:north-.2};tick(40,1)
   assert.equal(g.boss.kind,'beast');assert.equal(g.boss.maxHp,1800);tick(260)
-  for(let i=0;i<3;i++){g.boss.damage(1e6);tick(240)}
+  for(let i=0;i<3;i++){g.boss.damage(1e6);tick(g.boss.move==='transform'?360:240)}
   tick(200);assert.equal(g.gates.stage,'exit')
   g.movement.position={x:0,y:0,z:exitZ-.2};tick(40,1)
-  g.checkpoint();assert.equal(g.saves.profile.cleared,true)
+  assert.equal(g.cinematic.kind,'completion');g.skipCinematic();g.checkpoint();assert.equal(g.saves.profile.cleared,true)
   assert.equal(g.saves.profile.active,null);assert.equal(g.result.outcome,'clear');assert.equal(g.result.waves,40);assert.ok(g.result.newFragment);assert.equal(g.saves.profile.lastResult.outcome,'clear');g.scene.dispose()
  }finally{engine.dispose()}
 })
