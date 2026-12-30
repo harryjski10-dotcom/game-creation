@@ -30,7 +30,7 @@ try{
   }
   await capture('main')
   await page.keyboard.press('h')
-  await page.waitForFunction(()=>+document.querySelector('#swarm-status').textContent>=50,null,{timeout:90000})
+  await page.waitForFunction(()=>+document.querySelector('#swarm-status').textContent>=15,null,{timeout:90000})
   await capture('swarm')
   const count=await page.locator('#swarm-status').textContent()
   await page.keyboard.press('c');await capture('swarm-close')

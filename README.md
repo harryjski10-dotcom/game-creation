@@ -42,3 +42,7 @@ Explore the three river crossings and woodland paths. The landmarks are currentl
 - Future gameplay, content data and persistence modules will be introduced in their approved phases.
 
 Read `ASHWROUGHT-Master-Specification.md`, `ASHWROUGHT-Codex-001-Architecture.md` and `ASHWROUGHT-Codex-002-Movement.md` for scope. No additional runtime dependencies are installed yet. Chromium WebGL smoke testing passed. Human movement feel needs verification before declaring the controller final. Do not merge until reviewed.
+
+## Stage 6 combat playtest
+
+See [Ironclad combat](ASHWROUGHT-Codex-006-Combat.md) for the survival controls, current balance and validation notes.

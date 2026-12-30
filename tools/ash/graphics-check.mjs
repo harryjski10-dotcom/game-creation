@@ -37,7 +37,7 @@ try{
   }
   await select.blur()
   await page.keyboard.press('h')
-  await page.waitForFunction(()=>+document.querySelector('#swarm-status').textContent>=50,null,{timeout:90000})
+  await page.waitForFunction(()=>+document.querySelector('#swarm-status').textContent>=15,null,{timeout:90000})
   await capture('swarm')
   report.swarm=Number(await page.locator('#swarm-status').textContent())
   await page.keyboard.press('h')

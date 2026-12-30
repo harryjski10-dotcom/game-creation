@@ -1,0 +1,164 @@
+import type {Intent,Movement} from './movement'
+import type {Actor,Swarm} from './swarm'
+import {ENEMY_STATS,MAX_HP,MAX_PROJECTILES,MAX_HAZARDS,MAX_EFFECTS,SHIELD_COOLDOWN,BLADE_RANGE,BLADE_HIT,BLADE_END} from './combat-data'
+type Point={x:number,y:number,z:number}
+export type EffectKind='slash'|'shield'|'hit'|'defeat'|'hurt'|'block'|'slam'|'rally'|'ram'
+export type Effect={kind:EffectKind,x:number,y:number,z:number,yaw:number,radius:number,life:number,total:number,amount:number}
+export type Projectile=Point&{vx:number,vz:number,life:number,damage:number,previous:Point}
+export type Hazard=Point&{radius:number,life:number,tick:number,damage:number}
+const dot=(dx:number,dz:number,yaw:number)=>dx*Math.sin(yaw)+dz*Math.cos(yaw)
+const near=(a:Point,b:Point,r:number,h=1.25)=>Math.abs(a.y-b.y)<=h&&Math.hypot(a.x-b.x,a.z-b.z)<=r
+const actorPoint=(a:Actor,y=.7)=>({x:a.motion.x,y:a.y+y,z:a.motion.z})
+function swept(a:Point,b:Point,p:Point,r:number){
+ const dx=b.x-a.x,dz=b.z-a.z,len=dx*dx+dz*dz,t=len?Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.z-a.z)*dz)/len)):0
+ return near({x:a.x+dx*t,y:a.y+(b.y-a.y)*t,z:a.z+dz*t},p,r,.85)
+}
+/** Fixed-tick combat. No render objects, DOM or timers are used by simulation. */
+export class Combat {
+ hp=MAX_HP; kills=0; dealt=0; elapsed=0
+ cooldown=0; guard=0; hurt=0; shieldPose=0
+ swingTime=-1; swingYaw=0; swingDirection=1; swingCharged=false
+ readonly projectiles:Projectile[]=[]
+ readonly hazards:Hazard[]=[]
+ readonly effects:Effect[]=[]
+ get defeated(){return this.hp<=0}
+ get swinging(){return this.swingTime>=0}
+ get swingProgress(){return this.swinging?Math.min(1,this.swingTime/BLADE_END):0}
+ reset(){this.hp=MAX_HP;this.kills=this.dealt=this.elapsed=this.cooldown=this.guard=this.hurt=this.shieldPose=0;this.swingTime=-1;this.swingYaw=0;this.swingDirection=1;this.swingCharged=false;this.clearThreats()}
+ clearThreats(){this.projectiles.length=this.hazards.length=this.effects.length=0}
+ private effect(kind:EffectKind,p:Point,radius:number,total:number,yaw=0,amount=0){
+  if(this.effects.length>=MAX_EFFECTS){
+   const expendable=this.effects.findIndex(e=>e.kind==='hit'||e.kind==='defeat')
+   if(expendable>=0)this.effects.splice(expendable,1)
+   else if(kind==='hit'||kind==='defeat')return
+   else this.effects.shift()
+  }
+  this.effects.push({kind,...p,radius,life:total,total,yaw,amount})
+ }
+ private hit(a:Actor,amount:number,knock:number,from:Point,interrupt=false){
+  if(a.hp<=0)return
+  const damage=Math.min(a.hp,amount);a.hp-=damage;this.dealt+=damage;a.flash=.16
+  const x=a.motion.x-from.x,z=a.motion.z-from.z,d=Math.hypot(x,z)||1
+  a.knockX+=x/d*knock;a.knockZ+=z/d*knock
+  if(interrupt&&a.hp>0)a.motion.interrupt()
+  this.effect(a.hp<=0?'defeat':'hit',actorPoint(a,1.2),a.radius,.46,0,damage)
+  if(a.hp<=0){this.kills++;a.motion.interrupt();this.effect('defeat',actorPoint(a,.12),a.radius*1.6,.38)}
+  // Visibility and collision were already checked by the attack. Removal is
+  // deferred until all targets have been evaluated.
+ }
+ private damage(m:Movement,amount:number,source:Point,push=0,frontal=true,window=.36){
+  if(this.defeated||this.hurt>0||m.dashRemaining>0)return
+  const p=m.position,dx=source.x-p.x,dz=source.z-p.z,d=Math.hypot(dx,dz)||1
+  const facing=this.swinging?this.swingYaw:m.facing
+  const blocked=frontal&&dot(dx,dz,facing)/d>.45
+  if(blocked){amount=Math.max(1,Math.ceil(amount*.55));this.guard=Math.min(3,this.guard+1)}
+  this.hp=Math.max(0,this.hp-amount);this.hurt=window
+  if(push)m.applyKnockback(-dx/d*push,-dz/d*push)
+  this.effect(blocked?'block':'hurt',{x:p.x,y:p.y+1.5,z:p.z},.8,.55,0,amount)
+ }
+ private canTouch(s:Swarm,a:Actor,p:Point,range:number,arc=-1){
+  const origin=actorPoint(a,.7),dx=p.x-origin.x,dz=p.z-origin.z,d=Math.hypot(dx,dz)
+  return near(origin,p,range+.44,1.05)&&(d<.01||dot(dx,dz,a.motion.yaw)/d>=arc)&&s.lineClear(origin,p)
+ }
+ private closest(s:Swarm,m:Movement):Actor|undefined{
+  const p=m.position;let best:Actor|undefined,distance=Infinity
+  for(const a of s.actors){
+   if(a.hp<=0)continue
+   const d=Math.hypot(a.motion.x-p.x,a.motion.z-p.z)
+   if(d<=BLADE_RANGE+a.radius&&d<distance&&near(actorPoint(a,.65),{...p,y:p.y+.8},BLADE_RANGE+a.radius,1.05)&&s.lineClear({...p,y:p.y+.85},actorPoint(a,.75))){best=a;distance=d}
+  }
+  return best
+ }
+ private slash(m:Movement,s?:Swarm){
+  const p={...m.position,y:m.position.y+.8},amount=this.swingCharged?45:32
+  this.effect('slash',p,BLADE_RANGE,.25,this.swingYaw,this.swingDirection*(this.swingCharged?2:1))
+  if(!s)return
+  let hits=0
+  const candidates=s.actors.filter(a=>a.hp>0&&near(p,actorPoint(a,.7),BLADE_RANGE+a.radius,1.05))
+    .sort((a,b)=>Math.hypot(a.motion.x-p.x,a.motion.z-p.z)-Math.hypot(b.motion.x-p.x,b.motion.z-p.z))
+  for(const a of candidates){
+   const dx=a.motion.x-p.x,dz=a.motion.z-p.z,d=Math.hypot(dx,dz)
+   if(d>.01&&dot(dx,dz,this.swingYaw)/d<.28)continue
+   if(!s.lineClear(p,actorPoint(a,.7)))continue
+   this.hit(a,amount,this.swingCharged?6:3,p);if(++hits>=6)break
+  }
+  if(hits&&this.swingCharged)this.guard=0
+ }
+ private shield(m:Movement,s?:Swarm){
+  this.cooldown=SHIELD_COOLDOWN;this.shieldPose=.4;this.hurt=Math.max(this.hurt,.2)
+  const p={...m.position,y:m.position.y+.12}
+  this.effect('shield',p,4.6,.65)
+  if(s){
+   for(const a of s.actors){
+    if(near(p,actorPoint(a,.12),4.6+a.radius,1.2)&&s.lineClear({...p,y:p.y+.7},actorPoint(a,.8)))this.hit(a,48,10,p,true)
+   }
+   // Shockwave absorbs nearby projectiles, not distant attacks.
+   for(let i=this.projectiles.length-1;i>=0;i--)if(near(p,this.projectiles[i]!,4.8,2))this.projectiles.splice(i,1)
+  }
+ }
+ step(dt:number,m:Movement,input:Intent,s?:Swarm){
+  for(let i=this.effects.length-1;i>=0;i--){const e=this.effects[i]!;e.life-=dt;if(e.life<=0)this.effects.splice(i,1)}
+  if(this.defeated)return
+  if(s)this.elapsed+=dt
+  this.hurt=Math.max(0,this.hurt-dt);this.cooldown=Math.max(0,this.cooldown-dt);this.shieldPose=Math.max(0,this.shieldPose-dt)
+  if(input.ability&&this.cooldown<=0&&this.shieldPose<=0){this.swingTime=-1;this.shield(m,s)}
+  if(this.swinging){
+   const was=this.swingTime;this.swingTime+=dt
+   if(was<BLADE_HIT&&this.swingTime>=BLADE_HIT)this.slash(m,s)
+   if(this.swingTime>=BLADE_END)this.swingTime=-1
+  }else if(this.shieldPose<=0&&m.dashRemaining<=0){
+   const target=s&&this.closest(s,m)
+   if(target||input.attack){
+    this.swingTime=0;this.swingDirection*=-1
+    this.swingYaw=target?Math.atan2(target.motion.x-m.position.x,target.motion.z-m.position.z):m.facing
+    this.swingCharged=this.guard>=3
+   }
+  }
+  if(!s)return
+  const player={...m.position,y:m.position.y+.72}
+  for(const {actor:a,action} of s.attacks){
+   if(a.hp<=0||a.motion.phase==='recover')continue
+   const kind=a.motion.kind,amount=Math.ceil(ENEMY_STATS[kind].damage*(a.buff>0?1.25:1)),pos=actorPoint(a,.7)
+   switch(action){
+    case 'cut':if(this.canTouch(s,a,player,1.35,.18))this.damage(m,amount,pos,2);break
+    case 'slam':
+     this.effect('slam',actorPoint(a,.12),2.2,.42)
+     if(this.canTouch(s,a,player,2.2))this.damage(m,amount,pos,7,false)
+     break
+    case 'arrow':
+     if(this.projectiles.length<MAX_PROJECTILES){
+      const yaw=a.motion.yaw,x=pos.x+Math.sin(yaw)*.48,z=pos.z+Math.cos(yaw)*.48,y=a.y+1.12
+      this.projectiles.push({x,y,z,vx:Math.sin(yaw)*16,vz:Math.cos(yaw)*16,life:.95,damage:amount,previous:{x,y,z}})
+     }
+     break
+    case 'ram':this.effect('ram',actorPoint(a,.18),1.1,.34,a.motion.yaw);break
+    case 'rally':
+     this.effect('rally',actorPoint(a,.13),5.3,.55)
+     for(const b of s.actors)if(b!==a&&b.hp>0&&near(pos,actorPoint(b),5.3,1.6)&&s.lineClear(pos,actorPoint(b)))b.buff=4
+     break
+    case 'cloud':
+     if(this.hazards.length<MAX_HAZARDS)this.hazards.push({...actorPoint(a,.13),radius:2.6,life:3.4,tick:.24,damage:amount})
+     break
+    case 'twin':if(this.canTouch(s,a,player,1.75,.12))this.damage(m,amount,pos,3,true,.14);break
+   }
+  }
+  for(const a of s.actors){
+   if(a.motion.kind!=='Ruinboar'||a.hp<=0||a.ramHit||a.motion.phase!=='attack')continue
+   if(swept({...a.previous,y:a.y+.7},actorPoint(a,.7),player,a.radius+.75)&&s.lineClear(actorPoint(a,.7),player)){
+    a.ramHit=true;this.damage(m,Math.ceil(ENEMY_STATS.Ruinboar.damage*(a.buff>0?1.25:1)),actorPoint(a,.7),9)
+   }
+  }
+  for(let i=this.projectiles.length-1;i>=0;i--){
+   const arrow=this.projectiles[i]!;arrow.previous={x:arrow.x,y:arrow.y,z:arrow.z}
+   arrow.life-=dt;arrow.x+=arrow.vx*dt;arrow.z+=arrow.vz*dt
+   if(arrow.life<=0||!s.lineClear(arrow.previous,arrow)){this.projectiles.splice(i,1);continue}
+   if(swept(arrow.previous,arrow,player,.48)){this.damage(m,arrow.damage,arrow.previous,1.5);this.projectiles.splice(i,1)}
+  }
+  for(let i=this.hazards.length-1;i>=0;i--){
+   const h=this.hazards[i]!;h.life-=dt;h.tick-=dt
+   if(h.life<=0){this.hazards.splice(i,1);continue}
+   if(h.tick<=0){h.tick+=.7;if(near(h,{...m.position,y:m.position.y+.1},h.radius+.3,.65)&&s.lineClear({...h,y:h.y+.4},player))this.damage(m,h.damage,h,0,false)}
+  }
+  s.removeDefeated()
+ }
+}

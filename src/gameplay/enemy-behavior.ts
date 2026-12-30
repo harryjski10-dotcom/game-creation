@@ -20,6 +20,7 @@ export class EnemyMotion {
   strike=0
   private stun=0
   constructor(readonly kind:Enemy,public x=0,public z=0,readonly side:1|-1=1){}
+  interrupt(){this.start('recover');this.wind=this.strike=this.walk=0;this.stun=0}
   private start(phase:Phase){this.phase=phase;this.elapsed=0}
   tick(dt:number,targetX:number,targetZ:number,blocked=false,route?:{x:number,z:number},canAttack=true){
     const k=this.kind,p=profiles[k]
@@ -51,13 +52,13 @@ export class EnemyMotion {
       }
       case 'prepare':
         this.wind=Math.min(1,this.elapsed/p.wind)
-        if(this.elapsed>=p.wind){this.start('attack');event=p.action}
+        if(this.elapsed>=p.wind){this.start('attack');if(k!=='Duskfang')event=p.action}
         break
       case 'attack':{
         const t=Math.min(1,this.elapsed/p.active)
         this.wind=Math.max(0,1-4*t)
         this.strike=Math.sin(t*Math.PI)
-        if(k==='Duskfang'&&this.elapsed-dt<p.active/2&&this.elapsed>=p.active/2)event=p.action
+        if(k==='Duskfang'&&[.10,.26].some(t=>this.elapsed-dt<t&&this.elapsed>=t))event=p.action
         if(blocked&&p.rush){
           this.stun=k==='Ruinboar'?1:0
           this.start('recover')

@@ -107,13 +107,19 @@ test('swarm preview is isolated, spawns seven types and resets without touching 
   const g=createMovementScene(engine),idle={x:0,z:0,sprint:false,jump:false,dash:false};
   assert.equal(g.swarmActive,false);
   g.toggleSwarm();g.update(1/60,idle);g.render(1,1/60);
-  assert.equal(g.swarmActive,true);assert.ok(g.swarmCount>=50 && g.swarmCount<=75);
+  assert.equal(g.swarmActive,true);assert.ok(g.swarmCount>=15 && g.swarmCount<=23);
   assert.equal(g.gates.stage,'sealed');
   g.toggleSwarm();assert.equal(g.swarmCount,0);
   g.fullHorde();assert.equal(g.swarmCount,200)
   assert.deepEqual({x:g.movement.position.x,z:g.movement.position.z},{x:48,z:-62})
   g.update(1/60,idle);g.render(1,1/60);
   assert.equal(g.swarmDrawn,200)
+  for(let i=0;i<1800&&!g.combat.defeated;i++)g.update(1/60,{...idle,ability:i===110})
+  assert.ok(g.combat.kills>0);assert.equal(g.combat.defeated,true)
+  const t=g.combat.elapsed;g.update(1/60,idle);assert.equal(g.combat.elapsed,t)
+  g.startRun();g.update(1/60,idle);g.render(1,1/60)
+  assert.equal(g.combat.hp,160);assert.equal(g.combat.kills,0);assert.equal(g.swarmCount,18)
+  assert.equal(g.combat.projectiles.length+g.combat.hazards.length,0)
   assert.equal(g.gates.stage,'sealed');
   g.update(1/60,{...idle,reset:true});assert.equal(g.swarmActive,false);
   assert.equal(g.gates.stage,'sealed');g.scene.dispose();

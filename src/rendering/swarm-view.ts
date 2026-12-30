@@ -15,7 +15,7 @@ import {enemyRig,kinds,crowdParts,limbPose,crowdDetail} from './enemies'
 import {SWARM_LIMIT,type Kind,type Swarm} from '../gameplay/swarm'
 
 const colors:Record<Kind,string>={Hollowling:'#f4c879',Barkbound:'#dba961',Thornstalker:'#a9e56b',Ruinboar:'#ec9766',Blightwisp:'#69deca',Sporekeeper:'#bf8bea',Duskfang:'#ef759e'}
-const range:Record<Kind,number>={Hollowling:1.3,Barkbound:2.2,Thornstalker:10,Ruinboar:7,Blightwisp:5,Sporekeeper:3,Duskfang:3.8}
+const range:Record<Kind,number>={Hollowling:1.35,Barkbound:2.2,Thornstalker:10,Ruinboar:8.1,Blightwisp:5.3,Sporekeeper:2.6,Duskfang:3.8}
 const line=(k:Kind)=>k==='Ruinboar'||k==='Thornstalker'||k==='Duskfang'
 const CUE_LIMIT=12
 export const hordeCueLimit=CUE_LIMIT
@@ -77,7 +77,7 @@ export function createSwarmView(scene:Scene){
       .sort((a,b)=>Math.hypot(x-a.motion.x,z-a.motion.z)-Math.hypot(x-b.motion.x,z-b.motion.z)).slice(0,CUE_LIMIT)
    const activeCue=new Set(threatening.map(a=>a.id))
    const live=new Set<number>()
-   for(const a of swarm.actors){
+   for(const a of swarm.fallen.length?[...swarm.actors,...swarm.fallen]:swarm.actors){
     const m=a.motion,distance=Math.hypot(x-m.x,z-m.z)
     if(distance>39)continue
     const px=a.previous.x+(m.x-a.previous.x)*alpha,pz=a.previous.z+(m.z-a.previous.z)*alpha
@@ -87,22 +87,24 @@ export function createSwarmView(scene:Scene){
     const h=m.kind==='Barkbound'?1.6:m.kind==='Thornstalker'?1.15:m.kind==='Ruinboar'?.8:1
     const bound=m.kind==='Barkbound'?2.1:m.kind==='Ruinboar'?1.65:1.4
     if(instanced&&cam&&planes.some(p=>p.normal.x*px+p.normal.y*(py+h)+p.normal.z*pz+p.d < -bound))continue
-    drawn++
+    if(!a.fall)drawn++
     const heading=a.previousYaw+Math.atan2(Math.sin(m.yaw-a.previousYaw),Math.cos(m.yaw-a.previousYaw))*alpha
     const yaw=heading-(m.kind==='Thornstalker'?Math.PI/2:0)
     const t=time+a.id*.49
     if(!rigs){
      let v=fallback.get(a.id);if(!v){v=enemyRig(scene,m.kind);fallback.set(a.id,v)}
-     live.add(a.id);v.root.position.set(px,py,pz);v.root.rotation.y=yaw;v.pose(t,m.walk,m.wind,m.strike);continue
+     live.add(a.id);v.root.position.set(px,py,pz);v.root.rotation.y=yaw;v.root.rotation.x=a.fall?(.42-a.fall)*2:0;v.root.scaling.setAll(a.fall?Math.max(.03,a.fall/.42):1);v.pose(t,m.walk,m.wind,m.strike);continue
     }
-    Quaternion.RotationYawPitchRollToRef(yaw,0,0,q);translation.set(px,py,pz);Matrix.ComposeToRef(one,q,translation,root)
+    const life=a.fall?Math.max(.03,a.fall/.42):1
+    Quaternion.RotationYawPitchRollToRef(yaw,a.fall?(1-life)*1.55:0,0,q);translation.set(px,py,pz);
+    scale.setAll(life*(1+Math.min(.035,a.flash*.2)));Matrix.ComposeToRef(scale,q,translation,root)
     for(const p of rigs.get(m.kind)!){
      limbPose(m.kind,p.name,t,m.walk,m.wind,m.strike,pose)
      Quaternion.RotationYawPitchRollToRef(0,pose.x,pose.z,q)
      translation.copyFrom(p.pivot);translation.y+=pose.y
      Matrix.ComposeToRef(one,q,translation,local);local.multiplyToRef(root,combined);p.buffer.put(combined)
     }
-    if(shadows&&distance<15){
+    if(!a.fall&&shadows&&distance<15){
      // Small contact patch follows the local slope; no per-enemy shadow map.
      const sx=(swarm.groundY(px+.3,pz)-swarm.groundY(px-.3,pz))/.6
      const sz=(swarm.groundY(px,pz+.3)-swarm.groundY(px,pz-.3))/.6
@@ -110,7 +112,7 @@ export function createSwarmView(scene:Scene){
      const r=a.radius*1.4;scale.set(r,1,r*(m.kind==='Ruinboar'?1.45:1))
      translation.set(px,py+.055,pz);Matrix.ComposeToRef(scale,q,translation,combined);shadows.put(combined)
     }
-    if(activeCue.has(a.id)&&distance<18){
+    if(!a.fall&&activeCue.has(a.id)&&distance<18){
      const d=range[m.kind];Quaternion.RotationYawPitchRollToRef(heading,0,0,q);translation.set(px,py+.075,pz)
      if(line(m.kind)){scale.set(1,1,d);translation.x+=Math.sin(heading)*d*.5;translation.z+=Math.cos(heading)*d*.5}
      else scale.set(d,1,d)

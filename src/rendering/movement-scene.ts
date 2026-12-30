@@ -18,6 +18,8 @@ import { createAtmosphere } from './atmosphere';
 import type { Mode } from './graphics';
 import {Swarm} from '../gameplay/swarm';
 import {createSwarmView} from './swarm-view';
+import {Combat} from '../gameplay/combat';
+import {combatView} from './combat-view';
 import { SPAWN } from '../gameplay/course';
 import type { Box } from '../gameplay/course';
 import { Movement, HEAVY } from '../gameplay/movement';
@@ -68,18 +70,22 @@ export function createMovementScene(engine: Engine) {
   const valley=new Movement(HEAVY,nearby,radius,world.floor);
   const arena=new Movement(HEAVY,[],arenaRadius);
   const gates=new Gates(), drawGates=gateways(scene);
+  const combat=new Combat(),effects=combatView(scene);
+  let stress=false,combatYaw=0;
   let swarm:Swarm|undefined;
   let swarmView:ReturnType<typeof createSwarmView>|undefined;
-  function clearSwarm(){swarm?.clear();swarm=undefined;swarmView?.clear();}
+  function clearSwarm(){swarm?.clear();swarm=undefined;swarmView?.clear();combat.clearThreats();}
   function startSwarm(count:number){
+    clearSwarm();combat.reset();stress=count>=100;
     swarm=new Swarm(world.floor,world.props,inland,randomStream(314159));
     swarmView??=createSwarmView(scene);
     swarm.seedNear(movement.position,count,5,count>100?17:15);
   }
   function toggleSwarm(){
-    if(swarm){clearSwarm();return;}
+    if(swarm&&!combat.defeated){clearSwarm();combat.reset();return;}
+    if(combat.defeated){gates.reset();relocate(valley,SPAWN.z);}
     if(gates.inside||gates.stage!=='sealed')return;
-    startSwarm(60);
+    startSwarm(18);
   }
   let movement=valley;
   const offset=()=>gates.inside?arenaX:0;
@@ -109,13 +115,15 @@ export function createMovementScene(engine: Engine) {
   };
   const snap=()=>{
     follow.set(movement.position.x+offset(),movement.position.y+.8,movement.position.z);
-    yaw=movement.facing;
+    yaw=combatYaw=movement.facing;
     placeCamera(1);
   };
   snap();
   return {
-    scene,gates,get movement(){return movement;},toggleSwarm,
-    setVisualMode(mode:Mode,reduced=false){atmosphere.configure(mode,reduced);},
+    scene,gates,combat,get movement(){return movement;},toggleSwarm,
+    startRun(){gates.reset();relocate(valley,SPAWN.z);startSwarm(18);},
+    get worldOffset(){return offset();},
+    setVisualMode(mode:Mode,reduced=false){atmosphere.configure(mode,reduced);effects.configure(reduced);},
     fullHorde(){ // Explicit review control: relocate to the existing open combat clearing.
       if(gates.inside||gates.stage!=='sealed')return;
       relocate(valley,-62);
@@ -143,7 +151,8 @@ export function createMovementScene(engine: Engine) {
     },
     toggleView(){closeView=!closeView;},
     update(dt:number,input:Intent){
-      if(input.reset){gates.reset();relocate(valley,SPAWN.z);}
+      if(input.reset){gates.reset();combat.reset();relocate(valley,SPAWN.z);}
+      if(combat.defeated)return;
       if(!gates.inside)refreshColliders();
       if(gates.stage==='complete')return;
       movement.update(dt,input);
@@ -162,8 +171,9 @@ export function createMovementScene(engine: Engine) {
       gates.step(dt,pos.x,movement.previous.z,pos.z);
       if(!inside&&gates.inside)relocate(arena,-22);
       if(gates.stage!=='sealed'&&swarm)clearSwarm();
-      swarm?.step(dt,pos);
-      rig.update(movement,dt,input.reset);
+      swarm?.step(dt,pos,true,true,combat.elapsed,stress);
+      combat.step(dt,movement,input,swarm);
+      rig.update(movement,dt,input.reset,combat);
       if(input.reset) snap();
     },
     render(alpha:number,dt:number,fixtureCrowd=0){
@@ -172,7 +182,10 @@ export function createMovementScene(engine: Engine) {
       player.position.set(p.x,p.y,p.z);
       const blend=1-Math.exp(-13*Math.min(.1,Math.max(0,dt)));
       const delta=Math.atan2(Math.sin(movement.facing-yaw),Math.cos(movement.facing-yaw));
-      yaw+=delta*blend;player.rotation.y=yaw;
+      yaw+=delta*blend;
+      const attackYaw=combat.swinging?combat.swingYaw:yaw;
+      combatYaw+=Math.atan2(Math.sin(attackYaw-combatYaw),Math.cos(attackYaw-combatYaw))*blend;
+      player.rotation.y=combatYaw;
       follow.x+=(p.x-follow.x)*blend;follow.y+=(p.y+.8-follow.y)*blend;follow.z+=(p.z-follow.z)*blend;
       const gateDistance=Math.hypot(p.x-offset(),p.z-(gates.inside?exitZ:north));
       const zoom=1+.29*Math.min(1,Math.max(0,(18-gateDistance)/10));
@@ -193,6 +206,7 @@ export function createMovementScene(engine: Engine) {
       if(!gates.inside)forest.animate(dt);
       if(swarm)swarmView?.render(swarm,alpha,dt,p.x,p.z);
       atmosphere.render(p.x,p.z,dt,swarm?.actors.length??fixtureCrowd,gates.inside);
+      effects.render(combat,gates.inside?()=>0:world.floor,offset());
       scene.render();
     },
   };

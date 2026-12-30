@@ -7,6 +7,7 @@ import { FixedStepClock } from '../core/fixed-step';
 import { RuntimeLifecycle } from '../core/lifecycle';
 import { createMovementScene } from './movement-scene';
 import { KeyboardInput } from '../gameplay/input';
+import { MAX_HP } from '../gameplay/combat-data';
 
 type Hooks = { status: (message: string) => void; error: (message: string) => void };
 
@@ -26,6 +27,23 @@ export class GameRuntime {
   private readonly crowd = document.querySelector<HTMLElement>('#swarm-status');
   private readonly locator = document.querySelector<HTMLElement>('#player-locator');
   private readonly reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+  private readonly app=document.querySelector<HTMLElement>('#app');
+  private readonly hp=document.querySelector<HTMLProgressElement>('#health');
+  private readonly hpValue=document.querySelector<HTMLElement>('#health-value');
+  private readonly kills=document.querySelector<HTMLElement>('#kills');
+  private readonly survival=document.querySelector<HTMLElement>('#survival');
+  private readonly guard=document.querySelector<HTMLElement>('#guard');
+  private readonly shield=document.querySelector<HTMLButtonElement>('#shieldquake');
+  private readonly shieldState=document.querySelector<HTMLElement>('#shield-state');
+  private readonly startRun=document.querySelector<HTMLButtonElement>('#start-run');
+  private readonly retry=document.querySelector<HTMLButtonElement>('#retry-run');
+  private readonly explore=document.querySelector<HTMLButtonElement>('#explore');
+  private readonly defeat=document.querySelector<HTMLElement>('#defeat');
+  private readonly score=document.querySelector<HTMLElement>('#final-score');
+  private readonly numberLayer=document.querySelector<HTMLElement>('#combat-numbers');
+  private readonly numbers:HTMLSpanElement[]=[];
+  private readonly projectPoint=Vector3.Zero();
+
 
   constructor(canvas: HTMLCanvasElement, hooks: Hooks) {
     this.hooks = hooks;
@@ -40,6 +58,18 @@ export class GameRuntime {
       throw error;
     }
     this.input = new KeyboardInput();
+    for(let i=0;i<16;i++){
+      const span=document.createElement('span');span.className='combat-number';span.hidden=true;
+      this.numberLayer?.append(span);this.numbers.push(span);
+    }
+    this.startRun?.addEventListener('click',this.begin);
+    this.retry?.addEventListener('click',this.begin);
+    this.explore?.addEventListener('click',this.exploreMap);
+    this.shield?.addEventListener('click',this.activateShield);
+    canvas.addEventListener('pointerdown',this.pressAttack);
+    window.addEventListener('pointerup',this.releaseAttack);
+    window.addEventListener('pointercancel',this.releaseAttack);
+
     if (this.selector) {
       try { this.selector.value = modeFrom(localStorage.getItem(preferenceKey)); }
       catch { this.selector.value = 'Classic'; }
@@ -79,6 +109,7 @@ export class GameRuntime {
           if(visible)this.locator.style.transform='translate3d('+Math.round(point.x)+'px,'+Math.round(point.y)+'px,0) translate(-50%,-50%) rotate(45deg)';
         }else this.locator.hidden=true;
       }
+      this.combatHud();
       if(this.dash) this.dash.textContent = m.cooldown>0 ? m.cooldown.toFixed(1)+'s' : 'Ready';
     } catch (error) {
       this.dispose();
@@ -86,7 +117,45 @@ export class GameRuntime {
     }
   };
 
+  private readonly focusGame=()=>this.engine.getRenderingCanvas()?.focus({preventScroll:true});
+  private readonly begin=()=>{this.input.clear();if(this.content.swarmActive&&!this.content.combat.defeated)this.content.toggleSwarm();else this.content.startRun();this.focusGame();};
+  private readonly exploreMap=()=>{this.input.clear();this.content.update(1/60,{x:0,z:0,sprint:false,jump:false,dash:false,reset:true});this.focusGame();};
+  private readonly activateShield=()=>{this.input.triggerAbility();this.focusGame();};
+  private readonly pressAttack=(event:PointerEvent)=>{if(event.button===0){this.focusGame();this.input.setAttack(true);}};
+  private readonly releaseAttack=()=>this.input.setAttack(false);
+  private combatHud(){
+    const c=this.content.combat,seconds=Math.floor(c.elapsed),time=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
+    this.app?.classList.toggle('in-combat',this.content.swarmActive);
+    if(this.hp)this.hp.value=c.hp;
+    if(this.hpValue)this.hpValue.textContent=c.hp+' / '+MAX_HP;
+    if(this.kills)this.kills.textContent=String(c.kills);
+    if(this.survival)this.survival.textContent=time;
+    if(this.guard)this.guard.textContent=c.guard===3?'Charged':c.guard+' / 3';
+    if(this.shield){this.shield.disabled=c.cooldown>0||c.defeated;}
+    if(this.shieldState)this.shieldState.textContent=c.cooldown>0?c.cooldown.toFixed(1)+'s':'Ready';
+    if(this.startRun){this.startRun.textContent=this.content.swarmActive?'End survival':'Start survival';}
+    if(this.defeat&&this.defeat.hidden===c.defeated){
+      this.defeat.hidden=!c.defeated;
+      if(c.defeated){this.input.clear();if(this.score)this.score.textContent=c.kills+' defeated · '+time+' survived';this.retry?.focus();}
+    }
+    const cam=this.content.scene.activeCamera,canvas=this.engine.getRenderingCanvas();
+    let n=0;
+    if(cam&&canvas){
+      const viewport=cam.viewport.toGlobal(canvas.clientWidth,canvas.clientHeight),matrix=this.content.scene.getTransformMatrix();
+      for(let i=c.effects.length-1;i>=0&&n<this.numbers.length;i--){
+        const e=c.effects[i]!;if(e.amount<=0||!['hit','defeat','hurt','block'].includes(e.kind))continue;
+        this.projectPoint.set(e.x+this.content.worldOffset,e.y+(this.reduced.matches?0:(1-e.life/e.total)*.72),e.z);
+        const point=Vector3.Project(this.projectPoint,Matrix.IdentityReadOnly,matrix,viewport);
+        if(point.z<0||point.z>1||point.x<8||point.x>canvas.clientWidth-8||point.y<8||point.y>canvas.clientHeight-8)continue;
+        const el=this.numbers[n++]!;el.hidden=false;el.dataset.kind=e.kind;el.textContent=e.kind==='block'?'Guard −'+e.amount:e.kind==='hurt'?'−'+e.amount:String(e.amount);
+        el.style.transform='translate3d('+Math.round(point.x)+'px,'+Math.round(point.y)+'px,0) translate(-50%,-50%)';
+        el.style.opacity=String(Math.min(1,e.life*5));
+      }
+    }
+    for(;n<this.numbers.length;n++)this.numbers[n]!.hidden=true;
+  }
   private readonly view = (event: KeyboardEvent): void => {
+    if(event.code==='KeyR'&&this.content.combat.defeated&&!event.repeat&&!event.ctrlKey&&!event.metaKey&&!event.altKey){this.exploreMap();return;}
     if(event.target===this.selector)return;
     if(event.code==='KeyG' && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey)this.content.preview();
     if(event.code==='KeyH' && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey) this.content.toggleSwarm();
@@ -152,6 +221,14 @@ export class GameRuntime {
     window.removeEventListener('pageshow', this.visibility);
     this.clock.reset();
     this.selector?.removeEventListener('change', this.changeGraphics);
+    this.startRun?.removeEventListener('click',this.begin);
+    this.retry?.removeEventListener('click',this.begin);
+    this.explore?.removeEventListener('click',this.exploreMap);
+    this.shield?.removeEventListener('click',this.activateShield);
+    this.engine.getRenderingCanvas()?.removeEventListener('pointerdown',this.pressAttack);
+    window.removeEventListener('pointerup',this.releaseAttack);
+    window.removeEventListener('pointercancel',this.releaseAttack);
+    this.numbers.forEach(n=>n.remove());
     this.input.dispose();
     this.content.scene.dispose();
     this.engine.dispose();

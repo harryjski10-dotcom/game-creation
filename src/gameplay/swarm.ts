@@ -1,11 +1,13 @@
 import {EnemyMotion,profiles} from './enemy-behavior'
 import type {Box} from './course'
+import {ENEMY_STATS,ATTACK_SLOTS} from './combat-data'
 export type Kind=keyof typeof profiles
 export const roster=Object.keys(profiles) as Kind[]
 const radii:Record<Kind,number>={Hollowling:.31,Barkbound:.82,Thornstalker:.35,Ruinboar:.70,Blightwisp:.29,Sporekeeper:.53,Duskfang:.36}
 export const SWARM_LIMIT=200
 type Point={x:number,z:number}
-type Actor={id:number,motion:EnemyMotion,previous:Point,previousYaw:number,y:number,radius:number,blocked:boolean}
+export type Actor={fall:number,hp:number,maxHp:number,flash:number,buff:number,knockX:number,knockZ:number,ramHit:boolean,id:number,motion:EnemyMotion,previous:Point,previousYaw:number,y:number,radius:number,blocked:boolean}
+export type AttackEvent={actor:Actor,action:string}
 const crowdMix:Kind[]=[...roster,'Hollowling','Hollowling','Hollowling','Hollowling','Hollowling','Hollowling','Duskfang','Hollowling','Thornstalker','Ruinboar','Hollowling','Duskfang','Sporekeeper','Hollowling']
 const size=2
 const key=(x:number,z:number)=>Math.floor(x/size)+','+Math.floor(z/size)
@@ -13,6 +15,8 @@ const clamp=(v:number,a:number,b:number)=>Math.max(a,Math.min(b,v))
 /** One shared grid and local steering for the entire crowd. */
 export class Swarm {
  readonly actors:Actor[]=[]
+ readonly attacks:AttackEvent[]=[]
+ readonly fallen:Actor[]=[]
  private readonly solids=new Map<string,Box[]>()
  private cells=new Map<string,Actor[]>()
  private serial=0
@@ -24,8 +28,24 @@ export class Swarm {
     const k=i+','+j,a=this.solids.get(k)??[];a.push(b);this.solids.set(k,a)
   }
  }
- clear(){this.actors.length=0;this.cells.clear();this.distances.clear();this.serial=0;this.spawnWait=0;this.flowWait=0}
+ clear(){this.actors.length=0;this.attacks.length=0;this.fallen.length=0;this.cells.clear();this.distances.clear();this.serial=0;this.spawnWait=0;this.flowWait=0}
  groundY(x:number,z:number){return this.floor(x,z)}
+ /** Segment test against authoritative world boxes and terrain at attack height. */
+ lineClear(a:{x:number,y:number,z:number},b:{x:number,y:number,z:number}){
+  const dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z,d=Math.hypot(dx,dy,dz),steps=Math.max(1,Math.ceil(d/.22))
+  for(let i=1;i<=steps;i++){
+   const t=i/steps,x=a.x+dx*t,y=a.y+dy*t,z=a.z+dz*t
+   if(y<this.floor(x,z)+.025)return false
+   for(const o of this.solids.get(key(x,z))??[])
+    if(y>o.bottom&&y<o.bottom+o.height&&Math.abs(x-o.x)<o.width/2&&Math.abs(z-o.z)<o.depth/2)return false
+  }
+  return true
+ }
+ removeDefeated(){for(let i=this.actors.length-1;i>=0;i--)if(this.actors[i]!.hp<=0){
+  const a=this.actors.splice(i,1)[0]!;a.fall=.42;if(this.fallen.length<24)this.fallen.push(a)
+ }}
+
+
  free(x:number,z:number,r:number,fromY?:number){
   if(!this.land(x,z))return false
   const y=this.floor(x,z)
@@ -74,7 +94,7 @@ export class Swarm {
   const radius=radii[kind]
   if(this.actors.length>=Math.min(SWARM_LIMIT,this.max)||!this.free(x,z,radius))return false
   if(this.actors.some(a=>Math.hypot(a.motion.x-x,a.motion.z-z)<a.radius+radius+.2))return false
-  const id=this.serial++;this.actors.push({id,motion:new EnemyMotion(kind,x,z,id%2?1:-1),previous:{x,z},previousYaw:0,radius,y:this.floor(x,z),blocked:false})
+  const id=this.serial++;this.actors.push({fall:0,hp:ENEMY_STATS[kind].hp,maxHp:ENEMY_STATS[kind].hp,flash:0,buff:0,knockX:0,knockZ:0,ramHit:false,id,motion:new EnemyMotion(kind,x,z,id%2?1:-1),previous:{x,z},previousYaw:0,radius,y:this.floor(x,z),blocked:false})
   return true
  }
  /** Spawn into the connected land near the player; return actual accepted count. */
@@ -96,7 +116,9 @@ export class Swarm {
   }
   return this.actors.length-start
  }
- step(dt:number,target:Point,fill=true){
+ step(dt:number,target:Point,fill=true,combat=false,elapsed=0,stress=false){
+  this.attacks.length=0;
+  for(let i=this.fallen.length-1;i>=0;i--){const a=this.fallen[i]!;a.fall-=dt;if(a.fall<=0)this.fallen.splice(i,1)}
   this.flowWait-=dt
   if(this.flowWait<=0){this.rebuild(target);this.flowWait=.6}
   this.spawnWait-=dt
@@ -109,26 +131,35 @@ export class Swarm {
     if(Math.hypot(a.motion.x-target.x,a.motion.z-target.z)>43){this.actors.splice(i,1);recycled++}
    }
    if(this.actors.length<this.max){
-    const count=this.actors.length===0?7:Math.min(12,7+Math.floor(this.actors.length/24))
-    this.fillNear(target,count,12,22)
+    const cap=combat&&!stress?Math.min(this.max,18+Math.floor(elapsed*.9)):this.max
+    const count=combat&&!stress?Math.min(Math.max(0,cap-this.actors.length),5):this.actors.length===0?7:Math.min(12,7+Math.floor(this.actors.length/24))
+    if(count)this.fillNear(target,count,12,22)
    }
-   this.spawnWait=.45
+   this.spawnWait=combat&&!stress?1.2:.45
   }
   this.cells.clear()
   for(const a of this.actors){
    a.previous.x=a.motion.x;a.previous.z=a.motion.z;a.previousYaw=a.motion.yaw
    const k=key(a.motion.x,a.motion.z),list=this.cells.get(k)??[];list.push(a);this.cells.set(k,list)
   }
+  let slots=combat?this.actors.filter(a=>a.motion.phase==='prepare'||a.motion.phase==='attack').length:0
   for(const a of this.actors){
-   const m=a.motion,x=m.x,z=m.z
+   a.flash=Math.max(0,a.flash-dt);a.buff=Math.max(0,a.buff-dt)
+   const m=a.motion,x=m.x,z=m.z,phase=m.phase
    const route=this.waypoint(a,target)
    let clear=true
    const dist=Math.hypot(target.x-x,target.z-z)
    if(m.phase==='approach'&&dist<=profiles[m.kind].range){
      for(let t=.45;t<dist;t+=.6)if(!this.free(x+(target.x-x)*t/dist,z+(target.z-z)*t/dist,.16,a.y)){clear=false;break}
    }
-   m.tick(dt,target.x,target.z,a.blocked&&m.phase==='attack',route,clear)
-   let dx=m.x-x,dz=m.z-z
+   const action=m.tick(dt,target.x,target.z,a.blocked&&m.phase==='attack',route,clear&&(!combat||slots<ATTACK_SLOTS))
+   if(combat){
+    if(phase==='approach'&&m.phase==='prepare'){slots++;a.ramHit=false}
+    if((phase==='prepare'||phase==='attack')&&m.phase==='recover')slots--
+    if(action)this.attacks.push({actor:a,action})
+   }
+   let dx=m.x-x+a.knockX*dt,dz=m.z-z+a.knockZ*dt
+   const drag=Math.exp(-9*dt);a.knockX*=drag;a.knockZ*=drag
    const ix=Math.floor(x/size),iz=Math.floor(z/size)
    for(let i=ix-1;i<=ix+1;i++)for(let j=iz-1;j<=iz+1;j++)for(const b of this.cells.get(i+','+j)??[]){
     if(b===a)continue
@@ -137,7 +168,7 @@ export class Swarm {
    }
    const px=x-target.x,pz=z-target.z,pd=Math.hypot(px,pz),minimum=a.radius+.59
    if(pd<minimum&&pd>.001){dx+=px/pd*dt*6;dz+=pz/pd*dt*6}
-   const maxStep=(m.phase==='attack'?12:profiles[m.kind].speed+2)*dt,len=Math.hypot(dx,dz)
+   const maxStep=(m.phase==='attack'?12:profiles[m.kind].speed+2+Math.min(8,Math.hypot(a.knockX,a.knockZ)))*dt,len=Math.hypot(dx,dz)
    if(len>maxStep){dx*=maxStep/len;dz*=maxStep/len}
    // Remove motion that would push deeper into already occupied personal space.
    for(let i=ix-1;i<=ix+1;i++)for(let j=iz-1;j<=iz+1;j++)for(const b of this.cells.get(i+','+j)??[]){

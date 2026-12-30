@@ -1,0 +1,74 @@
+import type {Scene} from '@babylonjs/core/scene'
+import {Mesh} from '@babylonjs/core/Meshes/mesh'
+import {VertexData} from '@babylonjs/core/Meshes/mesh.vertexData'
+import {StandardMaterial} from '@babylonjs/core/Materials/standardMaterial'
+import {Color3} from '@babylonjs/core/Maths/math.color'
+import type {Combat} from '../gameplay/combat'
+type P=[number,number,number]
+type RGBA=[number,number,number,number]
+const TAU=Math.PI*2,MAX_QUADS=1152
+/** One bounded dynamic mesh for all gameplay effects. No per-hit materials,
+ * shadow casters, emitters or temporary scene objects. */
+export function combatView(scene:Scene){
+ const mesh=new Mesh('Batched combat effects',scene),data=new VertexData()
+ const pos=new Float32Array(MAX_QUADS*12),colors=new Float32Array(MAX_QUADS*16),indices=new Uint16Array(MAX_QUADS*6)
+ for(let i=0;i<MAX_QUADS;i++){const j=i*4;indices.set([j,j+1,j+2,j,j+2,j+3],i*6)}
+ data.positions=pos;data.colors=colors;data.indices=indices;data.applyToMesh(mesh,true)
+ const mat=new StandardMaterial('Arcane combat light',scene);mat.disableLighting=true;mat.emissiveColor=Color3.White();mat.backFaceCulling=false;mat.disableDepthWrite=true;mat.alpha=1
+ mesh.material=mat;mesh.hasVertexAlpha=true;mesh.isPickable=false;mesh.alwaysSelectAsActiveMesh=true;mesh.setEnabled(false)
+ let n=0
+ function quad(a:P,b:P,c:P,d:P,col:RGBA){
+  if(n>=MAX_QUADS)return
+  const k=n*12,j=n*16
+  pos.set(a,k);pos.set(b,k+3);pos.set(c,k+6);pos.set(d,k+9)
+  for(let i=0;i<4;i++)colors.set(col,j+i*4)
+  n++
+ }
+ function ring(x:number,y:number,z:number,r:number,width:number,col:RGBA,angle=0,arc=TAU,steps=26,floor?:(x:number,z:number)=>number){
+  const point=(a:number,radius:number):P=>{const xx=x+Math.sin(a)*radius,zz=z+Math.cos(a)*radius;return [xx,floor?floor(xx,zz)+.105:y,zz]}
+  for(let i=0;i<steps;i++){
+   const a=angle+i*arc/steps,b=angle+(i+1)*arc/steps
+   quad(point(a,Math.max(.01,r-width)),point(a,r),point(b,r),point(b,Math.max(.01,r-width)),col)
+  }
+ }
+ let reduce=false
+ return {configure(reduced:boolean){reduce=reduced},render(c:Combat,floor:(x:number,z:number)=>number,offset=0){
+  mesh.position.x=offset;
+  n=0
+  // Persistent hazards and projectiles are drawn before decorative particles
+  // so important signals cannot be dropped as a result of the cosmetic cap.
+  for(const h of c.hazards){
+   const alpha=Math.min(1,h.life*2)
+   ring(h.x,h.y,h.z,h.radius,h.radius*.9,[.42,.23,.63,.16*alpha],0,TAU,22,floor)
+   ring(h.x,h.y,h.z,h.radius,.12,[.76,.50,.98,.79*alpha],0,TAU,26,floor)
+  }
+  for(const a of c.projectiles){
+   const yaw=Math.atan2(a.vx,a.vz),dx=Math.sin(yaw),dz=Math.cos(yaw),ux=dz*.075,uz=-dx*.075
+   quad([a.x+dx*.24,a.y,a.z+dz*.24],[a.x+ux,a.y+.07,a.z+uz],[a.x-dx*.62,a.y,a.z-dz*.62],[a.x-ux,a.y-.07,a.z-uz],[.63,1,.3,.95])
+  }
+  for(const e of c.effects){
+   const f=e.life/e.total,t=1-f
+   if(e.kind==='slash'){
+    const yaw=e.yaw+(e.amount>=0?-1:1)*(.7-t*1.4)
+    ring(e.x,e.y+.08,e.z,e.radius*.94,.43,Math.abs(e.amount)>1?[.46,.88,1,.95*f]:[1,.76,.37,.90*f],yaw-.92,1.84,23)
+    ring(e.x,e.y+.13,e.z,e.radius,.09,[1,1,.83,.96*f],yaw-.92,1.84,23)
+   }else if(e.kind==='ram'){
+    ring(e.x,e.y,e.z,e.radius*(1+t),.14,[1,.56,.28,.78*f],e.yaw-.8,1.6,12,floor)
+   }else if(e.kind==='shield'||e.kind==='slam'||e.kind==='rally'){
+    const color:RGBA=e.kind==='shield'?[.51,.87,1,.90*f]:e.kind==='slam'?[1,.58,.29,.82*f]:[.37,.94,.72,.76*f]
+    ring(e.x,e.y,e.z,e.radius*(reduce?1:.26+.74*t),.12+.25*f,color,0,TAU,28,floor)
+   }else if(e.kind==='hit'||e.kind==='defeat'||e.kind==='block'||e.kind==='hurt'){
+    // Small non-graphic sparks; avoid flashes over the whole screen.
+    if(reduce&&e.kind==='hit')continue
+    const count=reduce?2:e.kind==='defeat'?6:4
+    const col:RGBA=e.kind==='block'?[.50,.90,1,.85*f]:e.kind==='hurt'?[1,.47,.28,.82*f]:[1,.84,.48,.86*f]
+    for(let i=0;i<count;i++){
+     const a=i*TAU/count+e.x*.7,dist=.08+t*(e.kind==='defeat'?.85:.45),x=e.x+Math.sin(a)*dist,z=e.z+Math.cos(a)*dist,y=e.y+t*.24,r=.10*f
+     quad([x-r,y,z],[x,y+r*1.6,z],[x+r,y,z],[x,y-r*1.6,z],col)
+    }
+   }
+  }
+  mesh.setEnabled(n>0)
+  if(n){mesh.updateVerticesData('position',pos,false);mesh.updateVerticesData('color',colors,false);if(mesh.subMeshes[0])mesh.subMeshes[0].indexCount=n*6}
+ }}
+}

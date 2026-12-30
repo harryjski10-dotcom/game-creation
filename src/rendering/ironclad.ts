@@ -9,6 +9,8 @@ import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import { craftedSurface, atlasUV, type Surface } from './surfaces';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import type { Movement } from '../gameplay/movement';
+import type { Combat } from '../gameplay/combat';
+import { BLADE_HIT,BLADE_END } from '../gameplay/combat-data';
 
 export function createIronclad(scene:Scene) {
   function joint(name:string,parent?:TransformNode,x=0,y=0,z=0){
@@ -129,7 +131,7 @@ export function createIronclad(scene:Scene) {
   });
   let time=0,phase=0,run=0,dodge=0,air=0,land=0,ground=true;
   return {root,
-    update(m:Movement,dt:number,reset=false){
+    update(m:Movement,dt:number,reset=false,combat?:Combat){
       if(reset){time=phase=run=dodge=air=land=0;ground=true;}
       const speed=Math.hypot(m.velocity.x,m.velocity.z);
       time+=dt;
@@ -156,6 +158,28 @@ export function createIronclad(scene:Scene) {
         arm.rotation.x=-.61*swing-.13+.25*dodge+s*.29*air;
         arm.rotation.z=s*(.12+.17*air+.085*run);
         elbow.rotation.x=-.36-.39*run-.28*air;
+      }
+      if(combat){
+        const sword=limbs[1]!,shield=limbs[0]!,t=combat.swingTime,side=combat.swingDirection;
+        if(combat.swinging){
+          // Twist at the waist and sweep across the body, with a wind-up and a
+          // smooth return to locomotion. The arm never detaches from the pauldron.
+          const smooth=(v:number)=>{const q=Math.max(0,Math.min(1,v));return q*q*(3-2*q)};
+          const a=t<BLADE_HIT?smooth(t/BLADE_HIT):1;
+          const sweep=smooth((t-BLADE_HIT)/.16),recover=1-smooth((t-.39)/(BLADE_END-.39));
+          body.rotation.y+=side*(.45*a-.9*sweep)*recover;
+          sword.arm.rotation.x+=( -1.42*a+.38*sweep)*recover;
+          sword.arm.rotation.z+=(.6*a-.96*sweep*side)*recover;
+          sword.arm.rotation.y=side*(.76*a-1.54*sweep)*recover;
+          sword.elbow.rotation.x+=(-.35*a+.28*sweep)*recover;
+          shield.arm.rotation.x-=.3*recover;
+        }else sword.arm.rotation.y=0;
+        if(combat.shieldPose>0){
+          const brace=Math.sin(Math.PI*Math.min(1,combat.shieldPose/.4));
+          shield.arm.rotation.x-=1.35*brace;shield.elbow.rotation.x-=.72*brace;
+          body.rotation.x+=.25*brace;hips.position.y-=.10*brace;
+        }
+        if(combat.defeated){body.rotation.x=.45;hips.position.y=.72;head.rotation.x=.35}
       }
     }
   };
