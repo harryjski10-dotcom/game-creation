@@ -23,6 +23,15 @@ export function waterDepth(floor:(x:number,z:number)=>number,x:number,z:number){
 export function wadingSpeed(depth:number){return depth>.45?.87:1}
 export const inland=(x:number,z:number)=>Math.hypot(x,z)<rim(Math.atan2(z,x));
 // Sample a network of Catmull-Rom paths once. Rasterise only near each curve.
+// Authored districts add actual destinations without moving campaign objectives.
+export const districts=[
+ {name:'Blackwater Hamlet',x:-19,z:-16,r:13},
+ {name:'Rangers’ Hamlet',x:0,z:-115,r:18},
+ {name:'Ashen Causeway',x:0,z:19,r:8},
+ {name:'Verdant Court',x:0,z:48,r:11},
+ {name:'Eastwatch Ruins',x:99,z:35,r:9}
+] as const;
+export const relicSite={x:-3.7,z:-13.8} as const;
 const roads:XY[][]=[
  [[0,-115],[-19,-90],[-14,-64],[6,-43],[0,-12],[0,0],[1,12],[0,25],[0,36],[8,51],[28,73],[19,89],[1,109],[0,116],[0,123]],
  [[-51,87],[-43,102],[-29,111],[-12,113],[0,120]],
@@ -33,7 +42,13 @@ const roads:XY[][]=[
  [[-46,31],[-65,43],[-72,66],[-51,87],[-25,80],[8,51]],
  [[90,25],[103,43],[91,71],[61,86],[28,73]],
  [[-54,-72],[-64,-95],[-48,-110]],
- [[63,-49],[75,-74],[52,-94],[20,-91],[-14,-64]]
+ [[63,-49],[75,-74],[52,-94],[20,-91],[-14,-64]],
+ [[0,-12],[-9,-14],[-19,-16],[-25,-19],[-23,-21]],
+ [[0,-115],[-9,-117],[-17,-116],[-19,-110],[-19,-90]],
+ [[0,-115],[9,-116],[16,-113],[13,-107],[0,-103]],
+ [[0,12],[-6,16],[-9,21],[-6,25],[0,25]],
+ [[0,36],[-7,43],[0,48],[8,51]],
+ [[90,25],[97,30],[99,35],[103,43]]
 ];
 const distances=new Float32Array(601*601).fill(12);
 for(const road of roads)for(let i=1;i<road.length;i++){
@@ -66,7 +81,7 @@ export const sites=[
   ...locations('merchant',[[-85,-35],[85,26]])
 ];
 export const discoveries=locations('discovery',[[-109,34],[36,-107],[-16,94]]);
-export type Feature=Box & {style:string};
+export type Feature=Box & {style:string,facing?:1|-1};
 /** The lodge is an open building, not a solid collision proxy. Keep the visual
  * feature coordinates unchanged, share precise walls/roof with all navigation. */
 export function lodgeCollision(o:Feature):Box[]{
@@ -82,7 +97,7 @@ export function lodgeCollision(o:Feature):Box[]{
  add(x,z+d/2-.14,2.45,.29,.46,y+2.65)
  // Clear headroom for Ironclad; roof stops jumping through the solid rafters.
  add(x,z,w+.50,d+.60,.25,y+3.1)
- return boxes
+ return o.facing===-1?boxes.map(b=>({...b,x:2*x-b.x,z:2*z-b.z})):boxes
 }
 
 export function grove(seedValue=seed){
@@ -94,10 +109,15 @@ export function grove(seedValue=seed){
     const water=Math.abs(z-channel(x));
     const d=Math.min(water-4,Math.hypot(x,z+118)-6,Math.hypot(x+51,z+112)-6,Math.hypot(x,z+12)-3,
       ...clearings.map(s=>Math.hypot(x-s.x,z-s.z)-15),
+      ...districts.map(s=>Math.hypot(x-s.x,z-s.z)-s.r),
       ...sites.map(s=>Math.hypot(x-s.x,z-s.z)-(s.type==='chapel'?9:s.type==='gate'?11:2.6)));
     const n=noise.GetNoise(x*.68,z*.68);
     const spine=1-Math.abs(noise.GetNoise(x*1.16,z*.87));
-    const height=4.8+6*n+23*spine**2+1.5*noise.GetNoise(x*2,z*2);
+    // Defined ridge masses rather than uniform random hills; keep protected slopes.
+    const ridge=16*Math.exp(-((x+35)**2+(z+52)**2)/441)+17*Math.exp(-((x-61)**2+(z-30)**2)/441)
+      +18*Math.exp(-((x-28)**2+(z-104)**2)/256)+19*Math.exp(-((x+83)**2+(z-92)**2)/484)
+      +17*Math.exp(-((x-101)**2+(z+64)**2)/400);
+    const height=4.8+6*n+20*spine**2+ridge+1.5*noise.GetNoise(x*2,z*2);
     const cap=Math.max(0,Math.min(d*.39,Math.max(0,trail(x,z)-1.85)*2.85));
     const h=Math.min(cap,Math.max(0,height));
     heights[index(x,z)]=water<4?-1.15*Math.min(1,4-water):h;
@@ -118,8 +138,8 @@ export function grove(seedValue=seed){
   }
   const floor=(x:number,z:number)=>bridges.some(b=>Math.abs(x-b)<=2.6 && Math.abs(z-channel(b))<=4)?0:ground(x,z);
   const props:Feature[]=[];
-  function add(style:string,x:number,z:number,width:number,depth:number,height:number,bottom=ground(x,z)){
-    props.push({style,x,z,width,depth,height,bottom,kind:'ruin'});
+  function add(style:string,x:number,z:number,width:number,depth:number,height:number,bottom=ground(x,z),facing?:1|-1){
+    props.push({style,x,z,width,depth,height,bottom,kind:'ruin',...(facing?{facing}:{})});
   }
   // Riverbed is traversable terrain, not a continuous invisible wall.
   for(const b of bridges)for(const sign of [-1,1])add('rail',b+sign*2.34,channel(b),.38,8,.69,0);
@@ -161,11 +181,38 @@ export function grove(seedValue=seed){
   // Lodge and mill close the two southern road ends.
   add('lodge',0,-118,6,5,5);
   add('mill',-51,-112,5,5,6);
+  // Blackwater: clustered buildings, a paved square and damaged boundaries.
+  add('lodge',-15.5,-8.3,5.4,4.4,5,ground(-15.5,-8.3),-1);
+  add('lodge',-25.1,-10.3,6.3,5.1,5,ground(-25.1,-10.3),-1);
+  add('lodge',-26.0,-24.3,5.8,4.9,5);
+  add('paving',-19,-17,8.4,5.7,.04);
+  add('waystone',-21.5,-16,1.03,1.03,3.1);
+  for(const [x,z] of [[-13,-19],[-15,-21],[-17,-22],[-25,-20],[-28,-16]] as const)
+    add('low-wall',x,z,1.8,.65,.83);
+  // Ranger hamlet expands the existing lodge without replacing it.
+  add('lodge',-13,-121,6.8,5.6,5.2);
+  add('lodge',12,-121,5.3,4.7,5.0);
+  add('paving',-10,-117,4.0,3.0,.04);
+  add('paving',10,-116,4.8,3.0,.04);
+  for(const x of [-18,-16,8,10,16,18])add('low-wall',x,-123,1.7,.48,.72);
+  // Ancient network: the Seal's pedestal, causeway, court and eastern watchpost.
+  add('relic-plinth',relicSite.x,relicSite.z,1.2,1.18,.93);
+  for(const x of [-7.7,7.7]){
+    add('waystone',x,18,1.2,1.2,4.2);
+    add('waystone',x,42,1.4,1.4,4.8);
+    add('wall',x,50,2.4,1.0,2.2);
+  }
+  add('paving',0,47,12,7,.04);
+  for(const x of [-10,10])add('ruined-arch',x,47,5.4,1.2,4.9);
+  add('watch',96,37,3.3,3.3,7.0);
+  add('ruined-arch',102,34,5,1.2,4.45);
+  add('paving',99,33,5,4,.04);
+  add('waystone',97,30,1.2,1.15,3.4);
   for(const site of sites)if(!['gate','chapel'].includes(site.type))add(site.type,site.x,site.z,1.3,1,site.type==='chest'?.85:2.55);
   const woodlandSites:{x:number,z:number}[]=[];
   for(let z=-146;z<148;z+=3.75)for(let x=-146;x<148;x+=3.75){
     const a=x+rng()*3,b=z+rng()*3;
-    if(Math.hypot(a-shelterX,b-shelterZ)<4.5||Math.hypot(a,b+118)<8||Math.hypot(a+51,b+112)<8||Math.hypot(a,b-123)<11||Math.hypot(a,b)>rim(Math.atan2(b,a))-6||discoveries.some(c=>Math.hypot(a-c.x,b-c.z)<10)||clearings.some(c=>Math.hypot(a-c.x,b-c.z)<15)||Math.abs(b-channel(a))<6 || trail(a,b)<4 || sites.some(s=>Math.hypot(a-s.x,b-s.z)<6) || Math.hypot(a,b+12)<13)continue;
+    if(districts.some(s=>Math.hypot(a-s.x,b-s.z)<s.r+.5)||Math.hypot(a-shelterX,b-shelterZ)<4.5||Math.hypot(a,b+118)<8||Math.hypot(a+51,b+112)<8||Math.hypot(a,b-123)<11||Math.hypot(a,b)>rim(Math.atan2(b,a))-6||discoveries.some(c=>Math.hypot(a-c.x,b-c.z)<10)||clearings.some(c=>Math.hypot(a-c.x,b-c.z)<15)||Math.abs(b-channel(a))<6 || trail(a,b)<4 || sites.some(s=>Math.hypot(a-s.x,b-s.z)<6) || Math.hypot(a,b+12)<13)continue;
     const density=noise.GetNoise(a*.73+42,b*.73-23);
     if(rng()>(density>.04?.73:.055))continue;
     const stone=rng(),variant=rng(),size=rng()
@@ -209,7 +256,12 @@ export function grove(seedValue=seed){
     if(fronts.some(([x,z])=>o.z>z && o.z<z+16 && Math.abs(o.x-x)<7))
       props.splice(i,1);
   }
-  return {ground,floor,props,heights,colliders:props.flatMap(o=>o.style==='lodge'?lodgeCollision(o):[o])};
+  return {ground,floor,props,heights,colliders:props.flatMap(o=>{
+    if(o.style==='lodge')return lodgeCollision(o);
+    if(o.style==='paving')return [];
+    if(o.style==='ruined-arch')return [-1,1].map(sign=>({...o,x:o.x+sign*(o.width/2-.56),width:1.12,height:o.height-1.2}));
+    return [o];
+  })};
 }
 
 const places:[number,number,number,string][]=[
@@ -217,7 +269,7 @@ const places:[number,number,number,string][]=[
   [0,-118,10,'Ranger Lodge'],[-51,-112,10,'Windfall Mill'],[0,123,10,'The North Gate'],[0,30,10,'Chapel of the Ash'],
   [-41,44,14,'Stag Meadow'],[48,-62,14,'Foxglove Downs'],
   [-90,-22,7,'West Crossing'],[0,0,6,'Blackwater Bridge'],[90,13,7,'East Crossing'],
-  [0,-12,9,'South Bank · Cross the bridge to reach the chapel']
+  [0,-12,9,'South Bank · Cross the bridge to reach the chapel'], ...districts.map(d=>[d.x,d.z,d.r,d.name] as [number,number,number,string])
 ];
 export function placeName(x:number,z:number){
   for(const [a,b,r,name] of places)if((x-a)**2+(z-b)**2<r*r)return name;

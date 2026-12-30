@@ -296,7 +296,10 @@ export function beast(scene:Scene){
     headPitch=-.38*p+.21*slam;frontLift=1.35*p;frontReach=.52*p;tailWhip=.46*p;break
    }
    case 'stuck':{const p=curve(t,[[0,.92],[.2,1],[.58,.86],[.83,.25],[1,0]]);bodyDrop=-.6*p;pitch=.14*p;neckPitch=.8*p;headPitch=.16*p;neckYaw=.075*sin(time*13)*p;neckRoll=.05*sin(time*16)*p;break}
-   case 'transform':{const p=pulse(t,.33,.55,.94);bodyDrop=.12*p;lift=.52*p;pitch=-.18*p;neckPitch=-.42*p;headPitch=-.25*p;frontLift=.46*p;tailWhip=.3*p;break}
+   case 'transform':{
+    const p=pulse(t,.27,.55,.92),coil=pulse(t,.02,.17,.30),land=pulse(t,.67,.75,.99),air=t>=.28&&t<=.68?sin(PI*(t-.28)/.40):0
+    bodyDrop=.25*p-.64*coil-.58*land;lift=(phase===3?3.3:2.25)*air;pitch=-.30*p+.18*land;neckPitch=-.55*p+.33*land;headPitch=-.28*p;frontLift=.88*p;frontReach=.34*p;tailWhip=.5*p;break
+   }
    case 'defeat':{const p=smooth(t/.88);lift=0;bodyDrop=-1.7*p;pitch=.17*p;neckPitch=.68*p;headPitch=.31*p;break}
   }
   const dying=move==='defeat'?smooth(t/.88):0

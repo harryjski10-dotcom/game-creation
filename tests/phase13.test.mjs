@@ -117,10 +117,69 @@ test('intro, transformation and gate completion cinematics have authored rails, 
  const {BossCinematic}=await load('gameplay/boss-cinematic')
  const d=new BossCinematic()
  d.start('intro',{x:0,y:0,z:-12});assert.equal(d.sample.title,'Eldergrove')
- d.step(8);assert.equal(d.sample.cut,1);assert.equal(d.sample.title,'A broken kingdom')
+ d.step(8);assert.equal(d.sample.cut,1);assert.equal(d.sample.title,'The broken seal')
  d.step(21.9);assert.ok(d.active);d.step(.2);assert.equal(d.active,false)
  d.start('beast-transform',{x:400,y:0,z:0},false,3);d.step(4);assert.match(d.sample.subtitle,/Phase III/);d.step(1);assert.equal(d.active,false)
  d.start('completion',{x:400,y:0,z:22});d.step(4);assert.equal(d.sample.title,'Eldergrove cleared')
  d.stop();assert.equal(d.active,false)
  d.start('intro',{x:0,y:0,z:0},true);assert.equal(d.active,false)
+})
+
+test('visible retro texture motifs survive higher-resolution mode conversion',async()=>{
+ const {terrainTexel}=await load('rendering/terrain-art')
+ const patterns=[[],[],[]]
+ for(let z=0;z<40;z++)for(let x=0;x<40;x++){
+  patterns[0].push(terrainTexel(x/8,z/8,0,8,12)[1])
+  patterns[1].push(terrainTexel(x/8,z/8,0,.5,12)[1])
+  patterns[2].push(terrainTexel(x/8,z/8,0,1,12,1)[1])
+ }
+ for(const values of patterns)assert.ok(Math.max(...values)-Math.min(...values)>25)
+ const base=surfacePixels(),retro=detailedSurfacePixels(2),smooth=detailedSurfacePixels(4)
+ for(let tile=0;tile<8;tile++){
+  const range=(p,scale)=>{const v=[];for(let y=0;y<p.height;y++)for(let x=tile*32*scale;x<(tile+1)*32*scale;x++)v.push(p.albedo[(y*p.width+x)*4]);return Math.max(...v)-Math.min(...v)}
+  assert.ok(range(base,1)>25);assert.ok(range(retro,2)>24);assert.ok(range(smooth,4)>24)
+ }
+})
+test('realm opening visits actual scenery, shows discovery and awakens Ironclad, then returns to play',async()=>{
+ const {BossCinematic}=await load('gameplay/boss-cinematic')
+ const {relicSite}=await load('gameplay/eldergrove')
+ const d=new BossCinematic();d.start('intro',{x:0,y:0,z:-12})
+ const vista=d.sample.target
+ d.step(7);assert.ok(Math.hypot(d.sample.target.x-vista.x,d.sample.target.z-vista.z)>30)
+ d.step(6);assert.equal(d.sample.cut,2);assert.ok(Math.hypot(d.sample.target.x-relicSite.x,d.sample.target.z-relicSite.z)<.01)
+ d.step(7);assert.equal(d.sample.title,'Ironclad')
+ d.step(6);assert.equal(d.sample.cut,4);assert.equal(d.sample.target.z,-12)
+ d.step(4);assert.equal(d.active,false)
+})
+test('development storyboard displays original Seal and traveller only during actual opening and leaves campaign state alone',async()=>{
+ const {createMovementScene}=await load('rendering/movement-scene')
+ const engine=new NullEngine({renderWidth:800,renderHeight:450})
+ try{
+  const g=createMovementScene(engine,false,false,true)
+  assert.ok(g.devIntro());assert.equal(g.cinematic.kind,'intro');assert.equal(g.swarmCount,0)
+  const start={...g.movement.position}
+  const traveller=g.scene.getTransformNodeByName('Cinematic ordinary adventurer')
+  const seal=g.scene.getTransformNodeByName('Cinematic incomplete Ashen Seal')
+  assert.ok(traveller&&seal)
+  g.cinematic.step(9);g.render(1,1/60)
+  assert.ok(g.scene.activeCamera.getTarget().z>20,'camera streams to chapel rather than staying at spawn')
+  assert.equal(traveller.isEnabled(),false)
+  g.cinematic.step(5);g.render(1,1/60)
+  assert.equal(traveller.isEnabled(),true);assert.equal(seal.isEnabled(),true)
+  assert.deepEqual(g.movement.position,start);assert.equal(g.round.ticks,0)
+  g.cinematic.step(7);g.render(1,1/60)
+  assert.equal(traveller.isEnabled(),false);assert.equal(seal.isEnabled(),true)
+  g.skipCinematic();g.render(1,1/60)
+  assert.equal(seal.isEnabled(),false)
+  assert.equal(g.scene.getMeshByName('Cinematic rune aura').isEnabled(),false)
+  assert.equal(g.saves.profile.active?.ticks,0)
+  assert.ok(g.devBoss('beast'));assert.ok(g.devTransform(3));g.cinematic.step(2);g.render(1,1/60)
+  assert.equal(g.cinematic.kind,'beast-transform');assert.equal(g.scene.getMeshByName('Cinematic rune aura').isEnabled(),true)
+  g.skipCinematic();g.render(1,1/60);assert.equal(g.scene.getMeshByName('Cinematic rune aura').isEnabled(),false)
+  assert.ok(g.visualFixture('interior'));g.render(1,1/60)
+  assert.equal(g.scene.getLightByName('Nearby lodge hearth').isEnabled(),true)
+  assert.ok(g.visualFixture('court'));g.render(1,1/60)
+  assert.equal(g.scene.getLightByName('Nearby lodge hearth').isEnabled(),false)
+  g.scene.dispose()
+ }finally{engine.dispose()}
 })

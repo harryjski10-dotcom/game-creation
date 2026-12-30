@@ -33,3 +33,6 @@ The god's defeat ends the source of corruption, but Ashen Echoes remain, allowin
 
 ## Integration constraints
 Use this reference for future maps, UI text, transitions, gameplay context and character unlock presentation. Do not replace existing systems or alter active development merely to match lore. Verify against repository state and flag conflicts. Preserve the established art style and performance. Detailed boss/enemy designs, arenas, map layouts, guardian identity and implementation remain separate workstreams.
+
+## Current Eldergrove implementation reference
+The approved narrative remains unchanged. Phase 13 maps the opening and guardian scenes to actual Eldergrove geometry using the [latest storyboard and implementation checkpoint](Art-Direction-Overhaul.md). The ordinary adventurer appears only as a cinematic prop; no new playable form or mechanical lore restrictions. The 30-second first-run opening and skippable boss transformation films are owner-authorised timing refinements.

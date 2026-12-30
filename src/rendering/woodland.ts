@@ -1,4 +1,4 @@
-import {terrainColour,terrainMicroPixels} from './terrain-art'
+import {terrainTexel,terrainMicroPixels} from './terrain-art'
 import {taperedTube,archStone} from './procedural-mesh'
 import {PBRMaterial} from '@babylonjs/core/Materials/PBR/pbrMaterial'
 import type {Mode} from './graphics'
@@ -208,6 +208,35 @@ export function woodland(scene:Scene,world:ReturnType<typeof grove>){
       b.form(x,y-.12,z,w*1.10,.21,d*1.12,0x684a38,1,4,0,0,'bark')
       for(let row=0;row<5;row++)b.form(x,y+row*.14,z,w*(1.15-row*.218),.15,d*1.17,row%2?0x736553:0x82776a,.82,4,0,0,'stone')
       b.form(x,y+.68,z,.14,.11,d*1.2,0x4f493c,1,4,0,0,'bark')
+    }else if(style==='paving'){
+      // This feature is baked into the ground atlas and has no collision.
+      return
+    }else if(style==='waystone'||style==='relic-plinth'){
+      const plinth=style==='relic-plinth',body=plinth?h*.55:h*.7
+      b.form(x,y-.08,z,w*1.04,.26,d*1.04,0x5d6156,1,4,0,0,'stone')
+      b.form(x,y+.16,z,w*.79,body,d*.79,0x777c6e,.85,6,0,0,'stone')
+      b.form(x,y+.16+body,z,w*.89,.17,d*.89,0xa19a79,.76,6,0,0,'stone')
+      if(!plinth){
+       const crown=h-.34-body
+       b.form(x,y+.32+body,z,w*.70,crown,d*.70,0x969784,.1,5,0,0,'stone')
+       // Carved ancient rune motif set into the visible stone face.
+       const front=z-d*.42
+       b.form(x,y+.46,z-d*.31,w*.42,body*.66,.075,0x303b35,.94,4,0,0,'stone')
+       b.form(x,y+.58,front,.085,body*.51,.055,0x70af96,1,4,0,0,'organic')
+       for(const sign of [-1,1])b.form(x+sign*.10,y+.58+body*.21,front,.085,body*.26,.055,0x70af96,1,4,sign*.16,0,'organic')
+      }else{
+       b.form(x,y+h-.08,z,.65,.11,.65,0x827b58,.72,8,0,0,'brass')
+       b.form(x,y+h+.03,z,.38,.043,.38,0x345f53,1,8,0,0,'organic')
+      }
+    }else if(style==='ruined-arch'){
+      const spring=y+h-2.3,inner=w/2-1.12,outer=w/2
+      for(const sign of [-1,1]){
+       const cx=x+sign*(w/2-.56)
+       b.form(cx,y-.06,z,1.15,.28,d*1.1,0x64685e,1,4,0,0,'stone')
+       for(let j=0;j<6;j++)b.form(cx,y+.2+j*(spring-y-.20)/6,z,1.05,(spring-y-.20)/6-.025,d*(.99-j*.012),[0x6b7066,0x858578,0x777a70][j%3]!,.98,4,0,0,'stone')
+      }
+      b.arch(x,spring,z,inner,outer,d,0x8d8a7c,13)
+      b.arch(x,spring,z-d*.49,inner,inner+.18,.16,0xa2a291,13)
     }else if(style==='low-wall'){
       for(let row=0;row<3;row++)for(let j=0;j<3;j++)
        b.form(x+(j-1)*w/3,y+row*h/3,z,w/3-.022,h/3-.018,d*(1-row*.075),row===2?0x6d775f:0x77756d,.97,4,0,0,'stone')
@@ -261,7 +290,9 @@ export function woodland(scene:Scene,world:ReturnType<typeof grove>){
       b.form(x+.43,y+1.626,z-.239,.21,.21,.034,0xdaa458,.75,4,0,0,'brass');
       b.form(x+.43,y+1.68,z-.261,.084,.127,.021,0xf9be64,.6,4,0,0,'brass');
     }else if(style==='lodge'){
-      const wall=0xb09475,wood=0x584234,stone=0x716e65;
+      const start=b.pos.length
+      const variant=Math.abs(Math.round(x*.81+z*.53))%3
+      const wall=[0xb09475,0xa3a28b,0xad8266][variant]!,wood=[0x584234,0x4c4138,0x664c37][variant]!,stone=0x716e65;
       // Walls and front opening match lodgeCollision() exactly. No solid proxy
       // cube inside this occupied building. The roof is a separate occluder.
       b.form(x,y-.11,z,w+.04,.13,d+.04,stone,1,4,0,0,'stone');
@@ -278,9 +309,20 @@ export function woodland(scene:Scene,world:ReturnType<typeof grove>){
        b.form(x+side*(w/2-.67),y+.08,z-.35,.56,.42,2.05,wood,1,4,0,0,'bark');
        b.form(x+side*(w/2-.67),y+.49,z-.35,.65,.12,2.15,0xa27e57,1,4,0,0,'bark');
        // Glazed window set on the facade, framed with original mullions.
-       b.form(x+side*2.06,y+1.42,z+d/2+.01,.91,1.07,.075,wood,1,4,0,0,'bark');
-       b.form(x+side*2.06,y+1.54,z+d/2+.061,.68,.83,.052,0xe5c482,1,4,0,0,'organic');
-       b.form(x+side*2.06,y+1.51,z+d/2+.097,.07,.88,.04,wood,1,4,0,0,'bark');
+       const windowX=x+side*(w/2+1.15)/2
+       b.form(windowX,y+1.42,z+d/2+.01,.91,1.07,.075,wood,1,4,0,0,'bark');
+       b.form(windowX,y+1.54,z+d/2+.061,.68,.83,.052,0xe5c482,1,4,0,0,'organic');
+       b.form(windowX,y+1.51,z+d/2+.097,.07,.88,.04,wood,1,4,0,0,'bark');
+       b.form(windowX,y+1.89,z+d/2+.097,.73,.065,.05,wood,1,4,0,0,'bark');
+       // Foundation masonry and timber facade cross-members.
+       for(let k=0;k<Math.ceil(d/.64);k++)b.form(x+side*w*.5,y,z-d/2+(k+.5)*d/Math.ceil(d/.64),.13,.45,d/Math.ceil(d/.64)-.023,stone,.99,4,0,0,'stone')
+       b.form(x+side*(w+2.3)/4,y+2.68,z+d/2+.03,(w-2.3)/2,.17,.13,wood,1,4,0,0,'bark')
+       // Side wall framing reduces giant unbroken texture stretches.
+       for(const end of [-1,1]){
+        b.form(x+side*w*.5,y+.44,z+end*d*.27,.15,2.58,.18,wood,1,4,0,0,'bark')
+        b.form(x+side*w*.502,y+1.65,z+end*d*.10,.08,.88,.66,wood,1,4,0,0,'bark')
+        b.form(x+side*(w*.502+.055),y+1.75,z+end*d*.10,.045,.66,.48,0xd9b977,1,4,0,0,'organic')
+       }
       }
       b.form(x,y,z-d/2+.14,w,3.1,.28,wall,1,4,0,0,'clay');
       b.form(x,y+2.93,z-d/2+.12,w,.20,.22,wood,1,4,0,0,'bark');
@@ -294,6 +336,7 @@ export function woodland(scene:Scene,world:ReturnType<typeof grove>){
        b.form(x+side*1.83,y+1.36,z-d/2+.38,1.13,.10,.4,wood,1,4,0,0,'bark');
        for(let i=0;i<3;i++)b.form(x+side*1.83+(i-1)*.27,y+1.46,z-d/2+.39,.17,.31,.18,[0x568a7a,0x876d57,0xa78455][i]!,.68,7,0,0,'clay')
       }
+      if(o.facing===-1)for(let k=start;k<b.pos.length;k+=3){b.pos[k]=2*x-b.pos[k]!;b.pos[k+2]=2*z-b.pos[k+2]!}
     }else if(style==='mill'){
       const mill=true,wood=0x4c3027,eave=y+h-1.45;
       b.form(x,y-.12,z,w+.24,.86,d+.25,0x5a5661,.97);
@@ -493,12 +536,14 @@ export function woodland(scene:Scene,world:ReturnType<typeof grove>){
   }
   function lodgeRoof(o:Feature,body:Mesh){
     const {x,z,bottom:y,width:w,depth:d}=o,b=new Batch(),eave=y+3.08
+    const palette=x===0?[0x66443b,0x805448,0x93604b]:Math.abs(Math.round(x))%2?[0x4e5550,0x606a61,0x7a8172]:[0x694732,0x8f694c,0xa27a50]
     for(const side of [-1,1]){
       for(let row=0;row<9;row++){
         const dx=(w/2+.42)/9,xx=x+side*(9-row)*dx,yy=eave+row*.245
         for(let i=0;i<11;i++){
           const dz=(d+.7)/11;
-          b.form(xx,yy,z+(i-5)*dz,dx*1.18,.27,dz*.99,[0x66443b,0x805448,0x93604b][(i+row)%3]!,.91,4,-side*dx*.78,0,'clay')
+          const shade=Math.abs(Math.round(Math.sin(i*97.3+row*54.7+x*13.2+z*7.34)*1000))%3
+          b.form(xx,yy,z+(i-5)*dz,dx*1.18,.27,dz*.99,palette[shade]!,.91,4,-side*dx*.78,0,'clay')
         }
       }
       for(const end of [-1,1])b.form(x+side*(w/2+.26),eave-.08,z+end*(d/2+.34),.22,2.25,.22,0x493c33,1,4,-side*(w/2+.26),0,'bark')
@@ -507,6 +552,7 @@ export function woodland(scene:Scene,world:ReturnType<typeof grove>){
     for(const end of [-1,1])for(let i=0;i<7;i++)b.form(x,eave+i*.29,z+end*(d/2-.11),w*(1-i/7),.31,.18,0xb29476,1,4,0,0,'clay')
     b.form(x+.68,eave+.86,z-d*.26,.72,1.85,.8,0x746b64,1,4,0,0,'stone')
     b.form(x+.68,eave+2.67,z-d*.26,.91,.19,1,0x655b55,1,4,0,0,'stone')
+    if(o.facing===-1)for(let k=0;k<b.pos.length;k+=3){b.pos[k]=2*x-b.pos[k]!;b.pos[k+2]=2*z-b.pos[k+2]!}
     const m=b.finish(scene,shared,'lodge roof');m.isPickable=false
     roofs.set(m,{body,x,z,w,d});m.onDisposeObservable.add(()=>roofs.delete(m));return m
   }
@@ -540,8 +586,8 @@ export function woodland(scene:Scene,world:ReturnType<typeof grove>){
     for(let j=0;j<n;j++)for(let i=0;i<n;i++){
       const u=i/2,v=j/2,x=Math.floor(u),y=Math.floor(v),dx=u-x,dy=v-y,k=(j*n+i)*4
       const coarse=(c:number)=>(1-dy)*((1-dx)*base[(y*160+x)*4+c]!+dx*base[(y*160+Math.min(x+1,159))*4+c]!)+dy*((1-dx)*base[(Math.min(y+1,159)*160+x)*4+c]!+dx*base[(Math.min(y+1,159)*160+Math.min(x+1,159))*4+c]!)
-      const micro=Math.sin(i*1.73+Math.sin(j*.68))*Math.cos(j*1.41+i*.14)*2.8
-      for(let c=0;c<3;c++)out[k+c]=Math.max(0,Math.min(255,Math.round(coarse(c)+micro)))
+      const micro=Math.sin(i*1.73+Math.sin(j*.68))*Math.cos(j*1.41+i*.14)*3.5
+      for(let c=0;c<3;c++)out[k+c]=Math.max(0,Math.min(255,Math.round(base[(y*160+x)*4+c]!*.65+coarse(c)*.35+micro)))
       out[k+3]=255
     }
     const t=RawTexture.CreateRGBATexture(out,n,n,scene,true,false,Texture.TRILINEAR_SAMPLINGMODE);t.anisotropicFilteringLevel=8;return t
@@ -557,9 +603,12 @@ export function woodland(scene:Scene,world:ReturnType<typeof grove>){
     mat.metallic=0;mat.roughness=1;mat.metallicTexture=groundORM;mat.useRoughnessFromMetallicTextureAlpha=false;mat.useRoughnessFromMetallicTextureGreen=true;mat.useAmbientOcclusionFromMetallicTextureRed=true;
     mat.bumpTexture=scene.getEngine().getCaps().standardDerivatives?groundNormal:null;mat.specularIntensity=.24;mat.directIntensity=1.12;mat.environmentIntensity=.74;
     const pixels=new Uint8Array(160*160*4);
+    const paving=world.props.filter(o=>o.style==='paving'&&Math.abs(o.x-X-10)<21&&Math.abs(o.z-Z-10)<21)
+    const solidFootprints=world.props.filter(o=>['lodge','mill','watch','paving','relic-plinth','wall','waystone','ruined-arch'].includes(o.style)&&Math.abs(o.x-X-10)<21&&Math.abs(o.z-Z-10)<21)
     for(let j=0;j<160;j++)for(let i=0;i<160;i++){
       const x=X+(i+.5)/8,z=Z+(j+.5)/8;
-      const col=terrainColour(x,z,world.ground(x,z),trail(x,z),Math.abs(z-channel(x)))
+      const pave=paving.reduce((best,o)=>Math.max(best,Math.max(0,Math.min(1,Math.min(o.width/2-Math.abs(x-o.x),o.depth/2-Math.abs(z-o.z))/.45))),0)
+      const col=terrainTexel(x,z,world.ground(x,z),trail(x,z),Math.abs(z-channel(x)),pave)
       const p=(j*160+i)*4
       pixels.set([...col,255],p);
 
@@ -581,7 +630,7 @@ export function woodland(scene:Scene,world:ReturnType<typeof grove>){
         }
     }
     for(const o of world.props){
-      if(o.style==='water'||Math.abs(o.x-X-10)>24||Math.abs(o.z-Z-10)>24)continue
+      if(o.style==='water'||o.style==='paving'||Math.abs(o.x-X-10)>24||Math.abs(o.z-Z-10)>24)continue
       const tree=o.style==='pine'||o.style==='oak',r=tree?o.height*.35:Math.max(o.width,o.depth)*.62
       if(tree){
         shade(o.x-o.height*.36,o.z+o.height*.28,r*1.15,r*.87,.18,true)
@@ -592,7 +641,7 @@ export function woodland(scene:Scene,world:ReturnType<typeof grove>){
         shade(o.x,o.z,Math.max(.7,o.width*.74),Math.max(.7,o.depth*.74),.24)
       }
     }
-    const base=RawTexture.CreateRGBATexture(pixels,160,160,scene,true,false,Texture.TRILINEAR_SAMPLINGMODE);base.anisotropicFilteringLevel=4;mat.albedoTexture=base;
+    const base=RawTexture.CreateRGBATexture(pixels,160,160,scene,true,false,Texture.TRILINEAR_SAMPLINGMODE);base.anisotropicFilteringLevel=4;base.gammaSpace=true;mat.albedoTexture=base;
     const landNormals:number[]=[];
     for(let j=0;j<=20;j++)for(let i=0;i<=20;i++){
       const x=X+i,z=Z+j,k=ground.pos.length/3;
@@ -605,7 +654,7 @@ export function woodland(scene:Scene,world:ReturnType<typeof grove>){
     }
     const inside=(x:number,z:number)=>x>=X&&x<X+20&&z>=Z&&z<Z+20;
     for(const o of world.props)if(inside(o.x,o.z)&&o.style!=='water'){
-      if(['mill','lodge','watch','rune','pine','oak','tower','pillar','cliff','wall','rock'].includes(o.style)){
+      if(['mill','lodge','watch','rune','pine','oak','tower','pillar','cliff','wall','rock','waystone','ruined-arch','relic-plinth'].includes(o.style)){
         const b=new Batch();prop(o,b);const tree=o.style==='oak'||o.style==='pine';const m=b.finish(scene,shared,o.style,tree);
         if(tree)wind(m,o.x,o.z,o.bottom,o.height);m.receiveShadows=true;
         treeMeshes.set(o,m);trees.push(o);meshes.push(m);
@@ -618,7 +667,7 @@ export function woodland(scene:Scene,world:ReturnType<typeof grove>){
     }
     for(let i=0;i<370;i++){
       const x=X+rand()*20,z=Z+rand()*20,y=world.ground(x,z);
-      if(!inland(x,z)||Math.abs(z-channel(x))<4.08)continue;
+      if(!inland(x,z)||Math.abs(z-channel(x))<4.08||solidFootprints.some(o=>Math.abs(x-o.x)<o.width/2+.1&&Math.abs(z-o.z)<o.depth/2+.1))continue;
       if(trail(x,z)<1.7){
         if(rand()<.25)decor.form(x,y-.04,z,.22+rand()*.34,.067,.21,0x876c53,.8,6);
         continue;
@@ -626,8 +675,8 @@ export function woodland(scene:Scene,world:ReturnType<typeof grove>){
       const flower=rand()<.14;
       for(let j=0;j<3;j++){
         const k=grass.pos.length/3,a=x+rand()*.25,b=z+rand()*.25,h=.14+rand()*.30,angle=rand()*6.283,dx=Math.cos(angle)*.058,dz=Math.sin(angle)*.058;
-        grass.point(a-dx,y-.025,b-dz,0x3d532f);grass.point(a+dz*.58,y+h*.55,b-dx*.58,0x718b47);
-        grass.point(a+dx,y-.025,b+dz,0x496337);grass.point(a+dz*2.4,y+h,b-dx*2.4,0x8ba55c);
+        grass.point(a-dx,y-.025,b-dz,0x3d532f,1,0,0,'leaf');grass.point(a+dz*.58,y+h*.55,b-dx*.58,0x718b47,1,0,.55,'leaf');
+        grass.point(a+dx,y-.025,b+dz,0x496337,1,1,0,'leaf');grass.point(a+dz*2.4,y+h,b-dx*2.4,0x8ba55c,1,.5,1,'leaf');
         grass.idx.push(k,k+1,k+2,k+1,k+3,k+2);
       }
       if(flower){grass.form(x,y,z,.025,.27,.025,0x537443,.7,4,.018,0);grass.form(x+.018,y+.24,z,.13,.08,.13,[0xd7bb59,0xe9e0c4,0xb092bf][i%3]!,.8,6)}

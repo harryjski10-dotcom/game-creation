@@ -15,6 +15,43 @@ export function terrainColour(x:number,z:number,height:number,pathDistance:numbe
  return col.map(v=>Math.round(v*detail))
 }
 
+// Surface art is deliberately world-aligned at eight texels/metre. Each
+// little tuft, fallen leaf, dirt clod or pebble occupies multiple texels, so
+// it is visible from the tactical camera without camouflage-sized blotches.
+const hash=(x:number,z:number,s=0)=>{
+ let n=(Math.imul(x,374761393)+Math.imul(z,668265263)+Math.imul(s+11,1442695041))>>>0
+ n=Math.imul(n^(n>>>13),1274126177);return ((n^(n>>>16))>>>0)/4294967295
+}
+export function terrainTexel(x:number,z:number,height:number,pathDistance:number,riverDistance:number,paving=0){
+ const base=terrainColour(x,z,height,pathDistance,riverDistance)
+ const u=Math.floor(x*8),v=Math.floor(z*8),gx=Math.floor(u/5),gz=Math.floor(v/5),
+   i=((u%5)+5)%5,j=((v%5)+5)%5,cell=hash(gx,gz),grain=hash(u,v,3)
+ const road=1-smooth(1.1,2.05,pathDistance),bank=1-smooth(4.0,5.0,riverDistance)
+ const local=1-smooth(5,12,height)
+ // Sparse hand-shaped pixel clusters, not per-pixel random colour speckle.
+ const shift=cell>.5?1:0,blade=(i===1+shift&&j>=1&&j<=3)||(i===2+shift&&j===1)||(i===shift&&j===2)
+ const tuft=cell>.36&&blade
+ const leaf=cell<.078&&((i===2&&j===2)||(i===3&&j===2)||(i===1&&j===3))
+ const pebble=cell>.68&&((i===2&&j===2)||(i===3&&j===2)||(i===2&&j===3))
+ const stoneRidge=smooth(5,10,height)
+ const tint=tuft?(j===3?-12:16):leaf?11:cell>.8?4:cell<.18?-4:0
+ const grass=tint*local+(pebble?13:grain*4-2)*stoneRidge
+ const rut=-8*Math.exp(-(((pathDistance-.81)/.11)**2))
+ const soil=(pebble?21:cell<.13&&i===2&&j>0&&j<4?-12:grain*5-2.5)+rut
+ const wet=pebble?18:cell<.38?-6:2
+ const mark=mix(mix(grass,soil,road),wet,bank)
+ const color=base.map((c,k)=>c+mark*(k===1?1:.78)+(leaf&&road<.2&&bank<.2?(k===0?17:k===2?-3:3):0))
+ if(paving>0){
+  // Staggered worn masonry cut into the ground texture, not an obstacle.
+  const row=Math.floor(z*2.2),bx=x*1.7+(row%2===0?.5:0),ix=Math.floor(bx)
+  const fx=bx-ix,fz=z*2.2-row,tone=hash(ix,row,7)
+  const edge=fx<.055+.045*tone||fz<.055+.048*tone
+  const stone=(edge?84+14*tone:119+20*tone+(pebble?10:0))
+  return mixRGB(color,[stone*.98,stone*.99,stone*.88],paving).map(v=>Math.round(Math.max(0,Math.min(255,v))))
+ }
+ return color.map(v=>Math.round(Math.max(0,Math.min(255,v))))
+}
+
 // Original tiled ground roughness/normal microstructure. Continuous phase at all
 // tile edges, so chunk boundaries never introduce a texture or lighting seam.
 export function terrainMicroPixels(size=64){

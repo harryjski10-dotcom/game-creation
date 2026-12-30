@@ -21,6 +21,7 @@ import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
 import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
+import { PointLight } from '@babylonjs/core/Lights/pointLight';
 import { createIronclad } from './ironclad';
 import '@babylonjs/core/Rendering/depthRendererSceneComponent';
 import '@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent';
@@ -34,6 +35,7 @@ import '@babylonjs/core/Rendering/outlineRenderer';
 import { createAtmosphere } from './atmosphere';
 import { createScattering } from './scattering';
 import { createGpuAtmosphere } from './gpu-atmosphere';
+import { createLoreVignette } from './lore-vignette';
 import {livingEnvironment} from './living';
 import type { Mode } from './graphics';
 import {Swarm} from '../gameplay/swarm';
@@ -78,6 +80,11 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
   shadow.usePoissonSampling=true;
   shadow.bias=.002;shadow.normalBias=.045;
   const world=grove(), forest=woodland(scene,world), atmosphere=createAtmosphere(scene,world),living=livingEnvironment(scene),scattering=createScattering(scene),gpuAtmosphere=createGpuAtmosphere(scene);
+  const lodges=world.props.filter(o=>o.style==='lodge')
+  // Reuse one nearby practical light instead of multiplying dynamic lights by
+  // the number of buildings. The warm fill reveals indoor material detail.
+  const hearth=new PointLight('Nearby lodge hearth',new Vector3(0,1.25,0),scene)
+  hearth.diffuse.set(1,.65,.32);hearth.range=8;hearth.intensity=.80;hearth.setEnabled(false)
   scene.fogMode=Scene.FOGMODE_LINEAR;
   scene.fogStart=27;scene.fogEnd=54;
   scene.fogColor=new Color3(.28,.36,.39);
@@ -95,6 +102,7 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
   arena.setKit(kitFor('Ironclad'));let reducedFX=false;
   const gates=new Gates(), drawGates=gateways(scene);
   const cinematic=new BossCinematic()
+  const lore=createLoreVignette(scene)
   const cinemaRim=new DirectionalLight('Cinematic rim',new Vector3(.76,-.38,-.44),scene);
   cinemaRim.diffuse=new Color3(.76,.87,1);cinemaRim.intensity=0;cinemaRim.setEnabled(false)
   const filmedPhase=new WeakMap<Boss,number>()
@@ -289,8 +297,8 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
       const priorMax=saved.boss.maxHp??(boss.kind==='sentinel'?500:1000)
       boss.restorePhase(saved.boss.phase,saved.boss.hp*boss.maxHp/priorMax)
     }
-    if(round.phase==='first'||round.phase==='second')populate()
-    if(showIntro&&!saved&&!sandbox)cinematic.start('intro',{...SPAWN},reducedFX)
+    if(showIntro&&!saved&&!sandbox&&!reducedFX)cinematic.start('intro',{...SPAWN},false)
+    else if(round.phase==='first'||round.phase==='second')populate()
     checkpoint(true)
   }
   function suspend(){
@@ -303,7 +311,7 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
     campaign,suspend,checkpoint,saves,get round(){return round},get result(){return lastResult},
     visualFixture(name:string){
       if(!sandbox)return false
-      const fixtures:Record<string,[number,number]>={bank:[0,-9],chapel:[0,19],meadow:[-41,35],lodge:[0,-108],interior:[0,-117.8],river:[18,channelForFixture(18)]}
+      const fixtures:Record<string,[number,number]>={bank:[0,-9],hamlet:[-19,-18.5],court:[0,45],eastwatch:[99,30.8],chapel:[0,19],meadow:[-41,35],lodge:[0,-108],interior:[0,-117.8],river:[18,channelForFixture(18)]}
       const point=fixtures[name];if(!point)return false
       round=undefined;lastResult=undefined;resetRun();gates.reset();relocate(valley,point[1])
       valley.position={x:point[0],y:world.floor(point[0],point[1]),z:point[1]};valley.previous={...valley.position}
@@ -337,6 +345,14 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
       if(kind==='sentinel'){round!.phase='sentinel';round!.ticks=18000;midway()}
       else{round!.phase='beast';round!.ticks=36000;gates.stage='arena';relocate(arena,-22);startBoss('beast',campaignBossHP.beast)}
       checkpoint(true);return true
+    },
+    devIntro(){
+      if(!sandbox)return false
+      campaign(false);clearSwarm();cinematic.start('intro',{...SPAWN},reducedFX);return true
+    },
+    devTransform(phase:number){
+      if(!sandbox||!boss||phase<2||phase>boss.phases)return false
+      boss.forcePhase(phase);filmedPhase.delete(boss);filmTransformation();return true
     },
     mapState(){return {position:{...movement.position},arena:gates.inside,floor:world.floor,opened:combat.magic.opened,used:exploration.used,crystals,boss}},
     healthMarkers(alpha:number){
@@ -575,6 +591,15 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
       placeCamera(bossScale*zoom*(lab?1+Math.min(.12,Math.hypot(movement.velocity.x,movement.velocity.z)*.007):1),dt);
       camera.maxZ=wideView?175:gates.inside?160:closeView?140:110;
       const shot=cinematic.sample;
+      const intro=shot?.kind==='intro',focus=intro?shot.target:p;
+      player.setEnabled(!intro||shot.cut>=3);
+      lore.render(shot,world.floor,cinematic.origin,boss?.phase??1)
+      const lodge=gates.inside?undefined:lodges.find(o=>Math.abs(focus.x-o.x)<o.width/2+1.8&&Math.abs(focus.z-o.z)<o.depth/2+1.8)
+      hearth.setEnabled(!!lodge)
+      if(lodge){
+       hearth.position.set(lodge.x,lodge.bottom+1.32,lodge.z-(lodge.facing??1)*(lodge.depth/2-1.4))
+       hearth.intensity=.70+(reducedFX?0:.08*Math.sin(combat.elapsed*7.3)+.04*Math.cos(combat.elapsed*12.3))
+      }
       const strength=shot?.blend??0,profile=graphicsProfiles[visualMode];
       cinemaRim.setEnabled(strength>0);cinemaRim.intensity=strength*(gates.inside?.83:.58);
       cinemaRim.diffuse=gates.inside?new Color3(.48,.82,.73):new Color3(.78,.88,1);
@@ -582,7 +607,7 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
       if(shadow.getShadowMap()?.getSize().width!==desiredShadow)shadow.getShadowMap()?.resize(desiredShadow)
 
       const baseFov=closeView?1.12:.88;camera.fov=shot?.blend ? baseFov+(shot.fov-baseFov)*shot.blend : baseFov
-      if(shot){const shotPosition=new Vector3(shot.position.x,shot.position.y,shot.position.z);
+      if(shot){camera.maxZ=Math.max(camera.maxZ,150);const shotPosition=new Vector3(shot.position.x,shot.position.y,shot.position.z);
         if(!gates.inside)shotPosition.y=Math.max(shotPosition.y,world.floor(shotPosition.x,shotPosition.z)+.62)
         camera.position.copyFrom(Vector3.Lerp(camera.position,shotPosition,shot.blend));camera.setTarget(Vector3.Lerp(camera.getTarget(),new Vector3(shot.target.x,shot.target.y,shot.target.z),shot.blend))}
       drawGates(gates,boss?.phase??1,crystals,reducedFX,boss?.time??0)
@@ -590,6 +615,8 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
       if(!gates.inside){sun.diffuse.set(1,visualMode==='Realistic'?.88:.92,visualMode==='Realistic'?.72:.80);ambient.diffuse.set(.83,.91,1)}
       if(wideView){scene.fogStart=66;scene.fogEnd=112}
       else {scene.fogStart=closeView?34:31;scene.fogEnd=closeView?78:64}
+      // Wider film-grade vista; gameplay cameras retain their established fog.
+      if(intro){scene.fogStart=42;scene.fogEnd=104}
       if(gates.inside){
         // Keep the combatants in front of the haze as the director pulls out.
         const depth=Math.max(0,camera.position.y-12)
@@ -600,8 +627,8 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
         const opacity=obstructsCamera(camera.position,{x:p.x,y:p.y+1.1,z:p.z},b)?.14:1;
         m.visibility+=(opacity-m.visibility)*blend;
       }
-      if(!gates.inside)forest.refresh(p.x,p.z,true);
-      sun.position.set(p.x+15,p.y+26,p.z-13);
+      if(!gates.inside)forest.refresh(focus.x,focus.z,true);
+      sun.position.set(focus.x+15,Math.max(0,focus.y)+26,focus.z-13);
       for(const [shape,mesh] of forest.treeMeshes){
         if(Math.abs(shape.x-p.x)>(wideView?38:closeView?22:12) || Math.abs(shape.z-p.z)>(wideView?43:27)){mesh.visibility=1;continue;}
         const o=(shape.style==='pine'||shape.style==='oak')?{...shape,width:shape.height*.58,depth:shape.height*.58}:shape;
@@ -612,24 +639,24 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
         // In close mode the swept camera boom already avoids solid obstructions.
         // In tactical views fade only when the object covers the actual player,
         // retaining the silhouette instead of making the entire building vanish.
-        const target=blocked?(closeView?.85:house?.34:.42):1;
+        const target=shot?1:blocked?(closeView?.85:house?.34:.42):1;
         mesh.visibility+=(target-mesh.visibility)*blend;
         if(mesh.visibility>.995)mesh.visibility=1;
       }
       // Bounded nearby shadow casters only, in addition to the characters.
-      shadowRefresh+=dt;if(shadowRefresh>.3||Math.hypot(p.x-shadowX,p.z-shadowZ)>3){shadowRefresh=0;shadowX=p.x;shadowZ=p.z;
-      const nextCasters=new Set([...forest.treeMeshes].filter(([o,m])=>m.isEnabled()&&m.visibility>.8&&Math.hypot(o.x-p.x,o.z-p.z)<18).sort((a,b)=>Math.hypot(a[0].x-p.x,a[0].z-p.z)-Math.hypot(b[0].x-p.x,b[0].z-p.z)).slice(0,graphicsProfiles[visualMode].shadowCasters).map(([,m])=>m))
+      shadowRefresh+=dt;if(shadowRefresh>.3||Math.hypot(focus.x-shadowX,focus.z-shadowZ)>3){shadowRefresh=0;shadowX=focus.x;shadowZ=focus.z;
+      const nextCasters=new Set([...forest.treeMeshes].filter(([o,m])=>m.isEnabled()&&m.visibility>.8&&Math.hypot(o.x-focus.x,o.z-focus.z)<18).sort((a,b)=>Math.hypot(a[0].x-focus.x,a[0].z-focus.z)-Math.hypot(b[0].x-focus.x,b[0].z-focus.z)).slice(0,graphicsProfiles[visualMode].shadowCasters).map(([,m])=>m))
       for(const m of landscapeCasters)if(!nextCasters.has(m)){shadow.removeShadowCaster(m);landscapeCasters.delete(m)}
       for(const m of nextCasters)if(!landscapeCasters.has(m)){shadow.addShadowCaster(m);landscapeCasters.add(m)}}
-      if(!gates.inside)forest.animate(dt,combat.magic.opened,reducedFX,p.x,p.z,closeView);
+      if(!gates.inside)forest.animate(dt,combat.magic.opened,reducedFX,focus.x,focus.z,closeView||!!shot);
       const depth=gates.inside?0:waterDepth(world.floor,p.x,p.z),speed=Math.hypot(movement.velocity.x,movement.velocity.z),count=swarm?.actors.length??fixtureCrowd;
       const nearTorch=!gates.inside?forest.nearestTorch(p.x,p.z):undefined;
       const shotOrigin=shot?cinematic.origin:undefined
-      const gpu=gpuAtmosphere.render(p.x,p.y,p.z,visualMode,count,reducedFX,gates.inside,shotOrigin??nearTorch,depth>.05&&speed>.65,!!shot)
+      const gpu=gpuAtmosphere.render(focus.x,focus.y,focus.z,visualMode,count,reducedFX,gates.inside,(intro?focus:shotOrigin)??nearTorch,!intro&&depth>.05&&speed>.65,!!shot)
       scattering.render(gates.inside,shot?.blend??0,boss?.phase??1)
       living.render(p,depth,speed,dt,reducedFX,gates.inside,gpu);
       if(swarm)swarmView?.render(swarm,alpha,dt,p.x,p.z);
-      atmosphere.render(p.x,p.z,dt,count,gates.inside,gpu,shotOrigin);
+      atmosphere.render(focus.x,focus.z,dt,count,gates.inside,gpu,intro?focus:shotOrigin);
       drawMagic(combat.magic,combat.elapsed,!lab&&(!gates.inside||bossTrial||!!round),p,reducedFX,offset())
       drawDrops(combat.run,!!swarm||!!round,reducedFX?0:combat.elapsed);
       effects.render(combat,gates.inside?()=>0:world.floor,offset());

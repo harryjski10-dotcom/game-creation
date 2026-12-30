@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {grove,sites,radius,bridges,channel,clearings,discoveries,inland,placeName,trail} from '../src/gameplay/eldergrove.ts';
+import {grove,sites,radius,bridges,channel,clearings,discoveries,inland,placeName,trail,districts,relicSite} from '../src/gameplay/eldergrove.ts';
 import {Movement,HEAVY} from '../src/gameplay/movement.ts';
 const world=grove();
 test('same seed reproduces terrain and props, alternate seed changes terrain',()=>{
@@ -33,7 +33,7 @@ test('flood fill from spawn reaches every landmark approach with player clearanc
    map[key(a,b)]=2;queue.push([a,b]);
  }
  for(const [x,z] of queue)assert.ok(inland(x,z),'mountain boundary leaked');
- for(const s of [...sites,...clearings,...discoveries])assert.equal(map[key(s.x,s.z-2)],2,JSON.stringify(s));
+ for(const s of [...sites,...clearings,...discoveries,...districts])assert.equal(map[key(s.x,s.z-2)],2,JSON.stringify(s));
 });
 test('the chapel has a traversable north exit',()=>{
  const m=new Movement(HEAVY,world.colliders,radius,world.floor);
@@ -83,3 +83,16 @@ test('north road and side crossings rest on the same deck as the player',()=>{
    assert.ok(trail(b,channel(b)+z)<1.5);
  }
 });
+
+test('authored districts connect to roads; visible new buildings, paving and open arches have correct collision',()=>{
+ assert.equal(world.props.filter(p=>p.style==='lodge').length,6)
+ assert.equal(world.props.filter(p=>p.style==='ruined-arch').length,3)
+ assert.equal(world.props.filter(p=>p.style==='paving').length,5)
+ assert.ok(world.props.some(p=>p.style==='relic-plinth'&&p.x===relicSite.x&&p.z===relicSite.z))
+ for(const d of districts)assert.ok(trail(d.x,d.z)<1.5)
+ for(const p of world.props.filter(p=>p.style==='ruined-arch')){
+  assert.equal(world.colliders.filter(o=>o.style==='ruined-arch'&&Math.abs(o.x-p.x)<p.width/2&&o.z===p.z).length,2)
+  assert.ok(!world.colliders.some(o=>o.style==='ruined-arch'&&o.x===p.x&&o.z===p.z))
+ }
+ assert.ok(!world.colliders.some(o=>o.style==='paving'))
+})

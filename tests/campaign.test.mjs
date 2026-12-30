@@ -52,7 +52,7 @@ test('normal campaign, suspended checkpoint, Sentinel, rest, gate, Beast and fir
  try{
   const g=createMovementScene(engine),c=g.combat
   const tick=(n,z=0)=>{while(n--){if(c.paused)c.choose(0);g.update(1/60,{x:0,z,jump:false,dash:false,sprint:false})}}
-  g.campaign(false,'balanced',true);assert.equal(g.cinematic.kind,'intro');const arrival={...g.movement.position};tick(120,1);assert.deepEqual(g.movement.position,arrival);assert.equal(g.round.ticks,0);g.skipCinematic();assert.equal(g.devReward('chest'),false);assert.equal(g.devResult('clear'),false);tick(20);g.render(1,1/60);assert.equal(g.round.wave,1);assert.ok(g.swarmCount<=3);assert.equal(g.healthMarkers(1)[0].name,'Ironclad')
+  g.campaign(false,'balanced',true);assert.equal(g.cinematic.kind,'intro');assert.equal(g.swarmCount,0);const arrival={...g.movement.position};tick(120,1);assert.deepEqual(g.movement.position,arrival);assert.equal(g.round.ticks,0);g.skipCinematic();assert.equal(g.devReward('chest'),false);assert.equal(g.devResult('clear'),false);tick(20);g.render(1,1/60);assert.equal(g.round.wave,1);assert.ok(g.swarmCount<=3);assert.equal(g.healthMarkers(1)[0].name,'Ironclad')
   c.run.coins=7;g.suspend();assert.equal(c.run.coins,0)
   g.campaign(true);assert.equal(c.run.coins,7);assert.equal(g.round.ticks,0)
   // Real first-wave play: allow foes to approach the automatic blade, using shield as available.

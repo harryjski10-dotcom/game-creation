@@ -8,18 +8,27 @@ type Rail=[until:number,from:Key,to:Key]
 type Shot={title:string,subtitle:string,rails:Rail[],captions?:readonly [string,string][]}
 const shots:Record<ShotKind,Shot>={
  intro:{title:'Eldergrove',subtitle:'Realm I · The Ashen Seal',rails:[
-  [7.5,[-18,14,-20,0,2,9,.90],[-12,10,-15,0,1.8,10,.86]],
-  [14.5,[9,5,-2,0,1.3,11,.89],[7,3,1,0,1.4,12,.77]],
-  [22,[2.4,1.75,-5.2,0,1,0,.78],[1.35,1.52,-4.7,0,1.1,0,.71]],
+  // Relative to the established South Bank spawn: this is an actual realm
+  // tour, not four alternate zooms on the spawn.
+  [6,[-33,19,-23,-16,1.6,-3,.93],[-24,13,-17,-16,2,-3,.85]],
+  [12,[10,8,25,0,2.5,40,.85],[7.5,4.8,30,0,3.6,40,.74]],
+  [19,[-8.5,2.8,-6,-3.7,1.1,-1.8,.76],[-6.7,1.6,-4.3,-3.7,1.25,-1.8,.66]],
+  [25,[4,2.6,-6,0,1.1,0,.72],[2.0,1.9,-5.25,0,1.22,0,.67]],
   [30,[-8,6,-12,0,1,0,.89],[0,10,-15,0,1.1,0,.88]]],
-  captions:[['Eldergrove','Once, the Worldheart sustained six realms.'],['A broken kingdom','Corruption spreads through the ancient rune network.'],['The Ashen Seal','The relic remembers the power of ancient champions.'],['Ironclad','Awaken. Recover the first fragment.']]},
+  captions:[
+   ['Eldergrove','Six provinces once flourished beneath the Worldheart.'],
+   ['The broken seal','An ancient god stirs. Corruption travels through the Primordial Runes.'],
+   ['The Ashen Seal','An adventurer finds the broken relic. It remembers the forms of ancient champions.'],
+   ['Ironclad','The first champion awakens. His power is now yours.'],
+   ['Realm I · Eldergrove','Recover the Verdant fragment from the corrupted guardian.']]},
  'sentinel-transform':{title:'Rootbound Sentinel',subtitle:'Phase II · The forest awakens',rails:[
   [1.3,[-5,3,-9,0,2,0,.86],[-3,2.8,-8,0,2.8,0,.80]],
-  [3.35,[3.5,1.9,-5.5,0,3.2,0,.79],[3,3.2,-6.2,0,3.5,0,.74]],
-  [5,[-7,4,-11,0,3.7,0,.9],[-5,4.5,-12,0,3.5,0,.88]]]},
+  [3.35,[4.5,2.4,-8,0,4.8,0,.89],[4,4.6,-9.5,0,5.3,0,.85]],
+  [5,[-7,4,-11,0,3.7,0,.9],[-5,4.5,-12,0,3.5,0,.88]]],
+  captions:[['',''],['',''],['Rootbound Sentinel','Phase II · Roots and fury']]},
  'beast-transform':{title:'Ancient Forest Beast',subtitle:'The guardian evolves',rails:[
   [1.25,[-13,3.5,-16,0,4,-1,.88],[-10,3,-14,0,4.6,-1,.82]],
-  [3.25,[7,2.8,-10,0,5,0,.74],[6,5.5,-13,0,6,0,.70]],
+  [3.25,[9,4.4,-15,0,6.7,0,.82],[7,6.5,-18,0,7.2,0,.79]],
   [5,[-12,4,-18,0,5.2,0,.93],[-7,6,-20,0,5,0,.89]]]},
  completion:{title:'Eldergrove cleared',subtitle:'The Verdant fragment · The passage restored',rails:[
   [1.5,[-4,2,-7,0,1.2,0,.78],[-3,2.8,-8,0,2.2,0,.82]],
@@ -68,6 +77,6 @@ export class BossCinematic{
   const world=(p:Point)=>({x:p.x+this.origin.x,y:p.y+this.origin.y,z:p.z+this.origin.z})
   const caption=s.captions?.[cut]
   const phaseCaption=this.kind==='beast-transform'?'Phase '+(this.phase===3?'III · Ancient ascension':'II · The guardian evolves'):s.subtitle
-  return {position:world(local),target:world(target),blend,cut,fov:a[6]+(b[6]-a[6])*t,title:caption?.[0]??(reveal?s.title:""),subtitle:caption?.[1]??(reveal?phaseCaption:"")}
+  return {kind:this.kind,elapsed:this.elapsed,cutProgress:(this.elapsed-start)/(until-start),position:world(local),target:world(target),blend,cut,fov:a[6]+(b[6]-a[6])*t,title:caption?.[0]??(reveal?s.title:""),subtitle:caption?.[1]??(reveal?phaseCaption:"")}
  }
 }

@@ -1,4 +1,4 @@
-import {inland,trail,sites,channel,bridges} from '../gameplay/eldergrove'
+import {inland,trail,sites,channel,bridges,districts} from '../gameplay/eldergrove'
 import {arenaRadius} from '../gameplay/gates'
 import {crystalSites} from '../gameplay/boss'
 import type {createMovementScene} from '../rendering/movement-scene'
@@ -25,6 +25,12 @@ export function drawRealmMap(canvas:HTMLCanvasElement,state:MapState){
  }
  if(state.arena){crystalSites.forEach((p,i)=>mark(p.x,p.z,'#88d6b7',undefined,state.crystals.has(i)));if(state.boss&&!state.boss.finished)mark(state.boss.p.x,state.boss.p.z,'#df7566','Beast')}
  else {
+  // Landmark names, not invented objectives or new reward icons.
+  for(const d of districts){
+   const [a,b]=point(d.x,d.z);ctx.save();ctx.fillStyle='#b6c2ae';ctx.strokeStyle='#10151b';ctx.lineWidth=3
+   ctx.font='italic 10px Georgia';ctx.textAlign=a>n*.74?'right':'center'
+   ctx.strokeText(d.name,a,b-8);ctx.fillText(d.name,a,b-8);ctx.restore()
+  }
   const counts:Record<string,number>={}
   for(const site of sites){const i=counts[site.type]??0;counts[site.type]=i+1;mark(site.x,site.z,colors[site.type]??'#e0d9c8',site.type==='gate'?'North Gate':site.type==='chapel'?'Chapel':undefined,site.type==='chest'?state.opened.has(i):state.used.has(site.type+':'+i))}
  }

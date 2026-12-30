@@ -16,6 +16,7 @@ scene.world.color=(.26,.33,.38);scene.view_settings.view_transform='Standard'
 scene.render.image_settings.file_format='PNG';scene.render.film_transparent=False
 materials={}
 for name,g in data['groups'].items():
+ kind=g.get('type',name)
  vertices=list(zip(g['position'][::3],g['position'][1::3],g['position'][2::3]))
  faces=list(zip(g['indices'][::3],g['indices'][1::3],g['indices'][2::3]))
  mesh=bpy.data.meshes.new(name);mesh.from_pydata(vertices,[],faces);mesh.update()
@@ -24,16 +25,23 @@ for name,g in data['groups'].items():
  colors.data.foreach_set('color',g['colour'])
  mat=bpy.data.materials.new(name);mat.use_nodes=True;nt=mat.node_tree;nodes=nt.nodes;links=nt.links
  principled=nodes.get('Principled BSDF');vertex=nodes.new('ShaderNodeVertexColor');vertex.layer_name='AshColour'
- links.new(vertex.outputs['Color'],principled.inputs['Base Color'])
- principled.inputs['Metallic'].default_value=.68 if name=='metal' else .07 if name=='river' else .0
- principled.inputs['Roughness'].default_value=.35 if name=='metal' else .21 if name=='river' else .85
- noise=nodes.new('ShaderNodeTexNoise');noise.inputs['Scale'].default_value=65 if name=='terrain' else 21
+ if name in data.get('textures',{}):
+  info=data['textures'][name];layer=mesh.uv_layers.new(name='Game UV')
+  texcoords=list(zip(g['uv'][::2],g['uv'][1::2]))
+  layer.data.foreach_set('uv',[v for loop in mesh.loops for v in texcoords[loop.vertex_index]])
+  tex=nodes.new('ShaderNodeTexImage');tex.image=bpy.data.images.load(os.path.join(root,info['filename']));tex.interpolation='Closest'
+  multiply=nodes.new('ShaderNodeMixRGB');multiply.blend_type='MULTIPLY';multiply.inputs[0].default_value=1
+  links.new(vertex.outputs['Color'],multiply.inputs[1]);links.new(tex.outputs['Color'],multiply.inputs[2]);links.new(multiply.outputs['Color'],principled.inputs['Base Color'])
+ else:links.new(vertex.outputs['Color'],principled.inputs['Base Color'])
+ principled.inputs['Metallic'].default_value=.68 if kind=='metal' else .07 if kind=='river' else .0
+ principled.inputs['Roughness'].default_value=.35 if kind=='metal' else .21 if kind=='river' else .85
+ noise=nodes.new('ShaderNodeTexNoise');noise.inputs['Scale'].default_value=65 if kind=='terrain' else 21
  noise.inputs['Detail'].default_value=3
  bump=nodes.new('ShaderNodeBump');bump.inputs['Strength'].default_value=.0;bump.inputs['Distance'].default_value=.07
  links.new(noise.outputs['Fac'],bump.inputs['Height']);links.new(bump.outputs['Normal'],principled.inputs['Normal'])
  obj.data.materials.append(mat);materials[name]=(principled,bump)
  # Keep architectural facets and slope shading; only soil/water use interpolated normals.
- if name in ('terrain','river'):
+ if kind in ('terrain','river'):
   for p in mesh.polygons:p.use_smooth=True
  del vertices,faces
 sun_data=bpy.data.lights.new('Sun','SUN');sun=bpy.data.objects.new('Sun',sun_data);scene.collection.objects.link(sun)

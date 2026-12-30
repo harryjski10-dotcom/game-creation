@@ -153,7 +153,7 @@ export function campaignMenu(game:Game,resume:()=>void,clear:()=>void,prefs:Pref
  const dev=document.createElement('aside')
  if(sandbox){
   app.classList.add('hud-trial');dev.id='hud-dev-controls'
-  dev.innerHTML='<strong>HUD sandbox</strong><small>No campaign saves</small><label>Wave <select aria-label="Test wave">'+Array.from({length:40},(_,i)=>'<option>'+String(i+1)+'</option>').join('')+'</select></label><button data-test="wave">Start wave</button><button data-test="sentinel">Spawn Sentinel</button><button data-test="beast">Spawn Beast</button><details><summary>UI tests</summary><button data-test="upgrade">Upgrade reward</button><button data-test="chest">Chest reveal</button><button data-test="defeat">Defeat results</button><button data-test="clear">Victory results</button></details><label><input type="checkbox"> Invincible</label>'
+  dev.innerHTML='<strong>HUD sandbox</strong><small>No campaign saves</small><label>Wave <select aria-label="Test wave">'+Array.from({length:40},(_,i)=>'<option>'+String(i+1)+'</option>').join('')+'</select></label><button data-test="wave">Start wave</button><button data-test="sentinel">Spawn Sentinel</button><button data-test="beast">Spawn Beast</button><details><summary>Cinematics</summary><button data-test="intro">Realm introduction</button><button data-test="phase2">Preview phase II</button><button data-test="phase3">Preview phase III</button></details><details><summary>UI tests</summary><button data-test="upgrade">Upgrade reward</button><button data-test="chest">Chest reveal</button><button data-test="defeat">Defeat results</button><button data-test="clear">Victory results</button></details><label><input type="checkbox"> Invincible</label>'
   app.append(dev)
   const inv=dev.querySelector('input')!
   inv.onchange=()=>{c.invincible=inv.checked;resume()}
@@ -161,6 +161,8 @@ export function campaignMenu(game:Game,resume:()=>void,clear:()=>void,prefs:Pref
    if(pause.open||map.open||panel.open||c.paused)return
    const action=button.dataset.test
    if(action==='wave')game.devWave(Number(dev.querySelector('select')!.value))
+   else if(action==='intro')game.devIntro()
+   else if(action==='phase2'||action==='phase3')game.devTransform(action==='phase2'?2:3)
    else if(action==='upgrade'||action==='chest')game.devReward(action)
    else if(action==='defeat'||action==='clear')game.devResult(action)
    else game.devBoss(action==='sentinel'?'sentinel':'beast')

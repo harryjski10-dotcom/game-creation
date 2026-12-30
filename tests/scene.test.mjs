@@ -259,7 +259,7 @@ test('HUD sandbox selects real campaign waves and bosses without touching campai
  try{
   const {createMovementScene}=await host.ssrLoadModule('/src/rendering/movement-scene.ts')
   const g=createMovementScene(engine,false,false,true)
-  assert.ok(g.devWave(7));assert.equal(g.round.wave,7);assert.equal(g.round.phase,'first')
+  assert.ok(g.devIntro());g.skipCinematic();assert.ok(g.devWave(7));assert.equal(g.round.wave,7);assert.equal(g.round.phase,'first')
   assert.equal(g.round.total,10);assert.ok(g.swarmActive);assert.ok(g.mapState().position)
   assert.ok(g.devReward('upgrade'));assert.equal(g.combat.run.level,3);g.combat.choose(0)
   assert.ok(g.devReward('chest'));assert.ok(g.combat.magic.offers.length>0);g.combat.choose(0)

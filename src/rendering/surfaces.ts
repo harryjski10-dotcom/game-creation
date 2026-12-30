@@ -40,30 +40,33 @@ export function surfacePixels(){
   if(t===0||t===7){
    const scratch=(u+Math.floor(y/3)*5)%19===0&&y%11<6
    const chip=n<.03&&p>.64
-   shade=(scratch?.79:chip?.68:.89+.09*p)+.025*n
+   shade=(scratch?.65:chip?.57:.78+.20*p)+.045*n
    rough=(t===0?.51:.48)+(scratch?.16:chip?.20:0)+.08*p
    metal=t===0?.78:.69;relief=scratch?.36:chip?.31:.51
   }else if(t===1){
-   const grain=(u+Math.floor(1.6*Math.sin(y*.32))+Math.floor(p*2))%7
+   const grain=(u+Math.floor(1.9*Math.sin(y*.29))+Math.floor(p*2))%7
    relief=grain===0?.18:grain===1?.39:.72
-   shade=(grain===0?.61:grain===1?.78:.88)+.09*p
+   shade=(grain===0?.45:grain===1?.66:grain===2?.80:.89)+.10*p
    rough=.89;ao=grain===0?.76:1
   }else if(t===2){
    const warp=(u+y)%5===0,weft=(u-y+32)%7===0
-   shade=(warp?.75:weft?.82:.93)+.04*p;relief=warp?.34:weft?.43:.57;rough=.91
+   shade=(warp?.56:weft?.72:.91)+.08*p;relief=warp?.28:weft?.40:.62;rough=.91
   }else if(t===3){
-   shade=.82+.12*p+.045*n;relief=.42+.22*p;rough=.77
+   shade=.72+.20*p+.07*n;relief=.42+.22*p;rough=.77
   }else if(t===4){
-   const crack=(u+Math.floor(y/4)*3)%17===0&&y%13<8
-   shade=crack?.68:.82+.14*p+.035*n;relief=crack?.24:.44+.35*p;rough=.91;ao=crack?.78:1
+   const fissure=(u+Math.floor(y/4)*3+Math.round(2*Math.sin(y*.3)))%17===0&&y%13<11
+   const ledge=(y+Math.round(2*Math.sin(u*.31)))%11===0&&u%13>2
+   shade=fissure?.49:ledge?.63:.74+.22*p+.045*n;relief=fissure?.20:ledge?.33:.44+.35*p;rough=.91;ao=fissure?.77:1
   }else if(t===5){
    // Layered leaf clusters, three deliberate value bands and short veins.
    const l=Math.sin(u*.63+y*.18)+Math.cos(y*.69-u*.26)+.75*p
-   shade=l>1.05?.99:l<-.38?.71:.86
+   const vein=(u+2*y)%11===0&&y%5<3
+   shade=vein?.95:l>1.05?1:l<-.38?.52:.76
    relief=l>1.05?.74:l<-.38?.27:.53;rough=.90;ao=l<-.38?.84:1
   }else{
    const scratch=(u+Math.floor(y/4)*2)%11===0&&p<.41
-   shade=scratch?.66:.84+.12*p;relief=scratch?.28:.46+.26*p;rough=.87
+   const seam=y%9===0||((u+Math.floor(y/9)*6)%15===0&&y%9<7)
+   shade=seam?.49:scratch?.63:.77+.19*p;relief=seam?.23:scratch?.28:.46+.26*p;rough=.87
   }
   const i=y*width+x,k=i*4
   height[i]=relief
@@ -85,7 +88,13 @@ export function detailedSurfacePixels(scale=4){
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
   const tile=Math.floor(x/(32*scale)),u=x/scale-tile*32,v=y/scale,i=Math.floor(u),j=Math.floor(v),a=u-i,b=v-j
   const x0=tile*32+i,x1=tile*32+Math.min(31,i+1),y1=Math.min(31,j+1)
-  const uv=(map:Uint8Array,ch:number)=>((1-a)*map[(j*base.width+x0)*4+ch]!+a*map[(j*base.width+x1)*4+ch]!)*(1-b)+((1-a)*map[(y1*base.width+x0)*4+ch]!+a*map[(y1*base.width+x1)*4+ch]!)*b
+  const uv=(map:Uint8Array,ch:number)=>{
+   const hard=map[(j*base.width+x0)*4+ch]!
+   const filtered=((1-a)*hard+a*map[(j*base.width+x1)*4+ch]!)*(1-b)+((1-a)*map[(y1*base.width+x0)*4+ch]!+a*map[(y1*base.width+x1)*4+ch]!)*b
+   // Keep authored pixel motifs in every mode; smoothly blend only the
+   // microstructure in high-res modes. Retro is distinctly crisp.
+   return scale<=2?hard:hard*.68+filtered*.32
+  }
   // Different coherent, material-specific signals, rather than a universal noise wash.
   // Macro surface markings are present even in the lowest-resolution atlas.
   const k=(y*w+x)*4

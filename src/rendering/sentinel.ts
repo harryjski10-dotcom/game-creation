@@ -297,8 +297,11 @@ export function sentinel(scene:Scene){
    cast=envelope(t,.02,.32,.7,.98);armRaise=wind*.82;twist=.16*Math.sin(time*7)*cast
    lean-=.27*cast;hipHeight+=.14*cast;grip=.9*cast;headPitch=.13+.22*cast
   }else if(move==='transform'){
-   armRaise=envelope(t,.02,.39,.6,.98);cast=armRaise
-   hipHeight+=.15*armRaise;lean-=.43*armRaise;headPitch=.23*armRaise;twist=.09*Math.sin(time*10)*armRaise;grip=.7
+   // Coil, rise, evolve above the ground, then land and recover. The actor
+   // stays in its authoritative position and cannot attack during the film.
+   const coil=envelope(t,.0,.16,.22,.31),air=t>=.28&&t<=.68?Math.sin(Math.PI*(t-.28)/.40):0,land=envelope(t,.63,.73,.8,1)
+   armRaise=envelope(t,.10,.39,.62,.98);cast=armRaise;lift=2.45*air;leap=air
+   hipHeight+=.15*armRaise-.65*coil-.53*land;lean-=.43*armRaise-.5*coil-.35*land;headPitch=.23*armRaise-.14*land;twist=.09*Math.sin(time*10)*armRaise;grip=.7
   }else if(move==='emerge'){
    const rise=ramp(t,.09,.85);down=1-rise;slam=envelope(t,.01,.17,.5,.82)*.7
    hipHeight-=.77*down;lean+=.75*down;headPitch-=.3*down;grip=.25+.47*down;lift=-5.4*down
