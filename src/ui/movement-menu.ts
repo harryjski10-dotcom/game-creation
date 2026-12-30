@@ -15,7 +15,7 @@ export function movementMenu(game:ReturnType<typeof createMovementScene>,canvas:
  <div class="lab-buttons"><button id="reposition">Return · R</button><button id="restore">Defaults</button></div>
  <details><summary>Mechanics</summary><div id="mechanics"></div></details>
  <details><summary>Fine tuning</summary><div id="sliders"></div></details>
- <p id="move-hint"></p>`
+ <p id="move-hint"></p><a id="fight-preset">Test preset + mechanics in combat ↗</a>`
  document.querySelector('#app')!.append(panel)
  const select=panel.querySelector<HTMLSelectElement>('#preset')!,station=panel.querySelector<HTMLSelectElement>('#station')!
  for(const k of Object.keys(presets))select.add(new Option(k,k))
@@ -29,11 +29,14 @@ export function movementMenu(game:ReturnType<typeof createMovementScene>,canvas:
   const kit=game.movement.traversal!.kit,f=kit.features
   const list=panel.querySelector('#mechanics')!,sliders=panel.querySelector('#sliders')!
   list.replaceChildren();sliders.replaceChildren()
-  const hints=()=>{panel.querySelector('#move-hint')!.textContent=[
-   f.slide?'Hold X to slide.':'',f.drift?'Hold X and steer to drift.':'',f.double?'Tap Space again in the air.':'',
-   f.cling||f.kick?'Jump against a wall and hold towards it. Tap Space to kick away.':'',
+  const hints=()=>{
+   const moves=(Object.keys(flags) as (keyof Mechanics)[]).filter(key=>f[key])
+   panel.querySelector<HTMLAnchorElement>('#fight-preset')!.href='?test=combat&kit='+encodeURIComponent(select.value)+'&moves='+moves.join(',')
+   panel.querySelector('#move-hint')!.textContent=[
+   f.slide?'Hold X to slide.':'',f.drift?'At speed, hold X and turn, then release for boost.':'',f.double?'Tap Space again in the air.':'',
+   f.wallRun?'Jump alongside a wall with W + A or D.':'',f.kick?'Space at wall to kick off.':'',f.smash?'Jump then Q to smash.':'',
    f.bounce?'Hold X to stop bouncing.':'',f.float||f.lift?'Hold Space in the air.':'',
-   f.ice?'Release movement to coast.':'',f.roll?'Press E to roll.':''
+   f.ice?'Release movement to coast.':'',f.roll?'V rolls.':'',f.dash?'E dashes.':''
   ].filter(Boolean).join(' ')||'Try sprinting and jumping across the steps.'}
   for(const key of Object.keys(flags) as (keyof Mechanics)[]){
    const label=document.createElement('label'),box=document.createElement('input')

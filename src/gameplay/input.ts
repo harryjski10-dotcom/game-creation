@@ -1,5 +1,5 @@
 import type { Intent } from './movement.ts';
-const usable = new Set(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ShiftLeft','ShiftRight','Space','KeyE','KeyR','KeyQ','KeyF','KeyX']);
+const usable = new Set(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ShiftLeft','ShiftRight','Space','KeyE','KeyR','KeyQ','KeyF','KeyX','KeyV']);
 export class KeyboardInput {
   private held=new Set<string>();
   private pressed=new Set<string>();
@@ -28,7 +28,7 @@ export class KeyboardInput {
     const intent={
       x:Number(has('KeyD','ArrowRight'))-Number(has('KeyA','ArrowLeft')),
       z:Number(has('KeyW','ArrowUp'))-Number(has('KeyS','ArrowDown')),
-      ...(has('KeyX')?{slide:true}:{}),...(has('Space')?{heldJump:true}:{}),
+      ...(this.pressed.has('KeyV')?{roll:true}:{}),...(has('KeyX')||this.pressed.has('KeyX')?{slide:true}:{}),...(has('Space')?{heldJump:true}:{}),
       sprint:has('ShiftLeft','ShiftRight'),jump:this.pressed.has('Space'),dash:this.pressed.has('KeyE'),reset:this.pressed.has('KeyR'),ability:this.pressed.has('KeyQ'),attack:this.pointer||has('KeyF')||this.pressed.has('KeyF')||this.pressed.has('MouseAttack'),
     };
     this.pressed.clear();return intent;

@@ -7,9 +7,9 @@ export const presets={
  'Momentum':makeKit(BALANCED,['slide','slope'],{acceleration:19,braking:5,sprintSpeed:14}),
  'Tumbler':makeKit(BALANCED,['roll'],{dashDuration:.34,dashSpeed:11}),
  'Acrobat':makeKit(LIGHT,['double','roll'],{dashDuration:.28,dashSpeed:14}),
- 'Wall runner':makeKit(LIGHT,['kick','cling']),
+ 'Wall runner':makeKit(LIGHT,['kick','cling','wallRun']),
  'Rune board':makeKit(BALANCED,['board','drift','slope'],{speed:11,sprintSpeed:16,braking:6,acceleration:24,turnRate:6}),
- 'Juggernaut':makeKit(HEAVY,['impact'],{speed:5,jumpSpeed:10,acceleration:22}),
+ 'Juggernaut':makeKit(HEAVY,['impact','smash'],{speed:5,jumpSpeed:10,acceleration:22}),
  'Swiftstep':makeKit(LIGHT,['double'],{dashCooldown:.55}),
  'Springfoot':makeKit(LIGHT,['bounce','double']),
  'Sky dancer':makeKit(LIGHT,['float','double'],{airControl:.94}),
@@ -19,7 +19,7 @@ export const presets={
 export type Preset=keyof typeof presets
 export function kitFor(name:Preset){const k=presets[name];return {features:{...k.features},profile:{...k.profile}}}
 export const course:Box[]=[
- [-2,0,1,8,5],[2,0,1,8,5],[5,-4,2,2,.8],[5,0,2,2,1.6],[5,4,2,2,2.4],[5,8,2,2,3.2],
+ [-2,2,1,16,5],[2,2,1,16,5],[5,-4,2,2,.8],[5,0,2,2,1.6],[5,4,2,2,2.4],[5,8,2,2,3.2],
  [-6,7,1,1,1.8],[-10,4,1,1,1.8]
 ].map(([x,z,width,depth,height])=>({x:48+x!,z:-62+z!,width:width!,depth:depth!,height:height!,bottom:0,kind:'ruin'}))
 export function bank(x:number,z:number){

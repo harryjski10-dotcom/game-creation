@@ -71,8 +71,9 @@ export function createMovementScene(engine: Engine,lab=false) {
   const nearby:Box[]=[];
   const valley=new Movement(HEAVY,nearby,radius,lab?(x,z)=>Math.max(world.floor(x,z),bank(x,z)):world.floor);
   const obstacles=lab?drawCourse(scene):[];
-  if(lab)valley.setKit(kitFor('Ironclad'));
+  valley.setKit(kitFor('Ironclad'));
   const arena=new Movement(HEAVY,[],arenaRadius);
+  arena.setKit(kitFor('Ironclad'));let reducedFX=false;
   const gates=new Gates(), drawGates=gateways(scene);
   const combat=new Combat(),effects=combatView(scene);
   let stress=false,combatYaw=0;
@@ -136,7 +137,7 @@ export function createMovementScene(engine: Engine,lab=false) {
     scene,gates,combat,get movement(){return movement;},toggleSwarm,
     startRun(){gates.reset();relocate(valley,SPAWN.z);startSwarm(18);},
     get worldOffset(){return offset();},
-    setVisualMode(mode:Mode,reduced=false){atmosphere.configure(mode,reduced);effects.configure(reduced);},
+    setVisualMode(mode:Mode,reduced=false){reducedFX=reduced;atmosphere.configure(mode,reduced);effects.configure(reduced);},
     fullHorde(){ // Explicit review control: relocate to the existing open combat clearing.
       if(gates.inside||gates.stage!=='sealed')return;
       relocate(valley,-62);
@@ -167,6 +168,8 @@ export function createMovementScene(engine: Engine,lab=false) {
       if(lab){
         if(input.reset)goTo(station)
         else {refreshColliders();movement.update(dt,input)}
+        if(input.reset)combat.reset()
+        else combat.step(dt,movement,{...input,attack:false,ability:false})
         rig.update(movement,dt,input.reset)
         return
       }
@@ -230,7 +233,7 @@ export function createMovementScene(engine: Engine,lab=false) {
       if(swarm)swarmView?.render(swarm,alpha,dt,p.x,p.z);
       atmosphere.render(p.x,p.z,dt,swarm?.actors.length??fixtureCrowd,gates.inside);
       effects.render(combat,gates.inside?()=>0:world.floor,offset());
-      scene.render();
+      rig.trails(movement,reducedFX);scene.render();
     },
   };
 }

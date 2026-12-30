@@ -6,6 +6,8 @@ import { Engine } from '@babylonjs/core/Engines/engine';
 import { Vector3, Matrix } from '@babylonjs/core/Maths/math.vector';
 import { FixedStepClock } from '../core/fixed-step';
 import { RuntimeLifecycle } from '../core/lifecycle';
+import {kitFor,presets,type Preset} from '../gameplay/movement-lab'
+import {flags,type Mechanics} from '../gameplay/traversal'
 import { createMovementScene } from './movement-scene';
 import { KeyboardInput } from '../gameplay/input';
 import { MAX_HP } from '../gameplay/combat-data';
@@ -55,6 +57,14 @@ export class GameRuntime {
     this.engine = engine;
     try {
       this.content = createMovementScene(engine,this.lab);
+      const query=new URLSearchParams(location.search),name=query.get('kit')??'Ironclad';
+      if(!this.lab&&query.get('test')==='combat'&&Object.prototype.hasOwnProperty.call(presets,name)){
+        const kit=kitFor(name as Preset);
+        const moves=query.get('moves')?.split(',');
+        if(moves)for(const k of Object.keys(flags) as (keyof Mechanics)[])kit.features[k]=moves.includes(k);
+        this.content.movement.setKit(kit);
+        this.content.startRun();
+      }
       this.setPass = pixelPass(this.content.scene.activeCamera!);
     } catch (error) {
       engine.dispose();

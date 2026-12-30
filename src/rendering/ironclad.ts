@@ -1,3 +1,4 @@
+import {CreateRibbon} from '@babylonjs/core/Meshes/Builders/ribbonBuilder';
 import type { Scene } from '@babylonjs/core/scene';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
@@ -86,6 +87,7 @@ export function createIronclad(scene:Scene) {
     const lock=CreateTube('swept plume',{path,tessellation:10,radiusFunction:i=>.003+(.041+.046*Math.sin(i/24*Math.PI))*Math.pow(1-i/24,.47)},scene);
     lock.parent=plume;chart(lock,s<0?wine:red);
   }
+  let weapon:TransformNode|undefined
   const limbs=[-1,1].map(s=>{
     const leg=joint('thigh',hips,s*.129,0);
     leg.rotation.z=s*.067;
@@ -109,7 +111,7 @@ export function createIronclad(scene:Scene) {
     shell(elbow,'vambrace',edge,0,0,0,[[-.263,.071,.08],[-.186,.082,.089],[-.077,.107,.116],[-.03,.089,.10]]);
     oval(elbow,'gauntlet',trim,0,-.302,0,.158,.183,.181);
     if(s===1){
-      const blade=joint('Bastion Blade',elbow,0,-.302,0);
+      const blade=weapon=joint('Bastion Blade',elbow,0,-.302,0);
       blade.rotation.set(.35,1.16,-.35);
       oval(blade,'grip',black,0,0,0,.058,.058,.46);
       oval(blade,'pommel',edge,0,0,-.20,.089,.089,.104);
@@ -130,19 +132,74 @@ export function createIronclad(scene:Scene) {
     return {leg,knee,arm,elbow,s};
   });
   let board:TransformNode|undefined,lean=0,tuck=0,hover=0;
+  let skates:TransformNode[]=[]
+  let frost=0,wallLean=0,flight=0,drive=0
+  const wakes:{anchor:TransformNode,side:number,board:boolean,update:(active:boolean)=>void}[]=[]
+  function wake(anchor:TransformNode,side:number,isBoard:boolean,light:PBRMaterial){
+    const lines=[Array.from({length:17},()=>Vector3.Zero()),Array.from({length:17},()=>Vector3.Zero())]
+    const mesh=CreateRibbon('Fading frost wake',{pathArray:lines,updatable:true},scene)
+    mesh.material=light;mesh.isPickable=false;mesh.alwaysSelectAsActiveMesh=true
+    const centre=Vector3.Zero(),last=Vector3.Zero()
+    const history=Array.from({length:17},()=>Vector3.Zero())
+    let was=false
+    wakes.push({anchor,side,board:isBoard,update(active){
+      mesh.setEnabled(active)
+      if(!active){was=false;return}
+      anchor.computeWorldMatrix(true);centre.copyFrom(anchor.absolutePosition)
+      if(!was||Vector3.DistanceSquared(last,centre)>6)for(const v of history)v.copyFrom(centre)
+      last.copyFrom(centre);was=true
+      for(let j=16;j>0;j--)history[j]!.copyFrom(history[j-1]!)
+      history[0]!.copyFrom(centre)
+      for(let j=0;j<17;j++){
+        const point=history[j]!,next=history[Math.min(16,j+1)]!,prev=history[Math.max(0,j-1)]!
+        const dx=prev.x-next.x,dz=prev.z-next.z,width=(1-j/16)*(isBoard?.095:.057)/Math.max(.001,Math.hypot(dx,dz))
+        lines[0]![j]!.set(point.x+dz*width,point.y,point.z-dx*width)
+        lines[1]![j]!.set(point.x-dz*width,point.y,point.z+dx*width)
+      }
+      CreateRibbon('Fading frost wake',{pathArray:lines,instance:mesh},scene)
+    }})
+  }
+  function tracer(hex:string){
+    const mat=paint('Enchanted edge',hex,'steel')
+    mat.emissiveColor=Color3.FromHexString(hex).scale(.88);mat.backFaceCulling=false
+    return mat
+  }
   function deck(){
-    const b=joint('Rune board',root,0,.19)
-    const glow=paint('Rune light','#6af4de','steel');glow.emissiveColor=new Color3(.1,.72,.63)
+    const b=joint('Rune board',root,0,.19),glow=tracer('#49ffd9'),brass=paint('Deck filigree','#deb16a','brass')
+    // Cross sections run from the split tail to a swept raised nose.
+    const hull=shell(b,'Obsidian keel',black,0,0,0,[[-1.12,.22,.055,-.10],[-.84,.39,.09],[-.24,.29,.1],[.35,.31,.105],[.86,.36,.09,-.04],[1.2,.095,.05,-.24],[1.27,0,0,-.28]],8)
+    hull.rotation.x=Math.PI/2
     for(const side of [-1,1]){
-      const fin=oval(b,'Floating rail',trim,.22*side,0,0,.21,.14,2.04);fin.rotation.y=.075*side
-      oval(b,'Runic edge',glow,.28*side,.02,0,.06,.07,1.77)
-      oval(b,'Repulsor',glow,.19*side,-.06,-.65,.16,.13,.4)
+      const path=[[-1.19,.13,.42],[-.83,.04,.37],[-.24,.035,.27],[.33,.04,.3],[.85,.11,.34],[1.23,.28,.06]].map(([z,y,x])=>new Vector3(side*x!,y!,z!))
+      for(const [radius,material,dy] of [[.076,brass,0],[.042,glow,.057]] as const){
+        const rail=CreateTube('Inlaid rail',{path,radius,tessellation:6},scene);rail.parent=b;rail.position.y=dy;chart(rail,material)
+      }
+      const fin=oval(b,'Tail vane',trim,.35*side,.06,-.82,.21,.19,.92);fin.rotation.y=-.22*side;fin.rotation.x=.22
+      oval(b,'Jet core',glow,.39*side,.10,-1.18,.14,.125,.28)
+      wake(joint('Board trail',b,.39*side,.11,-1.23),side,true,glow)
+      oval(b,'Foot plate',trim,0,.11,.32*side,.48,.065,.37)
     }
-    oval(b,'Deck',iron,0,.035,0,.55,.15,1.9)
+    for(let i=-1;i<=1;i++)oval(b,'Rune',glow,0,.135,.13*i,.12,.04,.075).rotation.y=.65
     return b
+  }
+  function boots(){
+    const glow=tracer('#89eaff')
+    return limbs.map(({knee,s})=>{
+      const boot=joint('Frost skate',knee,0,-.43,.07)
+      oval(boot,'Ice boot',trim,0,.012,0,.232,.205,.44)
+      oval(boot,'Frost toe',edge,0,.025,.157,.222,.15,.213)
+      oval(boot,'Ankle cuff',glow,0,.111,-.05,.215,.035,.21)
+      for(const z of [-.12,.13])oval(boot,'Blade mount',iron,0,-.107,z,.068,.135,.062)
+      const blade=CreateTube('Crystal runner',{path:[new Vector3(0,-.12,-.26),new Vector3(0,-.162,-.19),new Vector3(0,-.162,.18),new Vector3(0,-.08,.29)],radius:.031,tessellation:5},scene)
+      blade.parent=boot;chart(blade,glow);wake(joint('Skate trail',boot,0,-.125,-.22),s,false,glow)
+      return boot
+    })
   }
   let time=0,phase=0,run=0,dodge=0,air=0,land=0,ground=true;
   return {root,
+    trails(m:Movement,reduced:boolean){
+      for(const w of wakes)w.update(!reduced&&!!w.anchor.isEnabled()&&m.grounded&&Math.hypot(m.velocity.x,m.velocity.z)>2&&!m.rolling)
+    },
     update(m:Movement,dt:number,reset=false,combat?:Combat){
       if(reset){time=phase=run=dodge=air=land=0;ground=true;}
       const speed=Math.hypot(m.velocity.x,m.velocity.z);
@@ -156,10 +213,12 @@ export function createIronclad(scene:Scene) {
       dodge+=(Number(m.dashRemaining>0)-dodge)*blend;
       phase+=Math.min(speed,8)*dt*2.35*(1-air)*(1-dodge);
       const tr=m.traversal,flags=tr?.kit.features;
-      const riding=!!flags?.board;
+      const riding=!!flags?.board&&!m.rolling,skating=!!flags?.ice&&!flags.board&&!m.rolling;
+      if(skating&&!skates.length)skates=boots()
+      for(const boot of skates)boot.setEnabled(skating)
       if(riding&&!board)board=deck();
       board?.setEnabled(riding);
-      const stride=run*(1-air)*(1-dodge)*(riding?0:1);
+      const stride=run*(1-air)*(1-dodge)*(riding||skating?0:1);
       const breath=Math.sin(time*2.7);
       hips.position.y=.91+.044*stride*Math.abs(Math.sin(phase))-.102*land-.12*dodge;
       body.rotation.x=.045+.22*run+.52*dodge+.22*land+.022*breath;
@@ -176,21 +235,37 @@ export function createIronclad(scene:Scene) {
         elbow.rotation.x=-.36-.39*run-.28*air;
       }
       if(tr&&flags){
-        if(reset)lean=tuck=hover=0
+        if(reset)lean=tuck=hover=frost=wallLean=flight=drive=0
+        frost+=(Number(skating)-frost)*blend
+        wallLean+=((tr.running?tr.side:0)-wallLean)*blend
+        flight+=(Number(tr.floating||tr.glide)-flight)*blend
+        const strike=tr.recharge>2.75?tr.landing:0
+        weapon?.setEnabled(!tr.plunge&&!strike)
+        drive+=(Number(tr.plunge)-drive)*blend
+        hips.position.y-=.25*strike
         lean+=((riding||flags.ice?tr.bank:0)-lean)*blend
         tuck+=(Number(tr.slide||tr.drifting)-tuck)*blend
         hover+=(Number(riding)-hover)*blend
-        const roll=flags.roll&&m.dashRemaining>0?1-m.dashRemaining/m.profile.dashDuration:0
+        const roll=m.rolling&&m.dashRemaining>0?1-m.dashRemaining/m.dodgeDuration:0
+        const curl=Math.sin(roll*Math.PI),skate=frost*run*(1-air),beat=Math.sin(phase*.52)
+        const slide=tuck*(1-hover),carve=tuck*hover*lean
         hips.rotation.x=roll*2*Math.PI
-        hips.rotation.z=-lean*.28
-        hips.position.y+=hover*(.32+.035*Math.sin(time*5))-.22*tuck-.14*tr.landing
-        body.rotation.x+=.43*tuck+.23*tr.landing
-        body.rotation.y+=hover*.65
-        if(board){board.rotation.z=-lean*.3;board.position.y=.19+.035*Math.sin(time*5)}
-        for(const {arm,knee,leg,s} of limbs){
-          arm.rotation.z+=s*(hover*.45+(tr.floating||tr.glide?.88:0))
-          leg.rotation.x-=tuck*.74+roll*.32+hover*(.32+.44*s)
-          knee.rotation.x+=tuck*1.14+hover*.5+tr.landing*.45
+        hips.rotation.z=-lean*.28+wallLean*.83+beat*skate*.18-carve*.22
+        hips.rotation.y=hover*.93+slide*.57+skate*.20*beat
+        hips.position.y+=hover*(.34+.035*Math.sin(time*5))+.11*frost-.34*slide-.17*tuck*hover-.18*tr.landing-.07*skate
+        body.rotation.x+=.26*tuck+.45*tr.landing+.42*drive+.56*curl+.16*skate
+        body.rotation.y+=carve*.42
+        if(board){board.rotation.z=-lean*.32-carve*.27;board.rotation.y=-carve*.58;board.position.y=.19+.035*Math.sin(time*5)}
+        for(const {arm,elbow,knee,leg,s} of limbs){
+          const push=Math.max(0,s*beat)*skate
+          arm.rotation.z+=s*(hover*.65+flight*.88+.36*skate+Math.abs(wallLean)*.47)
+          arm.rotation.x+=s*skate*beat*.7+drive*(s>0?-2.3:.45)
+          if(strike&&s>0){arm.rotation.x=-body.rotation.x;elbow.rotation.x=0;arm.rotation.z=.07}
+          leg.rotation.z=s*(.067+.36*push+.13*hover)
+          leg.rotation.y=s*(.36*push+.16*frost)
+          leg.rotation.x-=slide*(s>0?1.45:.65)+curl*1.24+hover*(.31+.42*s)+skate*.23-.52*push
+          knee.rotation.x+=slide*(s>0?.16:1.52)+curl*1.68+hover*.58+tr.landing*.54+.29*skate
+          if(tr.running){leg.rotation.x=.88*s*Math.sin(phase);knee.rotation.x=.25+Math.max(0,s*Math.cos(phase))*.92}
         }
       }
       if(combat){
@@ -200,7 +275,7 @@ export function createIronclad(scene:Scene) {
           // smooth return to locomotion. The arm never detaches from the pauldron.
           const smooth=(v:number)=>{const q=Math.max(0,Math.min(1,v));return q*q*(3-2*q)};
           const a=t<BLADE_HIT?smooth(t/BLADE_HIT):1;
-          const sweep=smooth((t-BLADE_HIT)/.16),recover=1-smooth((t-.39)/(BLADE_END-.39));
+          const sweep=smooth((t-BLADE_HIT)/.135),recover=1-smooth((t-.31)/(BLADE_END-.31));
           body.rotation.y+=side*(.45*a-.9*sweep)*recover;
           sword.arm.rotation.x+=( -1.42*a+.38*sweep)*recover;
           sword.arm.rotation.z+=(.6*a-.96*sweep*side)*recover;

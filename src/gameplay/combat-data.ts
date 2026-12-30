@@ -11,5 +11,5 @@ export const MAX_HAZARDS=8
 export const MAX_EFFECTS=64
 export const SHIELD_COOLDOWN=5
 export const BLADE_RANGE=2.6
-export const BLADE_HIT=.20
-export const BLADE_END=.65
+export const BLADE_HIT=.15
+export const BLADE_END=.52

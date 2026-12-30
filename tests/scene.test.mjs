@@ -143,6 +143,20 @@ test('practice stations, every rig preset and reset work in the isolated movemen
   assert.equal(!!game.scene.getTransformNodeByName('Rune board')?.isEnabled(),name==='Rune board')
   game.update(1/60,{...idle,reset:true})
  }
+ const wakes=()=>game.scene.meshes.filter(m=>m.name==='Fading frost wake'&&m.isEnabled())
+ for(const name of ['Rune board','Frost skate']){
+  game.selectPreset(name);game.goTo('Wall lane')
+  for(let j=0;j<20;j++)game.update(1/60,{...idle,z:1})
+  for(let j=0;j<5;j++){game.update(1/60,{...idle,z:1});game.render(1,1/60)}
+  assert.equal(wakes().length,2)
+  for(const w of wakes()){
+   const vs=w.getVerticesData('position')
+   assert.ok(vs.every(Number.isFinite)&&Math.abs(vs[2]-vs[48+2])>.1)
+  }
+  game.setVisualMode('Classic',true);game.render(1,1/60);assert.equal(wakes().length,0)
+  game.setVisualMode('Classic',false)
+ }
+ assert.equal(game.scene.meshes.filter(m=>m.name==='Crystal runner'&&m.isEnabled()).length,2)
  assert.equal(game.swarmActive,false);game.scene.dispose()
  }finally{engine.dispose();await host.close()}
 })

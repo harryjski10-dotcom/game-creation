@@ -101,12 +101,22 @@ export class Combat {
   if(this.defeated)return
   if(s)this.elapsed+=dt
   this.hurt=Math.max(0,this.hurt-dt);this.cooldown=Math.max(0,this.cooldown-dt);this.shieldPose=Math.max(0,this.shieldPose-dt)
-  if(input.ability&&this.cooldown<=0&&this.shieldPose<=0){this.swingTime=-1;this.shield(m,s)}
+  const tr=m.traversal
+  const smashing=tr?.plunge||tr?.blast
+  if(smashing)this.swingTime=-1
+  if(tr?.blast){
+   const p={...m.position,y:m.position.y+.12}
+   this.effect('slam',p,4,.55);this.effect('shield',p,3.4,.36)
+   if(s)for(const a of s.actors){
+    if(near(p,actorPoint(a,.12),4+a.radius,1.2)&&s.lineClear({...p,y:p.y+.7},actorPoint(a,.8)))this.hit(a,65,12,p,true)
+   }
+  }
+  if(input.ability&&!smashing&&!(tr?.kit.features.smash&&!m.grounded)&&this.cooldown<=0&&this.shieldPose<=0){this.swingTime=-1;this.shield(m,s)}
   if(this.swinging){
    const was=this.swingTime;this.swingTime+=dt
    if(was<BLADE_HIT&&this.swingTime>=BLADE_HIT)this.slash(m,s)
    if(this.swingTime>=BLADE_END)this.swingTime=-1
-  }else if(this.shieldPose<=0&&m.dashRemaining<=0){
+  }else if(!smashing&&this.shieldPose<=0&&m.dashRemaining<=0){
    const target=s&&this.closest(s,m)
    if(target||input.attack){
     this.swingTime=0;this.swingDirection*=-1

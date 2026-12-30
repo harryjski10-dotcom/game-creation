@@ -97,3 +97,15 @@ test('Shieldquake stays visible even when a crowd fills the effect budget',()=>{
  assert.ok(c.kills>32);assert.equal(c.effects.length,MAX_EFFECTS)
  assert.ok(c.effects.some(e=>e.kind==='shield'))
 })
+test('air Q strikes once on landing, leaves Shieldquake ready and respects range',async()=>{
+ const {kitFor}=await host.ssrLoadModule('/src/gameplay/movement-lab.ts')
+ const {s,m,c}=setup(),a=add(s,'Barkbound',0,2),far=add(s,'Barkbound',0,7)
+ m.setKit(kitFor('Juggernaut'));m.grounded=false;m.position.y=1
+ for(let j=0;j<7;j++){
+  const i={...idle,ability:j===0}
+  m.update(1/60,i);c.step(1/60,m,i,s)
+  if(!j)assert.equal(a.hp,100)
+ }
+ assert.equal(a.hp,35);assert.equal(far.hp,100);assert.equal(c.cooldown,0)
+ assert.ok(m.traversal.recharge>2)
+})

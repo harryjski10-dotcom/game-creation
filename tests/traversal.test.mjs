@@ -48,3 +48,21 @@ test('preset simulation benchmark with mixed input',()=>{
  }
  console.log('ticks',times.length*3600,'total ms',times.reduce((a,b)=>a+b,0).toFixed(2))
 })
+test('every preset launches on level ground, rolls and dashes independently',()=>{
+ for(const name of Object.keys(presets)){
+  const m=start(name);step(m,1,{slide:true});assert.ok(m.velocity.z>6,name)
+  step(m,1,{roll:true});assert.ok(m.rolling,name)
+  step(m,100);step(m,1,{dash:true});assert.ok(!m.rolling&&m.dashRemaining>0,name)
+ }
+})
+test('run along the wall before separately kicking away',()=>{
+ const m=start('Wall runner',49.06,-65,course)
+ step(m,1,{jump:true});step(m,25,{x:1,z:1})
+ assert.ok(m.traversal.running&&m.position.z>-62)
+ step(m,1,{jump:true,x:1,z:1});assert.ok(!m.traversal.running&&m.velocity.x<-6&&m.velocity.y>7)
+})
+test('carving charges a speed burst on release',()=>{
+ const m=start('Rune board');step(m,50,{z:1});step(m,22,{x:1,slide:true})
+ const speed=()=>Math.hypot(m.velocity.x,m.velocity.z),before=speed()
+ step(m,12);assert.ok(speed()>before+4)
+})

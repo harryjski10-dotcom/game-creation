@@ -3,7 +3,7 @@ import { COURSE, COURSE_RADIUS, SPAWN } from './course.ts';
 import type { Box } from './course.ts';
 
 export type Position = { x: number; y: number; z: number };
-export type Intent = { x: number; z: number; sprint: boolean; jump: boolean; dash: boolean; reset?: boolean; ability?: boolean; attack?: boolean; slide?: boolean; heldJump?: boolean };
+export type Intent = { x: number; z: number; sprint: boolean; jump: boolean; dash: boolean; reset?: boolean; ability?: boolean; attack?: boolean; roll?: boolean; slide?: boolean; heldJump?: boolean };
 export type MovementProfile = {
   speed: number; sprintSpeed: number; acceleration: number; braking: number;
   airControl: number; jumpSpeed: number; dashSpeed: number; dashDuration: number; dashCooldown: number;
@@ -35,6 +35,7 @@ export class Movement {
   grounded = true;
   dashRemaining = 0;
   cooldown = 0;
+  rolling=false; dodgeDuration=.18;
   private dashDirection = {x:0,z:1};
   private coyote = .10;
   private jumpBuffer = 0;
@@ -42,7 +43,7 @@ export class Movement {
   traversal?:Traversal;
   setKit(kit:Kit){
     this.profile=kit.profile;this.traversal=new Traversal(kit);
-    this.dashRemaining=this.cooldown=this.jumpBuffer=0;
+    this.rolling=false;this.dashRemaining=this.cooldown=this.jumpBuffer=0;
     this.coyote=this.grounded?.1:0;
   }
   readonly obstacles: readonly Box[];
@@ -53,7 +54,7 @@ export class Movement {
     this.profile=profile;this.obstacles=obstacles;this.radius=radius;
   }
   reset() {
-    this.traversal?.reset();this.position={...SPAWN}; this.previous={...SPAWN}; this.velocity={x:0,y:0,z:0};
+    this.rolling=false;this.traversal?.reset();this.position={...SPAWN}; this.previous={...SPAWN}; this.velocity={x:0,y:0,z:0};
     this.facing=0; this.grounded=true; this.dashRemaining=0; this.cooldown=0;
     this.coyote=.10; this.jumpBuffer=0;
   }
@@ -76,14 +77,16 @@ export class Movement {
     if (this.jumpBuffer>0 && this.coyote>0) {
       this.velocity.y=this.profile.jumpSpeed; this.grounded=false; this.coyote=0; this.jumpBuffer=0;
     }
-    if (input.dash && f?.dash!==false && this.cooldown<=EPS) {
+    if(!this.dashRemaining)this.rolling=false;
+    if (((input.dash&&f?.dash!==false)||(input.roll&&f?.roll)) && this.cooldown<=EPS && !this.dashRemaining && !tr?.plunge) {
+      this.rolling=!!input.roll&&!!f?.roll;
       this.dashDirection = moving ? move : {x:Math.sin(this.facing),z:Math.cos(this.facing)};
-      this.dashRemaining=this.profile.dashDuration;
+      this.dashRemaining=this.dodgeDuration=this.rolling?.38:this.profile.dashDuration;
       this.cooldown=this.profile.dashCooldown;
     }
     if (this.dashRemaining>0) {
-      this.velocity.x=this.dashDirection.x*this.profile.dashSpeed;
-      this.velocity.z=this.dashDirection.z*this.profile.dashSpeed;
+      this.velocity.x=this.dashDirection.x*(this.rolling?11:this.profile.dashSpeed);
+      this.velocity.z=this.dashDirection.z*(this.rolling?11:this.profile.dashSpeed);
       this.facing=Math.atan2(this.dashDirection.x,this.dashDirection.z);
       this.dashRemaining=Math.max(0,this.dashRemaining-dt);
     } else {
@@ -99,6 +102,7 @@ export class Movement {
         this.facing+=approach(0,diff,this.profile.turnRate*dt);
       }
     }
+    if(tr?.running)this.facing=Math.atan2(this.velocity.x,this.velocity.z)
     this.moveAxis('x',this.velocity.x*dt);
     this.moveAxis('z',this.velocity.z*dt);
     this.velocity.y-=GRAVITY*dt;
