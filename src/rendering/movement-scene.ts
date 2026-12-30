@@ -1,3 +1,5 @@
+import {drawCourse} from './lab-course'
+import {kitFor,course,bank,stations,type Preset} from '../gameplay/movement-lab'
 import { Gates, arenaRadius, arenaX, north, exitZ } from '../gameplay/gates';
 import { gateways } from './gates';
 import type { Engine } from '@babylonjs/core/Engines/engine';
@@ -43,7 +45,7 @@ export function obstructsCamera(a: Position, b: Position, box: Box): boolean {
   return hi>.01 && lo<.99;
 }
 
-export function createMovementScene(engine: Engine) {
+export function createMovementScene(engine: Engine,lab=false) {
   const scene=new Scene(engine);
   scene.ambientColor=new Color3(.38,.38,.38);
   skyProbe(scene);
@@ -66,8 +68,10 @@ export function createMovementScene(engine: Engine) {
   const rig=createIronclad(scene);
   const player=rig.root;
   for(const mesh of player.getChildMeshes())shadow.addShadowCaster(mesh);
-  const nearby:typeof world.props=[];
-  const valley=new Movement(HEAVY,nearby,radius,world.floor);
+  const nearby:Box[]=[];
+  const valley=new Movement(HEAVY,nearby,radius,lab?(x,z)=>Math.max(world.floor(x,z),bank(x,z)):world.floor);
+  const obstacles=lab?drawCourse(scene):[];
+  if(lab)valley.setKit(kitFor('Ironclad'));
   const arena=new Movement(HEAVY,[],arenaRadius);
   const gates=new Gates(), drawGates=gateways(scene);
   const combat=new Combat(),effects=combatView(scene);
@@ -97,7 +101,7 @@ export function createMovementScene(engine: Engine) {
   function refreshColliders(){
     const {x,z}=movement.position;
     if(Math.abs(x-collisionX)<5 && Math.abs(z-collisionZ)<5)return;
-    collisionX=x;collisionZ=z;nearby.length=0;
+    collisionX=x;collisionZ=z;nearby.length=0;if(lab)nearby.push(...course);
     for(const o of world.props)if(Math.abs(o.x-x)<o.width/2+9 && Math.abs(o.z-z)<o.depth/2+9)nearby.push(o);
   }
   refreshColliders();
@@ -118,8 +122,17 @@ export function createMovementScene(engine: Engine) {
     yaw=combatYaw=movement.facing;
     placeCamera(1);
   };
-  snap();
+  let station:keyof typeof stations='Wall lane'
+  function goTo(name:keyof typeof stations){
+    if(!lab)return
+    station=name
+    const [x,z]=stations[name]
+    valley.reset();valley.position={x,y:valley.floor(x,z),z};valley.previous={...valley.position}
+    collisionX=Infinity;refreshColliders();snap()
+  }
+  if(lab)goTo(station);else snap();
   return {
+    goTo,selectPreset(name:Preset){if(lab)valley.setKit(kitFor(name))},
     scene,gates,combat,get movement(){return movement;},toggleSwarm,
     startRun(){gates.reset();relocate(valley,SPAWN.z);startSwarm(18);},
     get worldOffset(){return offset();},
@@ -151,6 +164,12 @@ export function createMovementScene(engine: Engine) {
     },
     toggleView(){closeView=!closeView;},
     update(dt:number,input:Intent){
+      if(lab){
+        if(input.reset)goTo(station)
+        else {refreshColliders();movement.update(dt,input)}
+        rig.update(movement,dt,input.reset)
+        return
+      }
       if(input.reset){gates.reset();combat.reset();relocate(valley,SPAWN.z);}
       if(combat.defeated)return;
       if(!gates.inside)refreshColliders();
@@ -189,7 +208,11 @@ export function createMovementScene(engine: Engine) {
       follow.x+=(p.x-follow.x)*blend;follow.y+=(p.y+.8-follow.y)*blend;follow.z+=(p.z-follow.z)*blend;
       const gateDistance=Math.hypot(p.x-offset(),p.z-(gates.inside?exitZ:north));
       const zoom=1+.29*Math.min(1,Math.max(0,(18-gateDistance)/10));
-      placeCamera(zoom);
+      placeCamera(zoom*(lab?1+Math.min(.12,Math.hypot(movement.velocity.x,movement.velocity.z)*.007):1));
+      for(const {b,m} of obstacles){
+        const opacity=obstructsCamera(camera.position,{x:p.x,y:p.y+1.1,z:p.z},b)?.14:1;
+        m.visibility+=(opacity-m.visibility)*blend;
+      }
       if(!gates.inside)forest.refresh(p.x,p.z,closeView);
       sun.position.set(p.x+15,p.y+26,p.z-13);
       for(const [shape,mesh] of forest.treeMeshes){

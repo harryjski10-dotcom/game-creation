@@ -74,3 +74,24 @@ kbd { font-family: inherit; font-size: .75rem; padding: .2rem .35rem; border-rad
 .in-combat #start-run {background:#15211fe8;font-size:.9rem;}
 #game-canvas:focus-visible {outline:none;}
 @media(max-width:600px){.graphics{top:.5rem;left:auto;right:.5rem;font-size:.75rem;padding:.3rem}.hud{top:2.8rem;padding:.5rem 1rem}.notice{left:.5rem}.keys span:nth-child(n+5){display:none;}.metrics{gap:.6rem}}
+
+.open-lab,.lab-panel a {color:#ffdb97;text-decoration:none}
+.open-lab {padding:.55rem;border:1px solid #a88b5e;background:#101d1bed;text-align:center}
+.in-combat .open-lab,.lab-keys,.lab .combat-actions,.lab .health-row,.lab #health,.lab .metrics span:not(:nth-child(3)):not(:nth-child(4)),.lab .keys,.lab #place {display:none}
+.lab .lab-keys {display:block}
+.lab .notice {right:auto;max-width:calc(100% - 22rem)}
+.lab-panel {position:absolute;right:1.5rem;top:5rem;width:min(19rem,41vw);max-height:calc(100% - 6rem);overflow:auto;padding:1rem;background:#101e1df2;border:1px solid #a78b57;color:#f4ebd5;font-size:.9rem;box-sizing:border-box}
+.lab-panel header,.lab-panel>label,.lab-buttons,#sliders label {display:flex;align-items:center;justify-content:space-between;gap:.4rem;margin-bottom:.65rem}
+.lab-panel h2 {font:1.25rem Georgia,serif;color:#f1cf91;margin:0}
+.lab-panel select,.lab-panel button {background:#283b32;color:#fff0cc;border:1px solid #907648;padding:.42rem;font:inherit;cursor:pointer}
+.lab-panel select {max-width:60%}
+.lab-buttons button {flex:1}
+.lab-panel details {border-top:1px solid #536050;padding:.6rem 0}
+.lab-panel summary {color:#edcf95;cursor:pointer}
+.lab-panel p {margin:.45rem 0 0;color:#c6d9cd;line-height:1.45}
+#mechanics {display:grid;grid-template-columns:1fr 1fr;gap:.4rem;margin-top:.6rem;font-size:.82rem}
+.lab-panel input {accent-color:#d8ae65}
+#sliders {margin-top:.7rem}
+#sliders input {width:38%;margin-left:auto}
+#sliders output {min-width:2rem;text-align:right}
+@media(max-width:700px){.lab-panel{right:.5rem;top:3.5rem;width:43vw;font-size:.78rem}.lab .notice{max-width:48vw}.lab h1{font-size:1rem}#mechanics{grid-template-columns:1fr}.lab-panel>label,.lab-panel header,.lab-buttons,#sliders label{flex-wrap:wrap}.lab-panel select{max-width:100%}}

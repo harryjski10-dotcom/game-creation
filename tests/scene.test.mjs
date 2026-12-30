@@ -125,3 +125,24 @@ test('swarm preview is isolated, spawns seven types and resets without touching 
   assert.equal(g.gates.stage,'sealed');g.scene.dispose();
  }finally{engine.dispose();await host.close();}
 })
+test('practice stations, every rig preset and reset work in the isolated movement scene',async()=>{
+ const host=await createServer({server:{middlewareMode:true,hmr:false},appType:'custom'})
+ const engine=new NullEngine()
+ try{
+ const {createMovementScene}=await host.ssrLoadModule('/src/rendering/movement-scene.ts')
+ const {stations,presets}=await host.ssrLoadModule('/src/gameplay/movement-lab.ts')
+ const game=createMovementScene(engine,true)
+ const idle={x:0,z:0,jump:false,dash:false,sprint:false}
+ for(const [name,[x,z]] of Object.entries(stations)){
+  game.goTo(name);game.update(1/60,idle);game.render(1,.016)
+  assert.equal(game.movement.position.x,x);assert.equal(game.movement.position.z,z)
+  assert.ok(game.movement.grounded)
+ }
+ for(const name of Object.keys(presets)){
+  game.selectPreset(name);game.update(1/60,{...idle,jump:true});game.render(1,.016)
+  assert.equal(!!game.scene.getTransformNodeByName('Rune board')?.isEnabled(),name==='Rune board')
+  game.update(1/60,{...idle,reset:true})
+ }
+ assert.equal(game.swarmActive,false);game.scene.dispose()
+ }finally{engine.dispose();await host.close()}
+})

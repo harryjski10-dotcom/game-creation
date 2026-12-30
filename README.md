@@ -46,3 +46,5 @@ Read `ASHWROUGHT-Master-Specification.md`, `ASHWROUGHT-Codex-001-Architecture.md
 ## Stage 6 combat playtest
 
 See [Ironclad combat](ASHWROUGHT-Codex-006-Combat.md) for the survival controls, current balance and validation notes.
+
+[Stage 6.5 movement lab and development handover](docs/STAGE-6-5.md) — awaiting player review.

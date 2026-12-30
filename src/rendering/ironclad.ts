@@ -129,6 +129,18 @@ export function createIronclad(scene:Scene) {
     }
     return {leg,knee,arm,elbow,s};
   });
+  let board:TransformNode|undefined,lean=0,tuck=0,hover=0;
+  function deck(){
+    const b=joint('Rune board',root,0,.19)
+    const glow=paint('Rune light','#6af4de','steel');glow.emissiveColor=new Color3(.1,.72,.63)
+    for(const side of [-1,1]){
+      const fin=oval(b,'Floating rail',trim,.22*side,0,0,.21,.14,2.04);fin.rotation.y=.075*side
+      oval(b,'Runic edge',glow,.28*side,.02,0,.06,.07,1.77)
+      oval(b,'Repulsor',glow,.19*side,-.06,-.65,.16,.13,.4)
+    }
+    oval(b,'Deck',iron,0,.035,0,.55,.15,1.9)
+    return b
+  }
   let time=0,phase=0,run=0,dodge=0,air=0,land=0,ground=true;
   return {root,
     update(m:Movement,dt:number,reset=false,combat?:Combat){
@@ -143,7 +155,11 @@ export function createIronclad(scene:Scene) {
       air+=(Number(!ground)-air)*blend;
       dodge+=(Number(m.dashRemaining>0)-dodge)*blend;
       phase+=Math.min(speed,8)*dt*2.35*(1-air)*(1-dodge);
-      const stride=run*(1-air)*(1-dodge);
+      const tr=m.traversal,flags=tr?.kit.features;
+      const riding=!!flags?.board;
+      if(riding&&!board)board=deck();
+      board?.setEnabled(riding);
+      const stride=run*(1-air)*(1-dodge)*(riding?0:1);
       const breath=Math.sin(time*2.7);
       hips.position.y=.91+.044*stride*Math.abs(Math.sin(phase))-.102*land-.12*dodge;
       body.rotation.x=.045+.22*run+.52*dodge+.22*land+.022*breath;
@@ -158,6 +174,24 @@ export function createIronclad(scene:Scene) {
         arm.rotation.x=-.61*swing-.13+.25*dodge+s*.29*air;
         arm.rotation.z=s*(.12+.17*air+.085*run);
         elbow.rotation.x=-.36-.39*run-.28*air;
+      }
+      if(tr&&flags){
+        if(reset)lean=tuck=hover=0
+        lean+=((riding||flags.ice?tr.bank:0)-lean)*blend
+        tuck+=(Number(tr.slide||tr.drifting)-tuck)*blend
+        hover+=(Number(riding)-hover)*blend
+        const roll=flags.roll&&m.dashRemaining>0?1-m.dashRemaining/m.profile.dashDuration:0
+        hips.rotation.x=roll*2*Math.PI
+        hips.rotation.z=-lean*.28
+        hips.position.y+=hover*(.32+.035*Math.sin(time*5))-.22*tuck-.14*tr.landing
+        body.rotation.x+=.43*tuck+.23*tr.landing
+        body.rotation.y+=hover*.65
+        if(board){board.rotation.z=-lean*.3;board.position.y=.19+.035*Math.sin(time*5)}
+        for(const {arm,knee,leg,s} of limbs){
+          arm.rotation.z+=s*(hover*.45+(tr.floating||tr.glide?.88:0))
+          leg.rotation.x-=tuck*.74+roll*.32+hover*(.32+.44*s)
+          knee.rotation.x+=tuck*1.14+hover*.5+tr.landing*.45
+        }
       }
       if(combat){
         const sword=limbs[1]!,shield=limbs[0]!,t=combat.swingTime,side=combat.swingDirection;

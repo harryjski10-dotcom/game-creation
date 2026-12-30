@@ -11,9 +11,9 @@ test('held movement, edge-triggered actions, and clear on blur',()=>{
  try {
    assert.equal(send(target,'keydown','KeyW').defaultPrevented,true);
    send(target,'keydown','Space');send(target,'keydown','KeyE');
-   assert.deepEqual(input.sample(),{x:0,z:1,sprint:false,jump:true,dash:true,reset:false,ability:false,attack:false});
+   assert.deepEqual(input.sample(),{x:0,z:1,heldJump:true,sprint:false,jump:true,dash:true,reset:false,ability:false,attack:false});
    send(target,'keydown','Space',true);
-   assert.deepEqual(input.sample(),{x:0,z:1,sprint:false,jump:false,dash:false,reset:false,ability:false,attack:false});
+   assert.deepEqual(input.sample(),{x:0,z:1,heldJump:true,sprint:false,jump:false,dash:false,reset:false,ability:false,attack:false});
    send(target,'keyup','Space');send(target,'keydown','Space');assert.equal(input.sample().jump,true);
    target.dispatchEvent(new Event('blur'));assert.equal(input.sample().z,0);
  } finally {input.dispose();}

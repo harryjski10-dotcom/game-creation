@@ -1,3 +1,4 @@
+import {movementMenu} from '../ui/movement-menu';
 import { placeName } from '../gameplay/eldergrove';
 import { modeFrom, preferenceKey, renderSize } from './graphics';
 import { pixelPass } from './pixel-pass';
@@ -12,6 +13,8 @@ import { MAX_HP } from '../gameplay/combat-data';
 type Hooks = { status: (message: string) => void; error: (message: string) => void };
 
 export class GameRuntime {
+  private readonly lab=location.hash==='#movement'||new URLSearchParams(location.search).get('test')==='movement';
+  private removeMenu?:()=>void;
   private readonly engine: Engine;
   private readonly content: ReturnType<typeof createMovementScene>;
   private readonly clock = new FixedStepClock();
@@ -51,13 +54,15 @@ export class GameRuntime {
     const engine = new Engine(canvas, false, { preserveDrawingBuffer: false, stencil: true });
     this.engine = engine;
     try {
-      this.content = createMovementScene(engine);
+      this.content = createMovementScene(engine,this.lab);
       this.setPass = pixelPass(this.content.scene.activeCamera!);
     } catch (error) {
       engine.dispose();
       throw error;
     }
     this.input = new KeyboardInput();
+    this.app?.classList.toggle('lab',this.lab);
+    if(this.lab)this.removeMenu=movementMenu(this.content,canvas);
     for(let i=0;i<16;i++){
       const span=document.createElement('span');span.className='combat-number';span.hidden=true;
       this.numberLayer?.append(span);this.numbers.push(span);
@@ -155,7 +160,8 @@ export class GameRuntime {
     for(;n<this.numbers.length;n++)this.numbers[n]!.hidden=true;
   }
   private readonly view = (event: KeyboardEvent): void => {
-    if(event.code==='KeyR'&&this.content.combat.defeated&&!event.repeat&&!event.ctrlKey&&!event.metaKey&&!event.altKey){this.exploreMap();return;}
+    if(this.lab&&event.code!=='KeyC')return;
+    if(event.code==='KeyR' &&this.content.combat.defeated&&!event.repeat&&!event.ctrlKey&&!event.metaKey&&!event.altKey){this.exploreMap();return;}
     if(event.target===this.selector)return;
     if(event.code==='KeyG' && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey)this.content.preview();
     if(event.code==='KeyH' && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey) this.content.toggleSwarm();
@@ -198,7 +204,7 @@ export class GameRuntime {
     this.clock.reset();
     this.resize();
     this.engine.runRenderLoop(this.frame);
-    this.hooks.status('Eldergrove · Ironclad');
+    this.hooks.status(this.lab?'Ironclad · Practice course':'Eldergrove · Ironclad');
   }
 
   pause(): void {
@@ -229,7 +235,7 @@ export class GameRuntime {
     window.removeEventListener('pointerup',this.releaseAttack);
     window.removeEventListener('pointercancel',this.releaseAttack);
     this.numbers.forEach(n=>n.remove());
-    this.input.dispose();
+    this.removeMenu?.();this.input.dispose();
     this.content.scene.dispose();
     this.engine.dispose();
   }
