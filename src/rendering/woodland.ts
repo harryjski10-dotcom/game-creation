@@ -60,15 +60,42 @@ export function woodland(scene:Scene,world:ReturnType<typeof grove>){
   shared.directIntensity=1.36;shared.environmentIntensity=.95;
   const treeMeshes=new Map<Feature,Mesh>();
   const chests=sites.filter(s=>s.type==='chest')
-  const lids=new Map<Mesh,number>()
+  const lids=new Map<Mesh,{index:number,light:Mesh}>()
+  const radiance=new StandardMaterial('Reliquary light',scene)
+  radiance.disableLighting=true; radiance.emissiveColor=new Color3(1,.81,.4)
+  radiance.alpha=.68;radiance.backFaceCulling=false
   function lid(o:Feature){
     const b=new Batch()
-    for(let j=0;j<4;j++)b.form(0,j*.081,-.43,1.26,.087,.86-j*j*.043,j%2?0x964724:0xb1622d,.98)
-    for(const s of [-1,1])b.form(s*.42,0,-.43,.11,.33,.88,0xd49f43)
+    // An arched walnut lid with raised metal hoops, built around the back hinge.
+    const widths=[.87,.795,.64,.415]
+    for(const [j,d] of widths.entries()){
+      const t=(widths[j+1]??.21)/d
+      b.form(0,j*.081,-.43,1.255,.08,d,j%2?0x964623:0xb46332,1,4,0,0,'bark')
+      for(const side of [-1,1]){
+        const u=side*.46
+        b.form(u,j*.081,-.43,.15,.083,d+.042,0x30343a,1,4,0,0,'steel')
+        b.form(u,j*.081,-.43,.09,.09,d+.056,0xe7a742,t,4,0,0,'brass')
+      }
+    }
+    // Carved brass clasp and turquoise inset on the crown.
+    b.form(0,.323,-.43,.33,.052,.33,0xeaa85d,.78,8,0,0,'brass')
+    b.form(0,.374,-.43,.204,.088,.204,0x57f0ce,.31,6)
+    b.form(0,-.09,-.884,.205,.212,.073,0xf7c16c,.8,4,0,.036,'brass')
+    b.form(0,-.037,-.923,.071,.093,.024,0x273744)
+    b.form(0,-.026,-.431,1.235,.045,.826,0x482737)
+    // Close the underside, exposed when the lid swings back.
+    b.form(0,-.027,-.431,1.138,-.01,.734,0x713625)
     const mesh=b.finish(scene,shared,'Chest lid')
     mesh.unfreezeWorldMatrix();mesh.position.set(o.x,o.bottom+.51,o.z+.43)
-    lids.set(mesh,chests.findIndex(c=>c.x===o.x&&c.z===o.z))
-    mesh.onDisposeObservable.add(()=>lids.delete(mesh))
+    const shafts=new Batch(false)
+    for(let i=-2;i<=2;i++){
+      shafts.form(i*.186,0,0,.118,.92-.21*Math.abs(i),.127,0xffd961,.03,5,i*.08)
+    }
+    const light=shafts.finish(scene,radiance,'Reliquary glint')
+    light.unfreezeWorldMatrix();light.position.set(o.x,o.bottom+.46,o.z)
+    light.isPickable=false;light.isVisible=false
+    lids.set(mesh,{index:chests.findIndex(c=>c.x===o.x&&c.z===o.z),light})
+    mesh.onDisposeObservable.add(()=>{lids.delete(mesh);light.dispose()})
     return mesh
   }
   function prop(o:Feature,b:Batch){
@@ -217,12 +244,26 @@ export function woodland(scene:Scene,world:ReturnType<typeof grove>){
       b.form(x,y+h+2,z,.1,.74,.1,0xc28a46,.2,6);
       b.form(x+.4,y+h+2.21,z,.8,.29,.05,0xa52636,.86,4,.08);
     }else if(style==='chest'){
-      b.form(x,y,z,1.22,.52,.82,0x8a3e20);
-      b.form(x,y+.51,z,1.08,.01,.7,0x271c22);
-      for(const h of [.04,.47])b.form(x,y+h,z,1.27,.069,.88,0x513836);
-      for(const s of [-1,1]) b.form(x+s*.42,y,z,.11,.51,.88,0xd49f43);
-      b.form(x,y+.36,z-.43,.22,.24,.1,0xffca58);
-      b.form(x,y+.41,z-.49,.063,.109,.02,0x30252a);
+      b.form(x,y+.012,z,1.20,.384,.8,0x442635)
+      for(let i=0;i<3;i++)b.form(x,y+.083+i*.121,z,1.224,.115,.82,i===1?0x8c3a22:0xa6562e,1,4,0,0,'bark')
+      b.form(x,y+.447,z,1.192,.011,.803,0x241727)
+      for(const h of [.052,.453]){
+        for(const side of [-1,1]){
+          b.form(x,y+h,z+side*.4,1.296,.051,.082,0x3b3740,1,4,0,0,'steel')
+          b.form(x+side*.603,y+h,z,.082,.051,.826,0xa76a35,1,4,0,0,'brass')
+        }
+      }
+      for(const side of [-1,1]){
+        b.form(x+side*.46,y+.006,z,.148,.503,.897,0x353139,1,4,0,0,'steel')
+        b.form(x+side*.46,y+.04,z,.086,.47,.912,0xdfa049,1,4,0,0,'brass')
+        for(const end of [-1,1]){
+          b.form(x+side*.46,y+.074,z+end*.453,.068,.073,.044,0xffdb89,.78,6)
+          b.form(x+side*.542,y-.02,z+end*.354,.179,.136,.189,0x926030,.85,4,0,0,'brass')
+        }
+      }
+      b.form(x,y+.241,z-.441,.254,.206,.076,0xac6d30,1,4,0,0,'brass')
+      b.form(x,y+.284,z-.485,.089,.099,.016,0x291d24,.7)
+      for(let k=0;k<12;k++)b.form(x+(k%4-1.5)*.23,y+.46,z+(Math.floor(k/4)-1)*.166,.205,.02+.009*(k%3),.18,k%3?0xffbf43:0xffe084,.96,8,0,0,'brass')
     }else if(style==='merchant'){
       b.form(x,y,z,1.6,1,.9,0x77412c);
       for(const s of [-1,1])b.form(x+s*.65,y,z,.12,2.2,.12,0x603526);
@@ -406,9 +447,12 @@ export function woodland(scene:Scene,world:ReturnType<typeof grove>){
     chunks.set(key,build(a*20-150,b*20-150));pending.delete(key);
   }
   return {treeMeshes,animate(dt:number,opened?:ReadonlySet<number>,reduced=false){
-    for(const [mesh,index] of lids){
+    for(const [mesh,{index,light}] of lids){
       const goal=opened?.has(index)?1.72:0
-      mesh.rotation.x+=(goal-mesh.rotation.x)*(reduced?1:1-Math.exp(-13*dt))
+      mesh.rotation.x+=(goal-mesh.rotation.x)*(reduced?1:1-Math.exp(-8*dt))
+      const lift=mesh.rotation.x/1.72
+      light.isVisible=mesh.isEnabled()&&goal>0&&!reduced&&lift>.03&&lift<.999
+      light.scaling.y=Math.sin(lift*Math.PI)*lift*2.4
     }
     for(const [rotor,body] of rotors){
       rotor.visibility=body.visibility;

@@ -40,6 +40,7 @@ export class GameRuntime {
   private readonly app=document.querySelector<HTMLElement>('#app');
   private readonly hp=document.querySelector<HTMLProgressElement>('#health');
   private readonly hpValue=document.querySelector<HTMLElement>('#health-value');
+  private readonly coins=document.querySelector<HTMLElement>('#coin-count')
   private readonly kills=document.querySelector<HTMLElement>('#kills');
   private readonly survival=document.querySelector<HTMLElement>('#survival');
   private readonly guard=document.querySelector<HTMLElement>('#guard');
@@ -159,6 +160,14 @@ export class GameRuntime {
     this.app?.classList.toggle('in-combat',this.content.swarmActive);
     if(this.hp){this.hp.max=c.maxHP;this.hp.value=c.hp;}
     if(this.hpValue)this.hpValue.textContent=c.hp+' / '+c.maxHP;
+    if(this.coins&&this.coins.textContent!==String(c.run.coins)){
+      this.coins.textContent=String(c.run.coins)
+      const purse=this.coins.closest('#purse')
+      if(c.run.coins&&!this.reduced.matches&&purse){
+        purse.classList.add('received')
+        purse.addEventListener('animationend',()=>purse.classList.remove('received'),{once:true})
+      }
+    }
     if(this.kills)this.kills.textContent=String(c.kills);
     if(this.survival)this.survival.textContent=time;
     if(this.guard)this.guard.textContent=c.guard===3?'Charged':c.guard+' / 3';
@@ -167,7 +176,7 @@ export class GameRuntime {
     if(this.startRun){this.startRun.textContent=this.content.swarmActive?'End survival':'Start survival';}
     if(this.defeat&&this.defeat.hidden===c.defeated){
       this.defeat.hidden=!c.defeated;
-      if(c.defeated){this.input.clear();if(this.score)this.score.textContent=c.kills+' defeated · '+time+' survived · Level '+c.run.level+' · +'+c.run.earned+' mastery XP';this.retry?.focus();}
+      if(c.defeated){this.input.clear();if(this.score)this.score.textContent=c.kills+' defeated · '+time+' survived · Level '+c.run.level+' · '+c.run.coins+' coins · +'+c.run.earned+(this.practice?' practice XP':' mastery XP');this.retry?.focus();}
     }
     const cam=this.content.scene.activeCamera,canvas=this.engine.getRenderingCanvas();
     let n=0;

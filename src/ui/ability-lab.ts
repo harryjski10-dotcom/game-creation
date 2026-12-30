@@ -1,3 +1,4 @@
+import {icon} from './icons'
 import {ids,catalogue,colours,tiers,type Relic} from '../gameplay/relics'
 import type {Combat} from '../gameplay/combat'
 
@@ -6,7 +7,7 @@ export function abilityLab(c:Combat,clear:()=>void,resume:()=>void){
  menu.id='ability-lab';menu.setAttribute('aria-labelledby','lab-title')
  menu.innerHTML=`<header><small>IRONCLAD  ◆  PRACTICE ONLY</small>
  <h2 id="lab-title">Ability workshop</h2>
- <p>Pick any combination. Attacks fire automatically and buffs stay active. Practice XP stays here.</p></header>
+ <p>Combine automatic attacks and passive buffs. Practice XP stays here.</p></header>
  <div class="tools"><button id="all-gifts">Select all 20</button><button id="no-gifts">Clear trials</button>
  <button id="try-gifts">Play</button></div><section></section>`
  document.body.append(menu)
@@ -15,11 +16,11 @@ export function abilityLab(c:Combat,clear:()=>void,resume:()=>void){
   const grid=menu.querySelector('section')!
   grid.replaceChildren()
   for(const id of ids){
-   const [name,tier,icon,desc]=catalogue[id]
+   const [name,tier,,desc]=catalogue[id]
    const b=document.createElement('button')
    const earned=c.magic.owned.has(id)&&!c.magic.borrowed.has(id)
    b.style.setProperty('--rarity',colours[tier])
-   b.innerHTML='<i aria-hidden="true">'+icon+'</i><small>'+(earned?'Chest reward':tiers[tier])+'</small><strong>'+name+'</strong><span>'+desc+'</span>'
+   b.innerHTML='<i aria-hidden="true">'+icon(id)+'</i><small>'+(earned?'Chest reward':tiers[tier])+'</small><strong>'+name+'</strong><span>'+desc+'</span>'
    b.disabled=earned;b.setAttribute('aria-pressed',String(selected.has(id)))
    b.onclick=()=>{
     if(selected.has(id))selected.delete(id);else selected.add(id)

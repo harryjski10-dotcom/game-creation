@@ -121,8 +121,8 @@ test('swarm preview is isolated, spawns seven types and resets without touching 
   const run=g.combat.run
   run.drop("Duskfang",g.movement.position.x+6,g.movement.position.y,g.movement.position.z)
   g.render(1,1/60);assert.ok(g.scene.getMeshByName("shard")?.isEnabled());assert.ok(g.scene.getMeshByName("mark")?.isEnabled())
-  for(let i=0;i<5;i++)run.drop('Hollowling',g.movement.position.x,g.movement.position.y,g.movement.position.z)
-  g.update(1/60,idle);assert.ok(run.paused)
+  for(let i=0;i<38;i++)run.drop('Hollowling',g.movement.position.x,g.movement.position.y,g.movement.position.z)
+  g.update(1/60,idle);assert.equal(run.level,5);assert.ok(run.paused)
   const frozen=g.combat.elapsed,mastery=run.mastery
   g.update(1/60,{...idle,z:1});assert.equal(g.combat.elapsed,frozen)
   g.combat.choose(1);g.update(1/60,idle);assert.ok(g.combat.elapsed>frozen)
@@ -203,9 +203,9 @@ test('exploration chests carry into survival, actual enemy defeats grant XP and 
   assert.equal(c.magic.owned.size,18)
   g.startRun();assert.equal(c.magic.owned.size,18)
   g.startRun(true);assert.equal(c.magic.owned.size,0)
-  for(let j=0;j<1200&&!c.paused&&!c.defeated;j++)g.update(1/60,{...i,ability:j%60===0})
+  for(let j=0;j<1200&&c.run.level<2&&!c.defeated;j++)g.update(1/60,{...i,ability:j%60===0})
   console.log('chest spawn',c.kills,'kills',c.run.earned,'XP',c.run.level,'level')
-  assert.ok(c.kills>0&&c.run.earned>=25&&c.run.paused)
+  assert.ok(c.kills>0&&c.run.earned>=25&&!c.run.paused&&c.run.level===2&&c.run.coins>0)
   assert.equal(c.run.mastery,c.run.earned)
   g.scene.dispose()
  }finally{engine.dispose();await host.close()}

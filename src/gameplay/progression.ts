@@ -1,3 +1,4 @@
+export const blessingInterval=5
 export const rewards={Hollowling:5,Barkbound:15,Thornstalker:10,Ruinboar:15,Blightwisp:20,Sporekeeper:20,Duskfang:10}
 export const upgrades={
  power:['Warborn','+15% attack damage','✦'],
@@ -21,6 +22,11 @@ export class Progression{
  private pool:Drop[]=[]
  private readonly random:()=>number
  constructor(random=Math.random){this.random=random}
+ get nextBlessing(){return this.level+blessingInterval-this.level%blessingInterval}
+ spendCoins(amount:number){
+  if(!Number.isSafeInteger(amount)||amount<0||this.coins<amount)return false
+  this.coins-=amount;return true
+ }
  get target(){return 25+15*(this.level-1)}
  get masteryLevel(){return Math.min(30,1+Math.floor((Math.sqrt(1+this.mastery*8/100)-1)/2))}
  get paused(){return this.choices.length>0}
@@ -55,8 +61,13 @@ export class Progression{
   this.offer()
  }
  private offer(){
-  if(this.xp<this.target)return
-  this.xp-=this.target;this.level++
+  // Keep overflow for the next pass if a pickup crosses multiple milestones.
+  while(this.xp>=this.target){
+   this.xp-=this.target;this.level++
+   if(this.level%blessingInterval===0){this.prepareChoices();return}
+  }
+ }
+ private prepareChoices(){
   const keys=Object.keys(upgrades) as Upgrade[]
   while(this.choices.length<3)this.choices.push(keys.splice(Math.floor(this.random()*keys.length),1)[0]!)
  }

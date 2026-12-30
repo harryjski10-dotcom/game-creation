@@ -12,14 +12,31 @@ test('pickups obey distance, elevation and cover, then credit both tracks once',
  p.collect(here,open);p.collect(here,open)
  assert.deepEqual([p.xp,p.mastery,p.coins],[15,15,2])
 })
-test('multi-level awards keep remainder, offer three unique ranks, reset only temporary values',()=>{
+test('same XP thresholds with uninterrupted play until levels 5, 10 and 15',()=>{
  const p=new Progression(()=>0)
- for(let n=0;n<5;n++)p.drop('Sporekeeper',0,0,0)
- p.collect(here,open)
- assert.equal(new Set(p.choices).size,3);assert.equal(p.choose(3),undefined)
- assert.equal(p.choose(0),'power');assert.ok(p.paused);p.choose(0)
- assert.deepEqual([p.level,p.xp,p.masteryLevel,p.ranks.power,p.paused],[3,35,2,2,false])
- p.reset();assert.deepEqual([p.level,p.mastery,p.coins,p.ranks.power],[1,100,0,0])
+ const milestones=[]
+ for(let level=1;level<16;level++){
+  assert.equal(p.target,25+15*(level-1))
+  const xp=p.target
+  for(let n=0;n<xp/5;n++)p.drop('Hollowling',0,0,0)
+  p.collect(here,open)
+  assert.equal(p.level,level+1);assert.equal(p.xp,0)
+  if(p.paused){
+   milestones.push(p.level)
+   assert.equal(new Set(p.choices).size,3);assert.equal(p.choose(3),undefined)
+   assert.equal(p.choose(0),'power');assert.ok(!p.paused)
+  }
+ }
+ assert.deepEqual(milestones,[5,10,15])
+ assert.deepEqual([p.earned,p.mastery,p.coins,p.ranks.power],[1950,1950,390,3])
+ p.reset();assert.deepEqual([p.level,p.mastery,p.coins,p.ranks.power],[1,1950,0,0])
+})
+test('a single 800 XP haul retains every crossed milestone and the remainder',()=>{
+ const p=new Progression(()=>0)
+ for(let n=0;n<40;n++)p.drop('Sporekeeper',0,0,0)
+ p.collect(here,open);assert.equal(p.level,5);assert.ok(p.paused)
+ p.choose(0);assert.equal(p.level,10);assert.ok(p.paused)
+ p.choose(0);assert.deepEqual([p.level,p.xp,p.mastery,p.coins,p.paused],[10,35,800,80,false])
 })
 test('dense drops merge without losing currency or XP, Insight affects both tracks',()=>{
  const p=new Progression();p.ranks.wisdom=1
@@ -34,4 +51,12 @@ test('mastery survives reload, rejects invalid saves and warns on storage denial
  s.set([...s.keys()][0],'broken');const b=masteryCounter(store);b.add(10)
  assert.ok(b.failed);assert.equal([...s.values()][0],'broken')
  const c=masteryCounter(()=>{throw Error()});c.add(10);assert.ok(c.failed);assert.equal(c.value,10)
+})
+
+test('coin balance accepts valid future purchases and rejects overspending and invalid prices',()=>{
+ const p=new Progression()
+ p.drop('Barkbound',0,0,0);p.collect(here,open)
+ for(const invalid of [-1,NaN,Infinity,1.5,3])assert.ok(!p.spendCoins(invalid))
+ assert.equal(p.coins,2);assert.ok(p.spendCoins(1));assert.equal(p.coins,1)
+ p.reset();assert.equal(p.coins,0)
 })

@@ -1,19 +1,42 @@
 import type {Scene} from '@babylonjs/core/scene'
-import {CreatePolyhedron} from '@babylonjs/core/Meshes/Builders/polyhedronBuilder'
-import {CreateCylinder} from '@babylonjs/core/Meshes/Builders/cylinderBuilder'
+import {Mesh} from '@babylonjs/core/Meshes/mesh'
+import {VertexData} from '@babylonjs/core/Meshes/mesh.vertexData'
 import {StandardMaterial} from '@babylonjs/core/Materials/standardMaterial'
 import {Color3} from '@babylonjs/core/Maths/math.color'
 import type {Progression} from '../gameplay/progression'
 
-export function pickupView(scene:Scene){
- const gem=CreatePolyhedron('XP shard',{type:1,size:.14},scene)
- const coin=CreateCylinder('Gold mark',{diameter:.24,height:.055,tessellation:10},scene)
- for(const mesh of [gem,coin]){
-  const mat=new StandardMaterial(mesh.name,scene)
-  mat.emissiveColor=Color3.FromHexString(mesh===gem?'#45dabf':'#ffb432')
-  mat.diffuseColor=mat.emissiveColor.scale(.32)
-  mesh.material=mat;mesh.isVisible=false;mesh.isPickable=false
+// Blender 4.3 pickup cuts. Regenerate with tools/ash/pickup-cuts.py.
+// Millimetre coordinates and polygon indices, flat shaded per facet.
+type Facets=[number[][],number[][]]
+// Begin pickup cuts
+const coinData:Facets=[[[0,-24,0],[103,-24,0],[89,-24,52],[52,-24,89],[0,-24,103],[-52,-24,89],[-89,-24,52],[-103,-24,0],[-89,-24,-52],[-52,-24,-89],[0,-24,-103],[52,-24,-89],[89,-24,-52],[114,-32,0],[99,-32,57],[57,-32,99],[0,-32,114],[-57,-32,99],[-99,-32,57],[-114,-32,0],[-99,-32,-57],[-57,-32,-99],[0,-32,-114],[57,-32,-99],[99,-32,-57],[135,-32,0],[117,-32,68],[68,-32,117],[0,-32,135],[-68,-32,117],[-117,-32,68],[-135,-32,0],[-117,-32,-68],[-68,-32,-117],[0,-32,-135],[68,-32,-117],[117,-32,-68],[147,-20,0],[127,-20,74],[74,-20,127],[0,-20,147],[-74,-20,127],[-127,-20,74],[-147,-20,0],[-127,-20,-74],[-74,-20,-127],[0,-20,-147],[74,-20,-127],[127,-20,-74],[147,20,0],[127,20,74],[74,20,127],[0,20,147],[-74,20,127],[-127,20,74],[-147,20,0],[-127,20,-74],[-74,20,-127],[0,20,-147],[74,20,-127],[127,20,-74],[135,32,0],[117,32,68],[68,32,117],[0,32,135],[-68,32,117],[-117,32,68],[-135,32,0],[-117,32,-68],[-68,32,-117],[0,32,-135],[68,32,-117],[117,32,-68],[114,32,0],[99,32,57],[57,32,99],[0,32,114],[-57,32,99],[-99,32,57],[-114,32,0],[-99,32,-57],[-57,32,-99],[0,32,-114],[57,32,-99],[99,32,-57],[103,24,0],[89,24,52],[52,24,89],[0,24,103],[-52,24,89],[-89,24,52],[-103,24,0],[-89,24,-52],[-52,24,-89],[0,24,-103],[52,24,-89],[89,24,-52],[0,24,0],[85,-27,0],[24,-27,26],[0,-27,94],[-24,-27,26],[-85,-27,0],[-24,-27,-26],[0,-27,-94],[24,-27,-26],[0,-41,0],[85,27,0],[24,27,26],[0,27,94],[-24,27,26],[-85,27,0],[-24,27,-26],[0,27,-94],[24,27,-26],[0,41,0]],[[0,0,2,1],[0,0,3,2],[0,0,4,3],[0,0,5,4],[0,0,6,5],[0,0,7,6],[0,0,8,7],[0,0,9,8],[0,0,10,9],[0,0,11,10],[0,0,12,11],[0,0,1,12],[1,1,2,14,13],[1,2,3,15,14],[1,3,4,16,15],[1,4,5,17,16],[1,5,6,18,17],[1,6,7,19,18],[1,7,8,20,19],[1,8,9,21,20],[1,9,10,22,21],[1,10,11,23,22],[1,11,12,24,23],[1,12,1,13,24],[2,13,14,26,25],[2,14,15,27,26],[2,15,16,28,27],[2,16,17,29,28],[2,17,18,30,29],[2,18,19,31,30],[2,19,20,32,31],[2,20,21,33,32],[2,21,22,34,33],[2,22,23,35,34],[2,23,24,36,35],[2,24,13,25,36],[3,25,26,38,37],[2,26,27,39,38],[3,27,28,40,39],[2,28,29,41,40],[3,29,30,42,41],[2,30,31,43,42],[3,31,32,44,43],[2,32,33,45,44],[3,33,34,46,45],[2,34,35,47,46],[3,35,36,48,47],[2,36,25,37,48],[1,37,38,50,49],[0,38,39,51,50],[1,39,40,52,51],[0,40,41,53,52],[1,41,42,54,53],[0,42,43,55,54],[1,43,44,56,55],[0,44,45,57,56],[1,45,46,58,57],[0,46,47,59,58],[1,47,48,60,59],[0,48,37,49,60],[3,49,50,62,61],[2,50,51,63,62],[3,51,52,64,63],[2,52,53,65,64],[3,53,54,66,65],[2,54,55,67,66],[3,55,56,68,67],[2,56,57,69,68],[3,57,58,70,69],[2,58,59,71,70],[3,59,60,72,71],[2,60,49,61,72],[2,61,62,74,73],[2,62,63,75,74],[2,63,64,76,75],[2,64,65,77,76],[2,65,66,78,77],[2,66,67,79,78],[2,67,68,80,79],[2,68,69,81,80],[2,69,70,82,81],[2,70,71,83,82],[2,71,72,84,83],[2,72,61,73,84],[1,73,74,86,85],[1,74,75,87,86],[1,75,76,88,87],[1,76,77,89,88],[1,77,78,90,89],[1,78,79,91,90],[1,79,80,92,91],[1,80,81,93,92],[1,81,82,94,93],[1,82,83,95,94],[1,83,84,96,95],[1,84,73,85,96],[0,85,86,97],[0,86,87,97],[0,87,88,97],[0,88,89,97],[0,89,90,97],[0,90,91,97],[0,91,92,97],[0,92,93,97],[0,93,94,97],[0,94,95,97],[0,95,96,97],[0,96,85,97],[3,106,99,98],[4,106,100,99],[3,106,101,100],[4,106,102,101],[3,106,103,102],[4,106,104,103],[3,106,105,104],[4,106,98,105],[3,107,108,115],[4,108,109,115],[3,109,110,115],[4,110,111,115],[3,111,112,115],[4,112,113,115],[3,113,114,115],[4,114,107,115]]]
+const gemData:Facets=[[[0,-246,0],[133,-63,0],[66,-63,115],[-66,-63,115],[-133,-63,0],[-66,-63,-115],[66,-63,-115],[113,100,29],[32,100,113],[-82,100,84],[-113,100,-29],[-32,100,-113],[82,100,-84],[64,179,16],[18,179,64],[-46,179,47],[-64,179,-16],[-18,179,-64],[46,179,-47],[0,234,0]],[[0,0,2,1],[1,0,3,2],[2,0,4,3],[0,0,5,4],[1,0,6,5],[2,0,1,6],[1,1,2,8],[2,1,8,7],[2,2,3,9],[3,2,9,8],[3,3,4,10],[1,3,10,9],[1,4,5,11],[3,4,11,10],[3,5,6,12],[2,5,12,11],[2,6,1,7],[1,6,7,12],[2,7,8,14],[4,7,14,13],[4,8,9,15],[3,8,15,14],[3,9,10,16],[2,9,16,15],[2,10,11,17],[4,10,17,16],[4,11,12,18],[3,11,18,17],[3,12,7,13],[2,12,13,18],[4,13,14,19],[3,14,15,19],[4,15,16,19],[3,16,17,19],[4,17,18,19],[3,18,13,19]]]
+// End pickup cuts
+function cut(scene:Scene,name:string,[points,faces]:Facets,palette:string[]){
+ const mesh=new Mesh(name,scene),data=new VertexData()
+ const positions:number[]=[],colors:number[]=[],indices:number[]=[],normals:number[]=[]
+ for(const face of faces){
+  const rgb=Color3.FromHexString(palette[face[0]!]!).toLinearSpace()
+  const start=positions.length/3
+  for(let i=1;i<face.length;i++){
+   const v=points[face[i]!]!
+   positions.push(v[0]!*.001,v[1]!*.001,v[2]!*.001);colors.push(rgb.r,rgb.g,rgb.b,1)
+   if(i>=3)indices.push(start,start+i-2,start+i-1)
+  }
  }
+ VertexData.ComputeNormals(positions,indices,normals)
+ data.positions=positions;data.colors=colors;data.indices=indices;data.normals=normals
+ data.applyToMesh(mesh)
+ const mat=new StandardMaterial(name,scene)
+ mat.diffuseColor=new Color3(.48,.48,.48);mat.emissiveColor=new Color3(.49,.49,.49)
+ mat.specularColor=new Color3(.3,.26,.23);mat.backFaceCulling=false
+ mesh.material=mat;mesh.isVisible=false;mesh.isPickable=false
+ return mesh
+}
+
+export function pickupView(scene:Scene){
+ const gem=cut(scene,'XP shard',gemData,['#07637a','#0e98a8','#23dcbd','#86ffe2','#e3fff5'])
+ const coin=cut(scene,'Gold mark',coinData,['#be6817','#7c3b1a','#f8bd3e','#ffe890','#fff9c7'])
  const pool:{a:ReturnType<typeof gem.createInstance>,b:ReturnType<typeof coin.createInstance>}[]=[]
  return (run:Progression,active:boolean,t:number)=>{
   const n=active?run.drops.length:0
@@ -23,8 +46,8 @@ export function pickupView(scene:Scene){
    a.setEnabled(i<n);b.setEnabled(i<n)
    if(i>=n)continue
    const d=run.drops[i]!,y=d.y+.36+.06*Math.sin(3*t+d.x)
-   a.position.set(d.x,y,d.z);a.scaling.y=1.55;a.rotation.y=t*2
-   b.position.set(d.x+.21,y-.15,d.z);b.rotation.set(1,t*2,0)
+   a.position.set(d.x-.08,y+.09,d.z);a.rotation.y=t*2
+   b.position.set(d.x+.23,y-.08,d.z-.09);b.rotation.set(-.6,t*1.55,.12)
   }
  }
 }

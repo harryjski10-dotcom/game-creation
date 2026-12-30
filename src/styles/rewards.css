@@ -1,0 +1,76 @@
+/* Hand cut gilded frames, with the bright centre reserved for the sprite. */
+.sigil{display:inline-block;width:1.3em;height:1.3em;vertical-align:middle;flex:none;filter:drop-shadow(0 2px 0 #080b13)}
+body #level-up,body #ability-lab{
+ --edge:#bc985e;
+ border:1px solid var(--edge);outline:1px solid #9775426e;outline-offset:-6px;
+ background:radial-gradient(ellipse 75% 50% at top,#21394399,transparent),
+ repeating-linear-gradient(122deg,#fff1ca03 0 1px,transparent 1px 5px),#10171f;
+ color:#f8e9bf;box-shadow:0 0 0 4px #101318,0 0 0 5px #866740,0 22px 90px #000e;
+ scrollbar-color:#ae8e56 #10161d
+}
+body #level-up::backdrop,body #ability-lab::backdrop{background:radial-gradient(ellipse,#080d166e,#060914ec)}
+body #level-up>small,body #ability-lab header small{letter-spacing:.23em;font:bold .72rem system-ui;color:#e5bd7f}
+body #level-up h2,body #ability-lab h2{font:normal clamp(1.6rem,3.2vw,2.4rem) Georgia,serif;letter-spacing:.025em;color:#fff0c8;text-shadow:0 3px #070910}
+body #level-up h2:before,body #level-up h2:after{content:'◆';font-size:.38em;color:#dcb878;vertical-align:middle;margin:0 .95em}
+body #level-up p,body #ability-lab p{color:#c4cece;font-size:.9rem}
+body #level-up{width:min(94vw,53rem)}
+body #level-up button,body #level-up button.ability-card,body #ability-lab section button{
+ --rarity:#eec775;position:relative;
+ background:radial-gradient(ellipse at 50% 20%,color-mix(in srgb,var(--rarity) 17%,#111724),transparent 65%),linear-gradient(#19222c,#0f161f);
+ border:1px solid color-mix(in srgb,var(--rarity) 60%,#111722);
+ box-shadow:inset 0 0 0 3px #10151b,inset 0 0 0 4px color-mix(in srgb,var(--rarity) 25%,#121824);
+ transition:background .16s,box-shadow .16s;min-width:0
+}
+body #level-up button:before,body #level-up button:after{
+ content:'';position:absolute;left:50%;width:8px;height:8px;background:var(--rarity);
+ transform:translate(-50%,-50%) rotate(45deg);box-shadow:0 0 0 2px #131920
+}
+body #level-up button:before{top:0}body #level-up button:after{top:100%}
+body #level-up button{grid-template-rows:7rem auto 1fr auto;padding:1.15rem .8rem;gap:.7rem}
+body #level-up button em,body #level-up button.ability-card em{
+ display:grid;place-items:center;justify-self:center;position:relative;
+ border:0;background:none;width:6rem;height:6rem;isolation:isolate
+}
+body #level-up button em:before{
+ content:'';position:absolute;width:76%;height:76%;transform:rotate(45deg);z-index:-1;
+ border:1px solid var(--rarity);background:radial-gradient(color-mix(in srgb,var(--rarity) 32%,#0c121f),#10161f 78%);
+ box-shadow:0 0 0 4px #111722,0 0 0 5px color-mix(in srgb,var(--rarity) 28%,#101a21),0 0 28px color-mix(in srgb,var(--rarity) 20%,transparent)
+}
+body #level-up .sigil{width:73%;height:73%;filter:drop-shadow(0 3px 0 #050910) drop-shadow(0 0 12px color-mix(in srgb,var(--rarity) 45%,transparent))}
+body #level-up button strong{color:#fff1cc;font-size:clamp(1.08rem,2vw,1.38rem)}
+body #level-up button span{line-height:1.45;color:#d3dcde;text-wrap:balance}
+body #level-up button small{font:bold .73rem system-ui;text-transform:uppercase;letter-spacing:.13em;padding:.5rem 0 .12rem;border-top:1px solid #cfb27938;color:var(--rarity)}
+body #ability-lab{width:min(95vw,1070px)}
+body #ability-lab .tools{background:#121a23;padding:.65rem 0;box-shadow:0 1px 0 #ae8e5650;z-index:2;margin-bottom:.85rem}
+body #ability-lab .tools button{border-color:#816b4e;background:#202a36;color:#fff0d0}
+body #ability-lab section{grid-template-columns:repeat(auto-fit,minmax(min(225px,100%),1fr));gap:.65rem}
+body #ability-lab section button{grid-template-columns:3.2rem 1fr;padding:.9rem;gap:.28rem .6rem}
+body #ability-lab section button[aria-pressed=true]{
+ background:linear-gradient(130deg,color-mix(in srgb,var(--rarity) 26%,#182230),#142327);border-color:var(--rarity);
+ box-shadow:inset 0 0 0 3px #10151b,inset 0 0 0 4px var(--rarity)
+}
+body #ability-lab section button[aria-pressed=true]:after{right:.7rem;top:.6rem;color:var(--rarity)}
+body #ability-lab section i{background:#0f171f;border:1px solid #9f937a45;padding:.18rem;line-height:1}
+body #ability-lab i .sigil{width:100%;height:auto}
+body #ability-lab section small{padding-right:1rem;letter-spacing:.08em}
+body #ability-lab section span{color:#c9d1d5}
+body #level-up button:is(:hover,:focus-visible),body #ability-lab button:enabled:is(:hover,:focus-visible){outline:2px solid #ffe7a8;outline-offset:1px;box-shadow:inset 0 0 20px #ffea9f24,0 0 18px #ffea9f1c}
+body #loot-gain:not([hidden]),body #ability-build p,body #chest-prompt:not([hidden]){display:flex;align-items:center;gap:.45rem}
+body #loot-gain{white-space:nowrap;color:#fff0b6;background:#101723ee;border-left:2px solid #ebb756}
+body #chest-prompt .sigil{width:2rem;height:2rem}
+@media(prefers-reduced-motion:no-preference){
+ body #level-up[open] button{animation:unseal .24s ease-out both}
+ body #level-up[open] button:nth-child(2){animation-delay:.05s}
+ body #level-up[open] button:nth-child(3){animation-delay:.1s}
+ @keyframes unseal{from{opacity:.4;transform:translateY(8px)}to{opacity:1;transform:none}}
+}
+@media(max-width:600px),(max-height:480px){
+ body #level-up button{grid-template:auto auto / 3.3rem 1fr auto;padding:.6rem;gap:.2rem .4rem}
+ body #level-up button em,body #level-up button.ability-card em{width:3rem;height:3rem;grid-row:1/3}
+ body #level-up button small{border:0;padding:0;font-size:.62rem}
+ body #level-up button span{min-height:0;font-size:.78rem}
+ body #level-up button strong{font-size:1rem}
+ body #level-up button:before,body #level-up button:after{display:none}
+ body #level-up p{margin:.3rem 0 .8rem}
+ body #level-up div{margin-bottom:.6rem}
+}

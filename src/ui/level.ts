@@ -1,3 +1,5 @@
+import '../styles/rewards.css'
+import {icon} from './icons'
 import {catalogue,colours,tiers} from '../gameplay/relics'
 import type {Combat} from '../gameplay/combat'
 import {upgrades} from '../gameplay/progression'
@@ -10,11 +12,12 @@ export function levelMenu(c:Combat,clear:()=>void,resume:()=>void,open:()=>void,
  const caption=document.querySelector('#xp-caption')!,mastery=document.querySelector('#mastery')!
  const build=document.createElement('details'),prompt=document.createElement('button')
  build.id='ability-build';prompt.id='chest-prompt';prompt.type='button';prompt.onclick=open
- prompt.textContent='B  ·  Open chest  ·  Free'
+ prompt.innerHTML=icon('chest')+'<kbd>B</kbd> Open chest · Free'
  prompt.hidden=build.hidden=true
  document.querySelector('#app')!.append(build,prompt)
  const toast=document.createElement('output')
  toast.id='loot-gain';toast.hidden=true;document.querySelector('#rank')!.append(toast)
+ let priorLevel=run.level,levelUntil=0
  let previousEarned=0,previousCoins=0,until=0,signature=''
  let count=-1
  const dialog=document.createElement('dialog')
@@ -32,19 +35,20 @@ export function levelMenu(c:Combat,clear:()=>void,resume:()=>void,open:()=>void,
  function show(){
   clear()
   const chest=c.magic.offers.length>0
-  dialog.querySelector('small')!.textContent=chest?'ELDERGROVE   ◆   FREE CHEST':'IRONCLAD   ◆   RUN LEVEL'
+  dialog.dataset.gift=chest?'chest':'level'
+  dialog.querySelector('small')!.textContent=chest?'ELDERGROVE   ◆   FREE CHEST':'IRONCLAD   ◆   MILESTONE'
   dialog.querySelector('h2')!.textContent=chest?'Choose an ability':'Level '+run.level
-  dialog.querySelector('p')!.textContent=chest?'Keep one gift until the end of this run.':'Choose one blessing for this run'
+  dialog.querySelector('p')!.textContent=chest?'Pick one gift. Its effect is automatic for this run.':'Choose a blessing for this run. Your next choice is at level '+run.nextBlessing+'.'
   cards.replaceChildren()
   c.magic.offers.forEach((id,i)=>{
-   const [name,tier,icon,desc]=catalogue[id],b=document.createElement('button')
+   const [name,tier,,desc]=catalogue[id],b=document.createElement('button')
    b.className='ability-card';b.style.setProperty('--rarity',colours[tier])
-   b.innerHTML='<em aria-hidden="true">'+icon+'</em><strong>'+name+'</strong><span>'+desc+'</span><small>'+(i+1)+' · '+tiers[tier]+'</small>'
+   b.innerHTML='<em aria-hidden="true">'+icon(id)+'</em><strong>'+name+'</strong><span>'+desc+'</span><small>'+(i+1)+' · '+tiers[tier]+'</small>'
    b.onclick=()=>choose(i);cards.append(b)
   })
   run.choices.forEach((id,i)=>{
-   const [title,desc,icon]=upgrades[id],b=document.createElement('button')
-   b.innerHTML='<em aria-hidden="true">'+icon+'</em><strong>'+title+'</strong><span>'+desc+'</span><small>'+(i+1)+' · Rank '+(run.ranks[id]+1)+'</small>'
+   const [title,desc]=upgrades[id],b=document.createElement('button')
+   b.innerHTML='<em aria-hidden="true">'+icon(id)+'</em><strong>'+title+'</strong><span>'+desc+'</span><small>'+(i+1)+' · Rank '+(run.ranks[id]+1)+'</small>'
    b.onclick=()=>choose(i);cards.append(b)
   })
   if(!dialog.open)dialog.showModal()
@@ -68,20 +72,26 @@ export function levelMenu(c:Combat,clear:()=>void,resume:()=>void,open:()=>void,
    count=c.magic.owned.size;build.hidden=!count
    build.innerHTML='<summary>Abilities · '+count+'</summary>'
    for(const id of c.magic.owned){
-    const [name,tier,icon,desc]=catalogue[id],row=document.createElement('p')
-    row.style.color=colours[tier];row.textContent=icon+'  '+name
+    const [name,tier,,desc]=catalogue[id],row=document.createElement('p')
+    row.style.color=colours[tier];row.innerHTML=icon(id)+name
     row.title=tiers[tier]+' · '+desc;build.append(row)
    }
   }
-  if(run.earned>previousEarned){
-   toast.textContent='+'+(run.earned-previousEarned)+' XP  ·  +'+(run.coins-previousCoins)+' coins'
-   until=performance.now()+1500
+  const now=performance.now()
+  if(run.level>priorLevel&&run.level%5!==0)levelUntil=now+1700
+  if(run.level<priorLevel||c.paused){until=levelUntil=0}
+  if(!c.paused&&(run.earned>previousEarned||run.coins>previousCoins||run.level>priorLevel)){
+   const xp=run.earned-previousEarned,coins=run.coins-previousCoins
+   toast.innerHTML=(now<levelUntil?icon('level')+'Level '+run.level+'  ':'')+
+    (xp>0?'+'+xp+' XP':'')+(coins>0?icon('coin')+'+'+coins+' coins':'')
+   until=Math.max(levelUntil,now+1250)
   }
-  if(!run.earned)until=0
+  priorLevel=run.level
+  if(!run.earned&&!run.coins)until=levelUntil=0
   previousEarned=run.earned;previousCoins=run.coins
   toast.hidden=performance.now()>=until
   if(!practice&&run.mastery>save.value){save.add(run.mastery-save.value);run.mastery=save.value}
-  const next='Lv '+run.level+'   ·   '+run.xp+' / '+run.target+' XP   ·   '+run.coins+' coins'
+  const next='Lv '+run.level+'   ·   '+run.xp+' / '+run.target+' XP   ·   Gift at Lv '+run.nextBlessing
   if(previous!==next+run.mastery){
    previous=next+run.mastery;meter.max=run.target;meter.value=run.xp;caption.textContent=next
    mastery.textContent=practice?'Practice · '+run.earned+' XP earned · Not saved':
