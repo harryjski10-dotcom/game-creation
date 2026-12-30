@@ -184,13 +184,29 @@ export function gateways(scene:Scene){
     const A=(3*i+1)*Math.PI/24,R=39.4
     const tx=Math.cos(A),tz=-Math.sin(A),rx=Math.sin(A),rz=Math.cos(A)
     const X=R*rx,Z=R*rz
+    // Layer the silhouette behind the arches, leaving a gap above the north pass.
+    if(i!==0&&i!==15){
+      const ridge=7+6*Math.cos(A*3+.3)**2
+      for(const k of [-1,0,1]){
+        const x=rx*55+k*7*tx,z=rz*55+k*7*tz,y=ridge+4*Math.sin(A*7+k)
+        form(x,-1,z,10,x+tx*3,y*.69,z+tz*3,6,0x485954,7)
+        form(x+tx*3,y*.69,z+tz*3,6,x+tx*5,y,z+tz*5,2.3,0x627264,7)
+      }
+    }
     // Partially ruined cloister, with individual courses and carved capitals.
     for(const side of [-1,1]){
       const x=X+side*1.95*tx,z=Z+side*1.95*tz,height=side===1&&i%3===0?2.6:5.2
       slab(x,z,-A,2.05,2.1,.28,0x848d78,-.27)
       slab(x,z,-A,1.7,1.8,.25,0xa0a38a,.01)
       for(let y=.25;y<height;y+=.68){
-        slab(x,z,-A+(rand()-.5)*.035,1.22-rand()*.09,1.28,.59,pick(stone),y)
+        slab(x,z,-A+(rand()-.5)*.035,1.22-rand()*.09,1.28,Math.min(.684,height-y+.08),pick(stone),y)
+      }
+      // Roots climb from outside the walkable rim into the capital.
+      if((i+side)%3===0){
+        const px=x-rx*.73,pz=z-rz*.73
+        form(px-rx*2.4,-.16,pz-rz*2.4,.22,px+tx,.55,pz+tz,.54,0x51402c)
+        form(px+tx,.55,pz+tz,.54,px-tx*.49,height*.52,pz-tz*.49,.32,0x695134)
+        form(px-tx*.49,height*.52,pz-tz*.49,.32,px+tx*.4,height,pz+tz*.4,.09,0x866545)
       }
       if(height>5){
         slab(x,z,-A,1.60,1.58,.23,0x9c9b81,height-.04)
@@ -232,6 +248,17 @@ export function gateways(scene:Scene){
         form(x+u*4,fy-2.1,z+w*4,1.2,x+u*5,fy+.1,z+w*5,4.4,foliage,8)
         form(x+u*5,fy+.1,z+w*5,4.4,x+u*4.5,fy+2.7,z+w*4.5,2.25,foliage,8)
         form(x+u*4.5,fy+2.7,z+w*4.5,2.25,x+u*4.1,fy+4.2,z+w*4.1,.31,0x9da966,7)
+      }
+      // A low secondary canopy breaks the bare trunks around the damaged cloister.
+      if(j===0&&i%3!==1){
+        const y=6.7+1.35*Math.sin(i*4)
+        form(x+dx,4,z+dz,.68,x-rx*4,y,z-rz*4,.24,0x66523a)
+        for(const k of [-1,0,1]){
+          const px=x-rx*4+tx*k*2.6,pz=z-rz*4+tz*k*2.6,h0=y-.85*k*k
+          form(px,h0-1,pz,.66,px+tx,h0,pz+tz,3.48,0x3b583a)
+          form(px+tx,h0,pz+tz,3.48,px,h0+1.74,pz,1.77,0x69894b)
+          form(px,h0+1.74,pz,1.77,px-tx,h0+2.22,pz-tz,.36,0x9dae61)
+        }
       }
       // Small torn moss shelves break up each main trunk.
       for(let k=0;k<4;k++){
@@ -279,7 +306,7 @@ export function gateways(scene:Scene){
   })
   const fog=scene.fogColor.clone(),sky=scene.clearColor.clone()
   const savedFogStart=scene.fogStart,savedFogEnd=scene.fogEnd
-  const dusk=[new Color3(.44,.53,.48),new Color3(.54,.53,.42),new Color3(.59,.43,.34)]
+  const dusk=[new Color3(.51,.615,.59),new Color3(.54,.53,.42),new Color3(.59,.43,.34)]
   const sun=scene.lights.find(l=>l.name==='sun'),ambient=scene.lights.find(l=>l.name==='sky')
   const savedSun=sun?.diffuse.clone(),savedAmbient=ambient?.diffuse.clone()
   const savedSunIntensity=sun?.intensity,savedAmbientIntensity=ambient?.intensity
@@ -390,7 +417,24 @@ export function gateways(scene:Scene){
       wood.finish()
       return {root,side}
     })
+    const grit=[-1,1].map(side=>{
+      const chips=batch('Sill fragments',bark,base)
+      for(let i=0;i<19;i++){
+        const x=side*(1.87+1.5*Math.sin(i*4.2)),z=-1.18+.6*Math.sin(i*3.1)
+        chips.slab(x,z,i*.7,.05+.03*(i%5),.12,.048,0x9e8560,.24+.54*Math.cos(i)*Math.cos(i))
+      }
+      return {mesh:chips.finish(),side}
+    })
     return (t:number,clock:number,reduced:boolean)=>{
+      for(const {mesh,side} of grit){
+        const u=(t-.27)/.53
+        mesh.setEnabled(!reduced&&u>0&&u<1)
+        if(mesh.isEnabled()){
+          mesh.position.set(side*u*.83,0,-u*.77)
+          mesh.scaling.y=4*u*(1-u)
+          mesh.rotation.y=side*.23*u
+        }
+      }
       const release=Math.min(1,t*1.45)
       for(const {root,side} of braces){
         root.setEnabled(t>0)

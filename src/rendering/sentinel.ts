@@ -31,7 +31,8 @@ export function sentinel(scene:Scene){
  const head=joint('witness mask',torso,0,2.48,.68),growth=joint('elder branches',torso)
  const surface=new StandardMaterial('ancient oak and granite',scene),fire=new StandardMaterial('heart of amber',scene)
  surface.diffuseColor=Color3.White();surface.specularColor=new Color3(.09,.08,.05);surface.specularPower=24
- surface.backFaceCulling=fire.backFaceCulling=false
+ // Outward winding lets the rasterizer discard hidden sides of the fitted shells.
+ surface.backFaceCulling=fire.backFaceCulling=true
  fire.disableLighting=true;fire.emissiveColor=new Color3(1.05,.52,.10)
  let seed=691
  const rng=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)

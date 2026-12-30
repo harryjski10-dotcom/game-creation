@@ -9,7 +9,7 @@ type Shot={title:string,subtitle:string,rails:Rail[]}
 const shots:Record<ShotKind,Shot>={
  sentinel:{title:'Rootbound Sentinel',subtitle:'The earth awakens',rails:[
   [.95,[-5,7,-9,0,0,0,.93],[-3,4,-8,0,.3,0,.8]],
-  [2.18,[3,1,-5,0,0,-1,.8],[2,3,-5,0,2.45,-1,.72]],
+  [2.18,[3,1,-5,0,0,-1,.79],[1.45,3.2,-4.8,0,3,-1,.68]],
   [3.5,[-4,1,-10,0,3,0,.95],[-2,2,-12,0,3.7,0,.87]]]},
  threshold:{title:'The sanctuary opens',subtitle:'North Gate',rails:[
   [.82,[3,4,-7,0,.1,0,.89],[2,3,-6,0,1,0,.8]],
@@ -17,7 +17,7 @@ const shots:Record<ShotKind,Shot>={
   [2.25,[-2,2,-11,0,3,0,.88],[0,3,-12,0,3.6,0,.86]]]},
  beast:{title:'Ancient Forest Beast',subtitle:'The Dusk Sanctuary',rails:[
   [1,[-16,10,-19,0,3,0,.91],[-11,7,-16,0,4,0,.82]],
-  [2.14,[7,4,-8,0,4,-4,.66],[5,6,-9,0,6,-4,.59]],
+  [2.14,[6,3.2,-8,0,3.36,-4,.67],[4.4,6.2,-8.6,0,6.65,-4,.55]],
   [3.5,[-12,2,-18,0,6,0,.96],[-6,4,-22,0,6.4,0,.87]]]},
  victory:{title:'Eldergrove cleared',subtitle:'A way forward',rails:[
   [.94,[-5,1,-6,0,.4,0,.73],[-4,2,-7,0,2,0,.8]],

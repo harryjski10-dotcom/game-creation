@@ -42,7 +42,7 @@ export function bossView(scene:Scene,shadow?:ShadowGenerator){
     if(t<0||t>1)return
     const a=i*2.4,r=1.12+t*(1.4+i%3*.42)
     q.setEnabled(true);q.position.set(p.x+offset+Math.cos(a)*r,p.y+4*t*(1-t)*(.48+i%5*.22),p.z+Math.sin(a)*r)
-    q.rotation.set(a+t*3,t*4,a);q.scaling.setAll(.76*(1-t*t))
+    q.rotation.set(a+t*3,t*4,a);q.scaling.set(.29,.15+.047*(i%4),.51).scaleInPlace(1-t*t)
    })
   }
   // Damage occurs at 55% of each authored strike. The expanding ring and fragments

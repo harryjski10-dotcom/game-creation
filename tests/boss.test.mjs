@@ -149,3 +149,20 @@ test('both Blender head surfaces are closed with consistent winding',async()=>{
   for(const edge of edges)assert.ok(edges.has(edge.split(':').reverse().join(':')))
  }
 })
+
+test('Beast charge and leap finish braced for the recovery opening',async()=>{
+ const engine=new NullEngine()
+ try{
+  const {beast}=await host.ssrLoadModule('/src/rendering/beast.ts')
+  const scene=new Scene(engine),rig=beast(scene)
+  const neck=scene.getTransformNodeByName('Briar mane')
+  const body=scene.getTransformNodeByName('Cedar heartwood')
+  for(const move of ['charge','leap']){
+   rig.pose(move,1,1,3,false)
+   const pitch=neck.rotation.x,y=body.position.y
+   rig.pose('stuck',0,1,3,false)
+   assert.ok(Math.abs(neck.rotation.x-pitch)<.08)
+   assert.ok(Math.abs(body.position.y-y)<.02)
+  }
+ }finally{engine.dispose()}
+})

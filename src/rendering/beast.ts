@@ -235,14 +235,16 @@ export function beast(scene:Scene){
  batches.clear()
 
  const walk=new Stride(3.27)
- let rushPhase=0,last=0
+ let rushPhase=0,last=0,rushWeight=0
  function pose(move:string,t:number,phase:number,time:number,walking:boolean){
   const dt=Math.max(0,Math.min(.1,time-last));last=time
   const rush=move==='charge'&&t>=.28&&t<.56
   walk.advance(time,root.position.x,root.position.z,walking&&!rush)
-  if(rush)rushPhase+=dt*14
+  if(time===0)rushWeight=0
+  rushWeight+=((rush?1:0)-rushWeight)*(1-Math.exp(-22*dt))
+  if(rushWeight>.001)rushPhase+=dt*14
   else rushPhase=0
-  const gait=rush?rushPhase:walk.phase*PI*2,pace=rush?1:walk.weight
+  const gait=rushWeight>.001?rushPhase:walk.phase*PI*2,pace=Math.max(walk.weight,rushWeight)
   const breath=sin(time*1.86),growth=phase-1-(phase>1&&move==='transform'?1-smooth(t/.8):0)
   let lift=.025*breath,bodyDrop=0,pitch=0,neckPitch=0,headPitch=0,neckYaw=0,neckRoll=0,frontLift=0,frontReach=0,tailWhip=0
   const attack=curve(t,[[0,0],[.28,.5],[.42,1],[.55,.8],[.76,.23],[1,0]])
@@ -257,10 +259,10 @@ export function beast(scene:Scene){
     tailWhip=.31*sin(t*Math.PI*2);break
    }
    case 'charge':{
-    const coil=curve(t,[[0,0],[.21,1],[.28,1],[.42,.35],[.55,.48],[.62,1],[.86,.32],[1,0]])
+    const coil=curve(t,[[0,0],[.21,1],[.28,1],[.42,.35],[.55,.48],[.62,1],[.83,.78],[1,.92]])
     bodyDrop=-.6*coil;pitch=.10*coil;neckPitch=.74*coil;headPitch=.27*coil
     frontReach=curve(t,[[0,0],[.27,-.28],[.39,.45],[.55,.12],[.8,0],[1,0]])
-    tailWhip=.48*coil;break
+    tailWhip=.48*coil*(1-smooth((t-.64)/.36));break
    }
    case 'antlers':{
     neckYaw=curve(t,[[0,0],[.28,-.85],[.42,-1.04],[.55,1.16],[.64,.84],[1,0]])
@@ -276,7 +278,9 @@ export function beast(scene:Scene){
     const crouch=curve(t,[[0,0],[.23,1],[.28,.55],[.34,0],[.52,0],[.55,1],[.67,.82],[.94,0],[1,0]])
     lift=t>=.28&&t<=.55?2.9*sin(PI*(t-.28)/.27):0
     pitch=curve(t,[[0,0],[.23,.09],[.30,-.28],[.44,-.13],[.55,.18],[.73,.06],[1,0]])
-    bodyDrop=-.63*crouch;frontLift=.66*Math.max(0,lift)/2.9;frontReach=.51*Math.max(0,lift)/2.9;neckPitch=.45*crouch-.16*Math.max(0,lift)/2.9;break
+    bodyDrop=-.63*crouch;frontLift=.66*Math.max(0,lift)/2.9;frontReach=.51*Math.max(0,lift)/2.9;neckPitch=.45*crouch-.16*Math.max(0,lift)/2.9
+    const brace=smooth((t-.69)/.31)
+    bodyDrop-=.552*brace;pitch+=.129*brace;neckPitch+=.736*brace;headPitch+=.147*brace;break
    }
    case 'roots':{bodyDrop=-.37*attack;neckPitch=.74*attack;headPitch=.25*attack;frontLift=.3*pulse(t,.32,.42,.55);break}
    case 'resonance':{neckPitch=-.23*attack-.3*pulse(t,.29,.55,.88);headPitch=-.24*attack;pitch=-.1*attack;tailWhip=.4*attack;break}
@@ -314,10 +318,10 @@ export function beast(scene:Scene){
   for(const {hip,knee,hoof,sign,front,x,z} of legs){
    // Maintain planted feet when the body pitches and drops. Diagonal trot pairs
    // plus forward reach during a rear/impact, instead of oscillating pivots.
-   const cycle=gait+(front*sign<0?PI:0)+(rush?sign*.45:0)
+   const cycle=gait+(front*sign<0?PI:0)+sign*.45*rushWeight
    const footfall=walk.foot(front*sign<0)
-   const stride=rush?sin(cycle)*1.62:footfall.reach
-   const step=rush?Math.max(0,cos(cycle))*.95:footfall.lift*(front>0?.52:.395)
+   const stride=footfall.reach+sin(cycle)*1.62*rushWeight
+   const step=Math.max(0,cos(cycle))*.95*rushWeight+footfall.lift*(front>0?.52:.395)
    const plantedY=.25+step+(front>0?frontLift:0)+dying*.22
    const targetZ=z+stride+(front>0?frontReach:0)
    const cy=cos(body.rotation.y),sy=sin(body.rotation.y),rx=x*cy+z*sy,rz=z*cy-x*sy
