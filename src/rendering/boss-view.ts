@@ -36,6 +36,15 @@ export function bossView(scene:Scene,shadow?:ShadowGenerator){
   if(!boss)return
   const model=models[boss.kind],p=boss.p;model.root.position.set(p.x+offset,p.y,p.z);model.root.rotation.y=boss.yaw;model.pose(boss.move,boss.progress,boss.phase,boss.time,boss.walking)
   contact.setEnabled(true);contact.position.set(p.x+offset,p.y+.028,p.z);contact.scaling.set(boss.kind==='beast'?3.6:2.15,1,boss.kind==='beast'?3.0:1.8)
+  if(!reduced&&boss.kind==='sentinel'&&boss.move==='emerge'){
+   debris.forEach((q,i)=>{
+    const t=(boss.progress-.08-(i%6)*.062)/.32
+    if(t<0||t>1)return
+    const a=i*2.4,r=1.12+t*(1.4+i%3*.42)
+    q.setEnabled(true);q.position.set(p.x+offset+Math.cos(a)*r,p.y+4*t*(1-t)*(.48+i%5*.22),p.z+Math.sin(a)*r)
+    q.rotation.set(a+t*3,t*4,a);q.scaling.setAll(.76*(1-t*t))
+   })
+  }
   // Damage occurs at 55% of each authored strike. The expanding ring and fragments
   // are timed to that same beat, including animation preview, without affecting simulation.
   if(boss.data?.damage&&boss.progress>=.55&&boss.progress<.86){
@@ -49,7 +58,7 @@ export function bossView(scene:Scene,shadow?:ShadowGenerator){
    if(!reduced&&!tangled&&!spirit)debris.forEach((q,i)=>{const a=i*2.39996323,travel=(.27+.7*(i%7)/7)*r*t;q.setEnabled(true);q.position.set(at.x+offset+Math.cos(a)*travel,at.y+.08+Math.sin(Math.PI*t)*(1.1+(i%5)*.18),at.z+Math.sin(a)*travel);q.rotation.set(i+t*4,i*.73,t*8);q.scaling.setAll(1-t*.8)})
   }
   const w=boss.warning
-  if(w){disk.setEnabled(true);ring.setEnabled(true);disk.position.set(w.x+offset,w.y+.06,w.z);ring.position.set(w.x+offset,w.y+.09,w.z);disk.scaling.set(w.radius,1,w.radius);ring.scaling.set(w.radius,1,w.radius);m.alpha=.13+.18*Math.min(1,w.progress)
+  if(w){disk.setEnabled(true);ring.setEnabled(true);disk.position.set(w.x+offset,w.y+.06,w.z);ring.position.set(w.x+offset,w.y+.09,w.z);disk.scaling.set(w.radius,1,w.radius);ring.scaling.set(w.radius,1,w.radius);m.alpha=.07+.12*Math.min(1,w.progress)
    if(w.shape==='charge'){const dx=w.x-p.x,dz=w.z-p.z;lane.setEnabled(true);lane.position.set((w.x+p.x)/2+offset,p.y+.06,(w.z+p.z)/2);lane.rotation.y=Math.atan2(dx,dz);lane.scaling.set(w.radius*2,1,Math.hypot(dx,dz))}
   }
   if(boss.stun>0)vines.forEach((v,i)=>{const tier=Math.floor(i/8),a=i%8*Math.PI/4+tier*.52+boss.time*.18;v.setEnabled(true);v.position.set(player.x+offset+Math.sin(a)*(.65-tier*.10),player.y+.34+tier*.51,player.z+Math.cos(a)*(.65-tier*.1));v.rotation.set(Math.cos(a)*.41,.15,-Math.sin(a)*.41)})

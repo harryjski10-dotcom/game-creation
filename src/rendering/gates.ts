@@ -48,6 +48,12 @@ export function gateways(scene:Scene){
   }
   function disk(parent:TransformNode,m:StandardMaterial,d:number,y:number){
     const b=CreateCylinder('paving',{height:.22,diameter:d,tessellation:64},scene);
+    if(m.diffuseTexture){
+      // Project both caps in metres to avoid radial streaks at the apron seam.
+      const xyz=b.getVerticesData('position')!,uv=[]
+      for(let i=0;i<xyz.length;i+=3)uv.push(xyz[i]!/70,xyz[i+2]!/70)
+      b.setVerticesData('uv',uv,false,2)
+    }
     b.position.y=y-.11;b.parent=parent;b.material=m;b.receiveShadows=true;
   }
   const court=new TransformNode('King’s threshold',scene);
@@ -64,7 +70,8 @@ export function gateways(scene:Scene){
     pixels.set(leaf?[150,112,51,255]:moss>.63?[76+n,94+n,56+n,255]:moss<-.65?[112+n,96+n,68+n,255]:[91+n,104+n,72+n,255],k)
   }
   const ground=RawTexture.CreateRGBATexture(pixels,256,256,scene,true,false,Texture.NEAREST_SAMPLINGMODE)
-  ground.uScale=ground.vScale=5;earth.diffuseTexture=ground
+  ground.wrapU=ground.wrapV=Texture.WRAP_ADDRESSMODE
+  ground.uScale=ground.vScale=3;earth.diffuseTexture=ground
   disk(arena,earth,arenaRadius*2,0)
   // The playable floor stays flat; the outer moss apron prevents the forest
   // from looking like a platform suspended in empty space.
@@ -365,7 +372,30 @@ export function gateways(scene:Scene){
     data.applyToMesh(curtain);curtain.parent=arch;curtain.material=veil;curtain.isPickable=false
     const sigil=CreateTorus('Elder rune', {diameter:2.8,thickness:.045,tessellation:32},scene)
     sigil.parent=arch;sigil.rotation.x=Math.PI/2;sigil.position.set(0,3,-.023);sigil.material=light;sigil.isPickable=false
-    return (t:number,clock:number)=>{
+    // Two braided roots uncurl from the sill as the keystone rises.
+    const braces=[-1,1].map(side=>{
+      const root=new TransformNode('threshold root',scene)
+      root.parent=base;root.position.set(side*3.6,.03,-.8)
+      const wood=batch('braided oak',bark,root)
+      for(let strand=0;strand<3;strand++){
+        const point=(i:number)=>{
+          const a=i*.86+strand*2.094
+          return {x:-side*i*.37,y:.19+.38*Math.sin(i*.4)+.13*Math.cos(a),z:.18*Math.sin(a),r:.21-i*.024}
+        }
+        for(let i=0;i<8;i++){
+          const u=point(i),v=point(i+1)
+          wood.form(u.x,u.y,u.z,u.r,v.x,v.y,v.z,v.r,[0x604630,0x866140,0x524631][strand]!)
+        }
+      }
+      wood.finish()
+      return {root,side}
+    })
+    return (t:number,clock:number,reduced:boolean)=>{
+      const release=Math.min(1,t*1.45)
+      for(const {root,side} of braces){
+        root.setEnabled(t>0)
+        root.rotation.z=-side*(reduced?1.4:release*release*(3-2*release)*1.4)
+      }
       arch.setEnabled(t>0);arch.position.y=-8.1*(1-t*t*(3-2*t))
       curtain.isVisible=sigil.isVisible=t===1
       if(t===1){spiral.uOffset=.034*Math.sin(clock*.85);spiral.vOffset=.022*Math.cos(clock*.66);sigil.scaling.setAll(1+.055*Math.sin(clock*1.6))}
@@ -404,6 +434,6 @@ export function gateways(scene:Scene){
       if(ambient&&savedAmbient&&savedAmbientIntensity!==undefined){ambient.diffuse.copyFrom(savedAmbient);ambient.intensity=savedAmbientIntensity}
     }
     court.setEnabled(!state.inside);arena.setEnabled(state.inside);
-    entry(state.inside?0:state.progress,clock);exit(state.inside?state.progress:0,clock);
+    entry(state.inside?0:state.progress,clock,reduced);exit(state.inside?state.progress:0,clock,reduced);
   };
 }

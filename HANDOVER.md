@@ -12,3 +12,8 @@
 
 ### Revision 3 in progress (supersedes revision 2 status above)
 Started from 41c1630. See [visual overhaul](AI_MEMORY/Visual-Overhaul.md) for staged camera and sanctuary work. Typecheck, production build (chunk warning), 104 existing tests and new director test passed. Isolated WebGL samples now possible via system Chromium SwiftShader. Published playtest still revision 2. Keep Stage 10 open.
+
+### Latest Stage 10 revision 3 checkpoint
+- Follow-up to c82c804. See [visual overhaul](AI_MEMORY/Visual-Overhaul.md) for model revisions, cinematic framing, sanctuary fixes, sound provenance, QA and remaining tasks. No gameplay balance edits, new packages, merge or publication.
+- Final TypeScript check and Vite build passed with existing chunk warning. 105/105 regression tests passed including camera lens reset and ground texture wrap. Production Chromium 156 Classic Sentinel title and Escape verified.
+- Single isolated Chromium 156 SwiftShader WebGL sample at 640×360, fixed Beast gameplay camera, no ordinary enemies, 10 warmup and 40 measured frame intervals. Median 206.65 ms, p95 426.5 ms, far above 16.7 ms. No hardware GPU signoff. Profile on target hardware. Player approval remains pending. Stay in Stage 10.

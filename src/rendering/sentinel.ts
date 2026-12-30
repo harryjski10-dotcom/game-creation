@@ -134,6 +134,14 @@ export function sentinel(scene:Scene){
   for(let k=0;k<3;k++)plate(hips,s*(.53+.18*k),.15-k*.17,.29,.37,.34,.42,k===0?granite:slate)
   tuft(torso,s*1.04,2.36,.48,.48)
  }
+ // A shattered mantle held together by a diagonal braid across the back.
+ for(let k=0;k<4;k++){
+  const y=.64+k*.47
+  plate(torso,-.22-k*.13,y,-.83,.55+.08*k,.51,.31,k%2?slate:granite)
+  branch(torso,[[1.22,2.12-k*.23,-.42],[.7,2.35-k*.34,-.97],
+   [-.22,1.88-k*.33,-1.22],[-.88,1.34-k*.29,-.84]], [.15,.18,.125,.018],k%2?oakLight:oakDark)
+ }
+ tuft(torso,-.65,2.47,-.97,.78)
  // A sculpted visage, undercut amber eyes beneath massive angular brows.
  loft(head,[[0,-.67,.06,.15,.18],[0,-.5,.22,.45,.4],[0,-.06,.09,.6,.48],[0,.42,-.05,.7,.55],[0,.75,-.14,.49,.4],[0,.88,-.15,.07,.08]],oakDark,9)
  plate(head,0,.45,.28,.5,.46,.35,granite)
@@ -170,7 +178,7 @@ export function sentinel(scene:Scene){
   branch(arm,[[0,.28,0],[s*.13,-.5,.01],[s*.02,-1.15,.04],[0,-U,0]],[.55,.57,.4,.32],oak)
   branch(arm,[[s*.32,.25,-.02],[s*.53,-.48,.17],[s*.31,-1.22,.22],[s*.03,-1.8,.18]],[.18,.14,.112,.008],oakLight)
   // Deliberately unequal shoulder slabs: the left has heavier stone, the right exposed roots.
-  plate(arm,s*.25,.07,-.06,s<0?.98:.75,.65,.8,granite)
+  plate(arm,s*.25,.07,-.06,s<0?1.15:.75,s<0?.84:.63,.8,granite)
   plate(arm,s*.55,-.34,.3,.59,.61,.44,slate)
   plate(arm,0,-.02,.44,.46,.53,.26,edge)
   tuft(arm,s*.19,.62,-.03,s<0?.71:.51)
@@ -299,7 +307,11 @@ export function sentinel(scene:Scene){
    hipHeight+=.15*armRaise;lean-=.43*armRaise;headPitch=.23*armRaise;twist=.09*Math.sin(time*10)*armRaise;grip=.7
   }else if(move==='emerge'){
    const rise=ramp(t,.09,.85);down=1-rise;slam=envelope(t,.01,.17,.5,.82)*.7
-   hipHeight-=.77*down;lean+=.75*down;headPitch-=.3*down;grip=.72;lift=-5.4*(1-rise)
+   hipHeight-=.77*down;lean+=.75*down;headPitch-=.3*down;grip=.25+.47*down;lift=-5.4*down
+   const brace=envelope(t,.28,.59,.66,.94)
+   twist=-.21*brace;bank+=.1*brace;armRaise=.18*brace
+   headPitch+=.14*brace-.16*envelope(t,.59,.78,.85,1)
+   hipHeight-=.18*envelope(t,.75,.87,.89,1)
   }else if(move==='defeat'){
    down=ramp(t,.14,.86);hipHeight-=1.64*down;lean+=1.25*down;bank=.28*down;twist=.22*down;grip=.08
   }

@@ -10,7 +10,7 @@ type P=[number,number,number]
 type Ring=[number,number,number,number,number]
 type Track=[number,number][]
 const {sin,cos,PI}=Math
-const bark=0x594331,shadowBark=0x3b302b,grain=0x98774b,cedar=0x786042,pale=0xbc9a64,moss=0x53673b,lichen=0x88a45a,fern=0x748d45,coal=0x27252a,ivory=0xffedbb,gold=0xcc9c54
+const bark=0x393d39,shadowBark=0x26282b,grain=0x807965,cedar=0x4c5044,pale=0xd0c7a7,moss=0x53673b,lichen=0x88a45a,fern=0x748d45,coal=0x27252a,ivory=0xffedbb,emerald=0x65dfad
 const smooth=(x:number)=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)}
 function curve(t:number,keys:Track){
  if(t<=keys[0]![0])return keys[0]![1]
@@ -35,9 +35,9 @@ export function beast(scene:Scene){
  const horns=joint(head,'Crown of the elder grove',0,.6,-.1)
  const phase2=joint(horns,'Second crown graft'),phase3=joint(horns,'Third crown graft')
  const tail=joint(body,'Trailing root',0,.16,-2.74)
- const timber=new StandardMaterial('Weathered heartwood',scene),sap=new StandardMaterial('Sunlit sap channels',scene)
+ const timber=new StandardMaterial('Weathered heartwood',scene),sap=new StandardMaterial('Emerald sap channels',scene)
  timber.diffuseColor=new Color3(.98,.98,.94);timber.specularColor=new Color3(.1,.075,.045);timber.specularPower=12
- timber.backFaceCulling=false;sap.backFaceCulling=false;sap.disableLighting=true;sap.emissiveColor=new Color3(1,.66,.22)
+ timber.backFaceCulling=false;sap.backFaceCulling=false;sap.disableLighting=true;sap.emissiveColor=new Color3(.28,.94,.72)
  const batches=new Map<TransformNode,Map<StandardMaterial,{p:number[],i:number[],c:number[]}>>()
  let seed=84
  function rand(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
@@ -112,12 +112,19 @@ export function beast(scene:Scene){
   if(k%2===0)sprig(body,0,h+.12,z,.78,k%4===0?1:-1)
  }
  for(const s of [-1,1]){
+  // Moss overhangs the withers, tapering into the lumbar spine.
+  for(let k=0;k<7;k++){
+   const z=1.64-k*.53,y=1.39-k*.066
+   pod(body,s*.58,y,z,.53,.25,.48,k%2?moss:fern)
+   leaf(body,[s*.56,y+.13,z],[s*1.31,y-.43,z-.48],.44,k%3?moss:lichen)
+   leaf(body,[s*.63,y+.14,z],[s*1.13,y-.09,z+.21],.31,fern)
+  }
   // The rib plates sweep around the heartwood, not through the belly.
   for(let k=0;k<8;k++){
    const z=-1.6+k*.49,wide=z<-.8?1.05:.95+.46*smooth((z+.8)/2.2),h=z<-.8?1.08:1.06+.38*smooth((z+.8)/2.2)
    branch(body,[[s*.18,h*.91,z],[s*wide*.67,h*.71,z-.07],[s*(wide+.06),h*.12,z-.21],[s*wide*.86,-h*.66,z-.55],[s*.36,-h*.9,z-.68]],.145,k%3===0?grain:cedar)
    branch(body,[[s*wide*.66,h*.72,z-.04],[s*(wide+.105),h*.17,z-.18],[s*wide*.89,-h*.55,z-.47]],.035,k%2?shadowBark:pale)
-   if(k%3===0)branch(body,[[s*(wide+.132),h*.23,z-.17],[s*wide*.96,-h*.19,z-.28],[s*wide*.83,-h*.55,z-.48]],.028,gold,true,5)
+   if(k%3===0)branch(body,[[s*(wide+.132),h*.23,z-.17],[s*wide*.96,-h*.19,z-.28],[s*wide*.83,-h*.55,z-.48]],.028,emerald,true,5)
   }
   // Chest root strands and visible grain in the keel open toward the front.
   for(let k=0;k<3;k++){
@@ -139,7 +146,7 @@ export function beast(scene:Scene){
    branch(neck,[[s*.26,y+.22,z+.48],[s*w,y+.23,z+.24],[s*(w+.12),y-.14,z-.52],[s*(w+.18),y-.58,z-.92]],.22,k%3===0?grain:shadowBark)
    branch(neck,[[s*w*.68,y+.22,z+.53],[s*(w+.1),y-.04,z+.1],[s*(w+.1),y-.33,z-.41]],.07,pale)
   }
-  branch(neck,[[s*.31,-.24,.84],[s*.58,.32,.94],[s*.65,1.02,1.1],[s*.41,1.85,1.29]],.07,gold,true)
+  branch(neck,[[s*.31,-.24,.84],[s*.58,.32,.94],[s*.65,1.02,1.1],[s*.41,1.85,1.29]],.07,emerald,true)
   sprig(neck,s*.86,.72,-.67,.9,s)
  }
  // A stag-like mask: elongated snout, brow, eye recesses, sculpted jaw and ears.
@@ -161,7 +168,7 @@ export function beast(scene:Scene){
   branch(head,[[s*.36,.7,-.18],[s*.56,.88,-.24],[s*.72,1.14,-.38]],.2,cedar)
   // Majestic wide crown, with curved main beams and secondary crooked tines.
   const mirror=(q:P[])=>q.map(([x,y,z])=>[s*x,y,z] as P)
-  const crown=(j:TransformNode,pts:P[],r:number,c=gold,lit=false)=>branch(j,mirror(pts),r,c,lit,9)
+  const crown=(j:TransformNode,pts:P[],r:number,c=emerald,lit=false)=>branch(j,mirror(pts),r,c,lit,9)
   const beam:P[]=[[.42,0,0],[.72,.6,-.22],[1.13,1.15,-.56],[1.95,1.52,-.73],[2.86,1.75,-.82],[3.76,2.34,-.74],[4.47,3.24,-.47],[4.82,4.17,.04],[4.74,4.91,.39]]
   crown(horns,beam,.43,pale)
   crown(horns,[[.45,.08,.26],[.77,.66,.03],[1.17,1.24,-.29],[1.94,1.67,-.47],[2.84,1.88,-.58],[3.71,2.48,-.55],[4.38,3.34,-.32]],.065,grain)
@@ -178,7 +185,7 @@ export function beast(scene:Scene){
   ]
   for(const [q,r] of tines)crown(horns,q,r,pale)
   // Fine sap channels follow the main beam's taper; they never float below it.
-  crown(horns,[[.48,.11,.31],[.77,.66,.11],[1.18,1.20,-.26],[1.99,1.56,-.47],[2.9,1.79,-.60],[3.78,2.38,-.55],[4.48,3.28,-.33]],.032,gold,true)
+  crown(horns,[[.48,.11,.31],[.77,.66,.11],[1.18,1.20,-.26],[1.99,1.56,-.47],[2.9,1.79,-.60],[3.78,2.38,-.55],[4.48,3.28,-.33]],.032,emerald,true)
   // Crown overgrowth and bright phase-specific shoots.
   crown(phase2,[[1.13,1.16,-.57],[1.2,1.81,-1.2],[1.05,2.72,-1.65],[.7,3.66,-1.66]],.21,cedar)
   crown(phase2,[[2.86,1.77,-.8],[3.48,2.41,-1.72],[4.01,3.17,-1.94],[4.62,3.66,-1.81]],.24,grain)
@@ -240,7 +247,13 @@ export function beast(scene:Scene){
   // Anticipation holds, then impact lands at exactly the combat hit marker
   // (.55); recovery takes visibly longer than the downswing.
   switch(move){
-   case 'emerge':{const e=curve(t,[[0,1],[.1,1],[.84,0],[1,0]]);bodyDrop=-1.1*e;pitch=.28*e;neckPitch=.53*e;headPitch=.29*e;break}
+   case 'emerge':{
+    const e=curve(t,[[0,.87],[.19,1],[.68,-.065],[.9,0],[1,0]])
+    const crown=curve(t,[[0,.91],[.24,1],[.73,-.12],[.92,.03],[1,0]])
+    bodyDrop=-1.1*e;pitch=.28*e;neckPitch=.53*crown;headPitch=.29*crown
+    neckYaw=curve(t,[[0,-.18],[.43,.22],[.81,-.055],[1,0]])
+    tailWhip=.31*sin(t*Math.PI*2);break
+   }
    case 'charge':{
     const coil=curve(t,[[0,0],[.21,1],[.28,1],[.42,.35],[.55,.48],[.62,1],[.86,.32],[1,0]])
     bodyDrop=-.6*coil;pitch=.10*coil;neckPitch=.74*coil;headPitch=.27*coil
@@ -294,7 +307,7 @@ export function beast(scene:Scene){
   phase2.setEnabled(growth>.015);phase2.scaling.setAll(graft2)
   phase3.setEnabled(growth>1.015);phase3.scaling.setAll(graft3)
   // A warm organic luminous current which shifts naturally as the crown changes.
-  sap.emissiveColor.set(1.12+growth*.2+.28*attack,.80-growth*.14+.16*attack,.35-growth*.045)
+  sap.emissiveColor.set(.28+.12*attack,.94+.06*growth+.13*attack,.72+.04*growth)
   timber.diffuseColor.set(.98,.98-growth*.055,.94-growth*.075)
   for(const {hip,knee,hoof,sign,front,x,z} of legs){
    // Maintain planted feet when the body pitches and drops. Diagonal trot pairs

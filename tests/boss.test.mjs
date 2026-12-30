@@ -60,11 +60,18 @@ test('boss workshop gate traversal preserves relics, runs actual abilities, heal
   const idle={x:0,z:0,jump:false,dash:false,sprint:false}
   const tick=(n)=>{for(let i=0;i<n;i++)g.update(1/60,idle)}
   g.startMini(500);assert.ok(g.boss);assert.equal(g.cinematic.kind,'sentinel');const frozen={...m().position};for(let i=0;i<60;i++)g.update(1/60,{...idle,z:1,attack:true});assert.deepEqual(m().position,frozen);assert.equal(c.hp,300);assert.ok(g.cinematic.sample.blend>.9);g.render(1,1/60);tick(180);assert.equal(g.cinematic.active,false);assert.ok(g.swarmCount<=2)
+  g.render(1,1/60)
+  assert.equal(g.scene.activeCamera.fov,.88,'reset cinematic lens')
   c.magic.owned.add('universal.fireball');c.hp=0;g.visitBossGate(1000,300);assert.equal(c.hp,300);g.unlockBossGate();assert.equal(g.cinematic.kind,'threshold');tick(150);assert.equal(g.cinematic.active,false)
   assert.equal(g.gates.stage,'open');m().position={x:0,y:0,z:north+.1};m().previous={x:0,y:0,z:north-.1}
   // Movement updates previous itself; cross naturally from just south.
   m().position.z=north-.2;for(let i=0;i<40&&!g.gates.inside;i++)g.update(1/60,{...idle,z:1})
   assert.equal(g.gates.stage,'arena');assert.equal(g.boss.kind,'beast');assert.equal(g.cinematic.kind,'beast');assert.equal(c.hp,300);assert.ok(c.magic.owned.has('universal.fireball'));assert.equal(g.swarmCount,0)
+  const floor=g.scene.meshes.find(m=>m.name==='paving'&&m.material?.diffuseTexture)
+  assert.ok(floor)
+  const texture=floor.material.diffuseTexture
+  assert.equal(texture.wrapU,1,'tile across negative X')
+  assert.equal(texture.wrapV,1,'tile across negative Z')
   c.invincible=true;g.boss.ai=false;tick(240)
   m().position={x:0,y:0,z:-2};const hp=g.boss.hp;tick(180);assert.ok(g.boss.hp<hp,'ability/sword damage reaches boss')
   c.hp=200;const crystal=crystalSites[0];m().position={...crystal,y:0};tick(10);assert.equal(c.hp,225);tick(10);assert.equal(c.hp,225)

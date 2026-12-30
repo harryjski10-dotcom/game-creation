@@ -329,7 +329,7 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false) {
     },
     render(alpha:number,dt:number,fixtureCrowd=0){
       const p=movement.sample(alpha);
-      p.x+=offset();drawGates(gates,boss?.phase??1,crystals,reducedFX,boss?.time??0);drawBoss?.(boss,offset(),movement.position,reducedFX);
+      p.x+=offset();drawBoss?.(boss,offset(),movement.position,reducedFX);
       player.position.set(p.x,p.y,p.z);
       const blend=1-Math.exp(-13*Math.min(.1,Math.max(0,dt)));
       const delta=Math.atan2(Math.sin(movement.facing-yaw),Math.cos(movement.facing-yaw));
@@ -349,6 +349,13 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false) {
       const shot=cinematic.sample;
       camera.fov=shot?.blend ? .88+(shot.fov-.88)*shot.blend : .88
       if(shot){camera.position.copyFrom(Vector3.Lerp(camera.position,Vector3.FromArray([shot.position.x,shot.position.y,shot.position.z]),shot.blend));camera.setTarget(Vector3.Lerp(follow,new Vector3(shot.target.x,shot.target.y,shot.target.z),shot.blend))}
+      drawGates(gates,boss?.phase??1,crystals,reducedFX,boss?.time??0)
+      if(gates.inside){
+        // Keep the combatants in front of the haze as the director pulls out.
+        const depth=Math.max(0,camera.position.y-12)
+        scene.fogStart+=depth*1.18
+        scene.fogEnd+=depth*1.18
+      }
       for(const {b,m} of obstacles){
         const opacity=obstructsCamera(camera.position,{x:p.x,y:p.y+1.1,z:p.z},b)?.14:1;
         m.visibility+=(opacity-m.visibility)*blend;
