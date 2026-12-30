@@ -16,11 +16,24 @@ export function channel(x:number){
 export function rim(a:number){
   return 135+12*Math.exp(-120*(a-1.50)**2)+6*Math.sin(3*a+.5)+5*Math.cos(7*a)+3*Math.sin(13*a)+2*Math.cos(19*a);
 }
-export const waterLevel=-.38
-export function waterDepth(floor:(x:number,z:number)=>number,x:number,z:number){
- return Math.abs(z-channel(x))<4.5?Math.max(0,waterLevel-floor(x,z)):0
+export const waterLevel=-.38,riverSurfaceHalfWidth=6.4
+const smooth=(a:number,b:number,x:number)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t)}
+export function riverBankWidth(x:number){
+ const near=Math.min(...bridges.map(b=>Math.abs(x-b)))
+ return 4.15+1.5*smooth(2.7,6,near)
 }
-export function wadingSpeed(depth:number){return depth>.45?.87:1}
+/** Gradual, walkable banks, blending into the pre-existing bridge approaches. */
+export function riverBed(x:number,z:number){
+ const d=Math.abs(z-channel(x)),w=riverBankWidth(x)
+ return -.96*(1-smooth(1.05,w,d))
+}
+export function submergedDepth(floor:(x:number,z:number)=>number,x:number,y:number,z:number){
+ return Math.min(waterDepth(floor,x,z),Math.max(0,waterLevel-y))
+}
+export function waterDepth(floor:(x:number,z:number)=>number,x:number,z:number){
+ return Math.abs(z-channel(x))<riverSurfaceHalfWidth?Math.max(0,waterLevel-floor(x,z)):0
+}
+export function wadingSpeed(depth:number){return 1-.13*smooth(.35,.56,depth)}
 export const inland=(x:number,z:number)=>Math.hypot(x,z)<rim(Math.atan2(z,x));
 // Sample a network of Catmull-Rom paths once. Rasterise only near each curve.
 // Authored districts add actual destinations without moving campaign objectives.
@@ -107,7 +120,8 @@ export function grove(seedValue=seed){
   for(let z=-150;z<=150;z++)for(let x=-150;x<=150;x++){
     // Cap ridge height by distance to protected routes and combat spaces.
     const water=Math.abs(z-channel(x));
-    const d=Math.min(water-4,Math.hypot(x,z+118)-6,Math.hypot(x+51,z+112)-6,Math.hypot(x,z+12)-3,
+    const bank=riverBankWidth(x)
+    const d=Math.min(water-bank,Math.hypot(x,z+118)-6,Math.hypot(x+51,z+112)-6,Math.hypot(x,z+12)-3,
       ...clearings.map(s=>Math.hypot(x-s.x,z-s.z)-15),
       ...districts.map(s=>Math.hypot(x-s.x,z-s.z)-s.r),
       ...sites.map(s=>Math.hypot(x-s.x,z-s.z)-(s.type==='chapel'?9:s.type==='gate'?11:2.6)));
@@ -120,12 +134,12 @@ export function grove(seedValue=seed){
     const height=4.8+6*n+20*spine**2+ridge+1.5*noise.GetNoise(x*2,z*2);
     const cap=Math.max(0,Math.min(d*.39,Math.max(0,trail(x,z)-1.85)*2.85));
     const h=Math.min(cap,Math.max(0,height));
-    heights[index(x,z)]=water<4?-1.15*Math.min(1,4-water):h;
+    heights[index(x,z)]=water<bank?riverBed(x,z):h;
   }
   // Two distance passes only lower peaks. Flat pads never get lifted.
   for(const sign of [1,-1])for(let j=-150;j<=150;j++)for(let i=-150;i<=150;i++){
     const x=i*sign,z=j*sign;
-    if(Math.abs(z-channel(x))<4)continue;
+    if(Math.abs(z-channel(x))<riverBankWidth(x))continue;
     const p=index(x,z);
     if(i>-150)heights[p]=Math.min(heights[p]!,Math.max(0,heights[index(x-sign,z)]!)+.52);
     if(j>-150)heights[p]=Math.min(heights[p]!,Math.max(0,heights[index(x,z-sign)]!)+.52);
@@ -162,10 +176,10 @@ export function grove(seedValue=seed){
     for(let i=0;i<5;i++)add('wall',s*4,27+i*2,1,1.98,[3,5,2,1,4][i]!);
     add('tower',s*2.7,25,1.35,1.35,5);
     add('wall',s*2.65,36,2.8,1,3.6);
-    add('pillar',s*3.4,-6.2,.85,.85,s===1?2.3:3.15);
-    add('oak',s*8,-8,.76,.76,s<0?5.6:6.2);
+    add('pillar',s*3.4,-8.1,.85,.85,s===1?2.3:3.15);
+    add('oak',s*8,-10.8,.76,.76,s<0?5.6:6.2);
     add('pine',s*11,-15,.78,.78,6.8);
-    add('rock',s*6.7,-5.25,1.6,1.7,1.55);
+    add('rock',s*7.4,-11.1,1.6,1.7,1.55);
   }
   // A small open-sided wayfarer shelter on an existing side route.
   // Roof clearance stays above the player and supports jumping; the posts are the only ground obstacles.
@@ -253,7 +267,7 @@ export function grove(seedValue=seed){
   for(let i=props.length-1;i>=0;i--){
     const o=props[i]!;
     if(o.style!=='oak'&&o.style!=='pine'&&o.style!=='rock')continue;
-    if(fronts.some(([x,z])=>o.z>z && o.z<z+16 && Math.abs(o.x-x)<7))
+    if(Math.abs(o.z-channel(o.x))<9.1||fronts.some(([x,z])=>o.z>z && o.z<z+16 && Math.abs(o.x-x)<7))
       props.splice(i,1);
   }
   return {ground,floor,props,heights,colliders:props.flatMap(o=>{

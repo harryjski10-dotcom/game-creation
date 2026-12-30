@@ -9,8 +9,8 @@ import type {Position} from '../gameplay/movement'
 import {waterLevel} from '../gameplay/eldergrove'
 export function livingEnvironment(scene:Scene){
  const mat=new StandardMaterial('Water wake',scene);mat.diffuseColor=new Color3(.55,.76,.74);mat.emissiveColor=new Color3(.28,.43,.41);mat.specularColor=Color3.Black();mat.alpha=.65;mat.disableDepthWrite=true
- const wakes=Array.from({length:10},(_,i)=>{const m=CreateTorus('River foot ripple '+i,{diameter:1,thickness:.024,tessellation:22},scene);m.material=mat;m.isPickable=false;m.setEnabled(false);return {m,life:0}})
- const droplets=Array.from({length:18},(_,i)=>{const m=CreateSphere('Water splash '+i,{diameter:.055,segments:5},scene);m.material=mat;m.isPickable=false;m.setEnabled(false);return {m,life:0,x:0,z:0,dx:0,dz:0}})
+ const wakes=Array.from({length:10},(_,i)=>{const m=CreateTorus('River foot ripple '+i,{diameter:1,thickness:.024,tessellation:22},scene);m.material=mat;m.alphaIndex=1;m.isPickable=false;m.setEnabled(false);return {m,life:0}})
+ const droplets=Array.from({length:18},(_,i)=>{const m=CreateSphere('Water splash '+i,{diameter:.055,segments:5},scene);m.material=mat;m.alphaIndex=1;m.isPickable=false;m.setEnabled(false);return {m,life:0,x:0,z:0,dx:0,dz:0}})
  const birdMat=new StandardMaterial('Distant woodland birds',scene);birdMat.diffuseColor=new Color3(.12,.16,.17);birdMat.specularColor=Color3.Black();birdMat.backFaceCulling=false
  const birds=Array.from({length:5},(_,i)=>{
   const m=new Mesh('Ambient bird '+i,scene),v=new VertexData()

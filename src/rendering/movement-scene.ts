@@ -26,7 +26,7 @@ import { createIronclad } from './ironclad';
 import '@babylonjs/core/Rendering/depthRendererSceneComponent';
 import '@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent';
 import { ShadowGenerator } from '@babylonjs/core/Lights/Shadows/shadowGenerator';
-import { grove, radius, inland, randomStream, waterDepth, wadingSpeed,channel as channelForFixture,trail,bridges } from '../gameplay/eldergrove';
+import { grove, radius, inland, randomStream, waterDepth, submergedDepth, wadingSpeed,channel as channelForFixture,trail,bridges } from '../gameplay/eldergrove';
 import { woodland } from './woodland';
 import { skyProbe,configureSurfaces } from './surfaces';
 import {graphicsProfiles} from './graphics';
@@ -311,7 +311,7 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
     campaign,suspend,checkpoint,saves,get round(){return round},get result(){return lastResult},
     visualFixture(name:string){
       if(!sandbox)return false
-      const fixtures:Record<string,[number,number]>={bank:[0,-9],hamlet:[-19,-18.5],court:[0,45],eastwatch:[99,30.8],chapel:[0,19],meadow:[-41,35],lodge:[0,-108],interior:[0,-117.8],river:[18,channelForFixture(18)]}
+      const fixtures:Record<string,[number,number]>={bank:[0,-9],hamlet:[-19,-18.5],court:[0,45],eastwatch:[99,30.8],chapel:[0,19],meadow:[-41,35],lodge:[0,-108],interior:[0,-117.8],river:[18,channelForFixture(18)],riverbank:[6,channelForFixture(6)-7]}
       const point=fixtures[name];if(!point)return false
       round=undefined;lastResult=undefined;resetRun();gates.reset();relocate(valley,point[1])
       valley.position={x:point[0],y:world.floor(point[0],point[1]),z:point[1]};valley.previous={...valley.position}
@@ -436,7 +436,7 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
     },
     get graphicsMode(){return visualMode},
     get waterDepth(){return gates.inside?0:waterDepth(world.floor,movement.position.x,movement.position.z)},
-    get surface(){return gates.inside?'stone':waterDepth(world.floor,movement.position.x,movement.position.z)>.04?'water':world.floor(movement.position.x,movement.position.z)>8||bridges.some(b=>Math.abs(movement.position.x-b)<2.6&&Math.abs(movement.position.z-channelForFixture(b))<4)?'stone':trail(movement.position.x,movement.position.z)<1.6?'soil':'grass'},
+    get surface(){return gates.inside?'stone':submergedDepth(world.floor,movement.position.x,movement.position.y,movement.position.z)>.04?'water':world.floor(movement.position.x,movement.position.z)>8||bridges.some(b=>Math.abs(movement.position.x-b)<2.6&&Math.abs(movement.position.z-channelForFixture(b))<4)?'stone':trail(movement.position.x,movement.position.z)<1.6?'soil':'grass'},
     fullHorde(){ if(bossTrial)return; // Explicit review control: relocate to the existing open combat clearing.
       if(gates.inside||gates.stage!=='sealed')return;
       relocate(valley,-62);
@@ -500,7 +500,7 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
       if(gates.stage==='complete')return;
       const magic=combat.magic
       const intent=boss&&boss.stun>0?{...input,x:0,z:0,jump:false,dash:false,roll:false,slide:false,sprint:false}:input
-      movement.update(dt,intent,(1+.08*combat.run.ranks.speed+(magic.owned.has('universal.swift')?.15:0))*(gates.inside?1:wadingSpeed(waterDepth(world.floor,movement.position.x,movement.position.z))),magic.owned.has('universal.feather')?1.2:1);
+      movement.update(dt,intent,(1+.08*combat.run.ranks.speed+(magic.owned.has('universal.swift')?.15:0))*(gates.inside?1:wadingSpeed(submergedDepth(world.floor,movement.position.x,movement.position.y,movement.position.z))),magic.owned.has('universal.feather')?1.2:1);
       const pos=movement.position;
       if(gates.inside){
         const distance=Math.hypot(pos.x,pos.z);
@@ -649,7 +649,7 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
       for(const m of landscapeCasters)if(!nextCasters.has(m)){shadow.removeShadowCaster(m);landscapeCasters.delete(m)}
       for(const m of nextCasters)if(!landscapeCasters.has(m)){shadow.addShadowCaster(m);landscapeCasters.add(m)}}
       if(!gates.inside)forest.animate(dt,combat.magic.opened,reducedFX,focus.x,focus.z,closeView||!!shot);
-      const depth=gates.inside?0:waterDepth(world.floor,p.x,p.z),speed=Math.hypot(movement.velocity.x,movement.velocity.z),count=swarm?.actors.length??fixtureCrowd;
+      const depth=gates.inside?0:submergedDepth(world.floor,p.x,p.y,p.z),speed=Math.hypot(movement.velocity.x,movement.velocity.z),count=swarm?.actors.length??fixtureCrowd;
       const nearTorch=!gates.inside?forest.nearestTorch(p.x,p.z):undefined;
       const shotOrigin=shot?cinematic.origin:undefined
       const gpu=gpuAtmosphere.render(focus.x,focus.y,focus.z,visualMode,count,reducedFX,gates.inside,(intro?focus:shotOrigin)??nearTorch,!intro&&depth>.05&&speed>.65,!!shot)

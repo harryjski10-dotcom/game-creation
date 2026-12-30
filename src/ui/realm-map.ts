@@ -1,4 +1,4 @@
-import {inland,trail,sites,channel,bridges,districts} from '../gameplay/eldergrove'
+import {inland,trail,sites,waterDepth,districts} from '../gameplay/eldergrove'
 import {arenaRadius} from '../gameplay/gates'
 import {crystalSites} from '../gameplay/boss'
 import type {createMovementScene} from '../rendering/movement-scene'
@@ -14,7 +14,7 @@ export function drawRealmMap(canvas:HTMLCanvasElement,state:MapState){
   if(state.arena){if(Math.hypot(x,z)<=arenaRadius){ctx.fillStyle='#333c36';ctx.fillRect(i,j,4,4)};continue}
   if(!inland(x,z))continue
   const h=state.floor(x,z),shade=Math.round(42+Math.max(0,h)*2.5)
-  ctx.fillStyle=Math.abs(z-channel(x))<4&&!bridges.some(b=>Math.abs(x-b)<3)?'#38525b':trail(x,z)<2.3?'#847250':`rgb(${Math.round(shade*.73)},${shade},${Math.round(shade*.83)})`
+  ctx.fillStyle=waterDepth(state.floor,x,z)>.02?'#38525b':trail(x,z)<2.3?'#847250':`rgb(${Math.round(shade*.73)},${shade},${Math.round(shade*.83)})`
   ctx.fillRect(i,j,4,4)
  }
  function mark(x:number,z:number,col:string,label?:string,dim=false){

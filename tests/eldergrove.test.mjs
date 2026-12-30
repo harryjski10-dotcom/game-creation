@@ -96,3 +96,27 @@ test('authored districts connect to roads; visible new buildings, paving and ope
  }
  assert.ok(!world.colliders.some(o=>o.style==='paving'))
 })
+
+test('204 ordinary walking crossings exit Blackwater on both banks without jumps or dash',async()=>{
+ const {waterDepth,wadingSpeed,submergedDepth,waterLevel}=await import('../src/gameplay/eldergrove.ts')
+ let crossings=0
+ for(let x=-110;x<=110;x+=2)for(const sign of [-1,1]){
+  if(bridges.some(b=>Math.abs(x-b)<3.4))continue
+  const z=channel(x)-sign*7.2,m=new Movement(HEAVY,world.colliders,radius,world.floor)
+  m.position={x,y:world.floor(x,z),z};m.previous={...m.position}
+  let peak=0
+  for(let i=0;i<300;i++){
+   const p=m.position,d=waterDepth(world.floor,p.x,p.z);peak=Math.max(peak,d)
+   m.update(1/60,{x:0,z:sign,sprint:false,jump:false,dash:false},wadingSpeed(d))
+   if((m.position.z-channel(x))*sign>=7)break
+  }
+  assert.ok((m.position.z-channel(x))*sign>=7,'blocked crossing '+x+' '+sign)
+  assert.ok(peak>.4&&peak<=.59)
+  assert.equal(waterDepth(world.floor,m.position.x,m.position.z),0)
+  crossings++
+ }
+ assert.equal(crossings,204)
+ assert.equal(submergedDepth(world.floor,18,waterLevel+1,channel(18)),0)
+ assert.equal(wadingSpeed(.25),1)
+ assert.ok(wadingSpeed(.58)>.85&&wadingSpeed(.58)<.9)
+})

@@ -41,7 +41,7 @@ for name,g in data['groups'].items():
  links.new(noise.outputs['Fac'],bump.inputs['Height']);links.new(bump.outputs['Normal'],principled.inputs['Normal'])
  obj.data.materials.append(mat);materials[name]=(principled,bump)
  # Keep architectural facets and slope shading; only soil/water use interpolated normals.
- if kind in ('terrain','river'):
+ if kind in ('terrain','river') or data.get('turntable'):
   for p in mesh.polygons:p.use_smooth=True
  del vertices,faces
 sun_data=bpy.data.lights.new('Sun','SUN');sun=bpy.data.objects.new('Sun',sun_data);scene.collection.objects.link(sun)
@@ -54,8 +54,14 @@ for mode in selected_modes:
   scene.world.color={'Retro':(.38,.43,.45),'Smooth':(.32,.38,.45),'Realistic':(.20,.26,.34)}[mode]
   for name,(mat,bump) in materials.items():
     bump.inputs['Strength'].default_value={'Retro':.08,'Smooth':.15,'Realistic':.28}[mode]
+  if data.get('turntable'):
+    scene.world.color=(.57,.60,.64)
+    sun_data.energy=3.6
+    scene.render.resolution_x=560;scene.render.resolution_y=620;scene.cycles.samples=24
   scene.render.resolution_percentage=90 if mode=='Retro' else 100
   for view,v in data['views'].items():
     p=v['position'];t=v['target'];camera.location=(p[0],p[2],p[1]);target=Vector((t[0],t[2],t[1]))
     camera.rotation_euler=(target-camera.location).to_track_quat('-Z','Y').to_euler();cam_data.angle=v['fov']
+    if data.get('turntable'):
+      sun.rotation_euler=Vector((target-camera.location)+Vector((-.6,.3,-1.8))).to_track_quat('-Z','Y').to_euler()
     scene.render.filepath=os.path.join(root,mode+'-'+view+'.png');bpy.ops.render.render(write_still=True)

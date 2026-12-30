@@ -12,7 +12,8 @@ const g=createMovementScene(engine,false,false,true)
 const dest=process.argv[2]??'/tmp/ash-phase13'
 try{
  const fixture=process.argv[3]??'bank',textured=process.argv[4]==='textured'
- const film=fixture.startsWith('intro-')?Number(fixture.slice(6)):undefined
+ const film=fixture==='traveller'?16:fixture.startsWith('intro-')?Number(fixture.slice(6)):undefined
+ const turntable=fixture==='traveller'
  if(film===undefined&&!g.visualFixture(fixture))throw Error('Unknown fixture '+fixture)
  g.setVisualMode(textured?'Retro':'Smooth',film===undefined)
  const views={}
@@ -21,6 +22,14 @@ try{
   g.cinematic.step(film);for(let i=0;i<24;i++)g.render(1,1/60)
   const c=g.scene.activeCamera
   views['Story-'+film]={position:c.position.asArray(),target:c.getTarget().asArray(),fov:c.fov}
+  if(turntable){
+   delete views['Story-'+film]
+   const actor=g.scene.getTransformNodeByName('Cinematic ordinary adventurer')
+   const p=actor.position,a=actor.rotation.y
+   for(const [name,offset] of [['Front',.30],['Rear',Math.PI+.48],['Profile',Math.PI/2]]){
+    const r=a+offset;views[name]={position:[p.x+3.3*Math.sin(r),p.y+1.05,p.z+3.3*Math.cos(r)],target:[p.x,p.y+.93,p.z],fov:.66}
+   }
+  }
  }else for(const mode of ['Tactical','Close']){
   g.setCameraMode(mode);if(mode==='Close'&&['lodge','interior'].includes(fixture))g.orbitCamera(Math.PI/.005,0);for(let i=0;i<24;i++)g.render(1,1/60)
   const c=g.scene.activeCamera
@@ -29,6 +38,7 @@ try{
  // Merge by material family; export actual positions and vertex colours from the scene.
  const groups={},textures={},origin=g.cinematic.sample?.target??g.movement.position
  for(const m of g.scene.meshes){
+  if(turntable&&!m.name.startsWith('Traveller · '))continue
   if(!m.isEnabled()||!m.isVisible||m.visibility<.15||m.name.startsWith('Ambient bird')||m.name.includes('atmosphere')||m.name.includes('scattering sky')||m.name.includes('ripple')||m.name.startsWith('player')||m.name.includes('glint'))continue
   const p=m.getVerticesData('position'),idx=m.getIndices(),color=m.getVerticesData('color')
   if(!p?.length||!idx?.length)continue
@@ -58,6 +68,6 @@ try{
   }
   for(let i=0;i<idx.length;i+=3)data.indices.push(offset+idx[i],offset+idx[i+2],offset+idx[i+1])
  }
- writeFileSync(dest+'/geometry.json',JSON.stringify({groups,views,textures}))
+ writeFileSync(dest+'/geometry.json',JSON.stringify({groups,views,textures,turntable}))
  console.log(Object.fromEntries(Object.entries(groups).map(([key,g])=>[key,g.indices.length/3])))
 }finally{g.scene.dispose();engine.dispose();await host.close()}

@@ -49,7 +49,7 @@ test('same visual fixture, three modes and orbit do not modify character or prog
  try{
  const game=createMovementScene(engine,false,false,true)
  const sizes=[]
- assert.ok(game.visualFixture('bank'));const start={...game.movement.position}
+ assert.ok(game.visualFixture('riverbank'));const water=game.scene.getMeshByName('Blackwater reach');assert.ok(water.material.needAlphaBlending()&&water.material.disableDepthWrite);assert.ok(game.visualFixture('bank'));const start={...game.movement.position}
  for(const mode of ['Retro','Smooth','Realistic']){
   game.setVisualMode(mode,true);game.setCameraMode('Tactical');game.render(1,1/60)
   const wood=game.scene.getMaterialByName('Woodland crafted PBR atlas')
@@ -161,14 +161,16 @@ test('development storyboard displays original Seal and traveller only during ac
   const traveller=g.scene.getTransformNodeByName('Cinematic ordinary adventurer')
   const seal=g.scene.getTransformNodeByName('Cinematic incomplete Ashen Seal')
   assert.ok(traveller&&seal)
+  const light=g.scene.getLightByName('Cinematic Seal bounce')
+  assert.ok(light&&!light.isEnabled())
   g.cinematic.step(9);g.render(1,1/60)
   assert.ok(g.scene.activeCamera.getTarget().z>20,'camera streams to chapel rather than staying at spawn')
   assert.equal(traveller.isEnabled(),false)
   g.cinematic.step(5);g.render(1,1/60)
-  assert.equal(traveller.isEnabled(),true);assert.equal(seal.isEnabled(),true)
+  assert.equal(traveller.isEnabled(),true);assert.equal(seal.isEnabled(),true);assert.ok(light.isEnabled())
   assert.deepEqual(g.movement.position,start);assert.equal(g.round.ticks,0)
   g.cinematic.step(7);g.render(1,1/60)
-  assert.equal(traveller.isEnabled(),false);assert.equal(seal.isEnabled(),true)
+  assert.equal(traveller.isEnabled(),false);assert.equal(seal.isEnabled(),true);assert.equal(light.isEnabled(),false)
   g.skipCinematic();g.render(1,1/60)
   assert.equal(seal.isEnabled(),false)
   assert.equal(g.scene.getMeshByName('Cinematic rune aura').isEnabled(),false)
@@ -182,4 +184,39 @@ test('development storyboard displays original Seal and traveller only during ac
   assert.equal(g.scene.getLightByName('Nearby lodge hearth').isEnabled(),false)
   g.scene.dispose()
  }finally{engine.dispose()}
+})
+
+test('traveller is an original detailed articulated mesh, with persistent PBR charts and animated joints',async()=>{
+ const {createTraveller}=await load('rendering/traveller')
+ const {configureSurfaces}=await load('rendering/surfaces')
+ const {Scene}=await import('@babylonjs/core/scene.js')
+ const engine=new NullEngine({renderWidth:800,renderHeight:450}),scene=new Scene(engine)
+ try{
+  const actor=createTraveller(scene),meshes=actor.root.getChildMeshes()
+  assert.ok(meshes.length>60)
+  const triangles=meshes.reduce((n,m)=>n+m.getTotalIndices()/3,0)
+  assert.ok(triangles>6000&&triangles<50000,String(triangles))
+  for(const m of meshes){
+   const p=m.getVerticesData('position'),uv=m.getVerticesData('uv'),n=m.getVerticesData('normal')
+   assert.ok(p.every(Number.isFinite)&&uv.every(Number.isFinite)&&n.every(Number.isFinite))
+   assert.equal(uv.length,p.length/3*2);assert.ok(m.material.albedoTexture&&m.material.metallicTexture)
+  }
+  const elbow=scene.getTransformNodeByName('Traveller · elbow 1'),hip=scene.getTransformNodeByName('Traveller · hip 1')
+  actor.pose(.14,1,0);const a=hip.rotation.x,b=elbow.rotation.x
+  actor.pose(.86,0,1)
+  assert.notEqual(hip.rotation.x,a);assert.ok(elbow.rotation.x<b-.1)
+  for(const mode of ['Retro','Smooth','Realistic']){configureSurfaces(scene,mode);assert.ok(meshes.every(m=>m.material.albedoTexture&&m.material.metallicTexture))}
+  actor.root.setEnabled(false);assert.ok(meshes.every(m=>!m.isEnabled()))
+  console.log('Original traveller:',meshes.length,'meshes,',triangles,'triangles')
+ }finally{scene.dispose();engine.dispose()}
+})
+
+test('Hollowling navigation pursues across six Blackwater sections in both directions',()=>{
+ const w=grove()
+ for(const x of [-66,-6,6,18,64,108])for(const direction of [-1,1]){
+  const s=new Swarm(w.floor,w.colliders,inland,()=>.5,10),z=channel(x),target={x,z:z+direction*8}
+  assert.ok(s.spawn('Hollowling',x,z-direction*6.9))
+  for(let i=0;i<700;i++)s.step(1/60,target,false,false)
+  assert.ok(Math.hypot(s.actors[0].motion.x-target.x,s.actors[0].motion.z-target.z)<1.1)
+ }
 })

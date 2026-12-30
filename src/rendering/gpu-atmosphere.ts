@@ -1,3 +1,4 @@
+import {waterLevel} from '../gameplay/eldergrove'
 import type {Scene} from '@babylonjs/core/scene'
 import {GPUParticleSystem} from '@babylonjs/core/Particles/gpuParticleSystem'
 import '@babylonjs/core/Particles/webgl2ParticleSystem'
@@ -54,7 +55,7 @@ export function createGpuAtmosphere(scene:Scene){
    lastX=x;lastZ=z
    ;(pollen.emitter as Vector3).set(x,y+2.5,z);pollen.emitRate=ready&&!arena?budget.pollen:0
    ;(embers.emitter as Vector3).set(torch?.x??x,torch?.y??y+.9,torch?.z??z);embers.emitRate=ready&&(!!torch||cinematic)?budget.embers:0
-   ;(spray.emitter as Vector3).set(x,-.31,z);spray.emitRate=ready&&water&&!arena?budget.spray:0
+   ;(spray.emitter as Vector3).set(x,waterLevel+.07,z);spray.emitRate=ready&&water&&!arena?budget.spray:0
    return ready&&!reduced
    }catch(error){
     failed=true;console.warn('GPU atmosphere unavailable; preserving CPU ambience.',error)

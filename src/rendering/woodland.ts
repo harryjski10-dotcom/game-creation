@@ -12,7 +12,7 @@ import { craftedSurface, surfaceForColor, atlasUV, linear, type Surface } from '
 import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
-import { sites, bridges, channel, inland, randomStream, seed, trail, rim } from '../gameplay/eldergrove';
+import { sites, bridges, channel, riverBankWidth, waterLevel, inland, randomStream, seed, trail, rim } from '../gameplay/eldergrove';
 import type { grove, Feature } from '../gameplay/eldergrove';
 
 class Batch {
@@ -608,7 +608,7 @@ export function woodland(scene:Scene,world:ReturnType<typeof grove>){
     for(let j=0;j<160;j++)for(let i=0;i<160;i++){
       const x=X+(i+.5)/8,z=Z+(j+.5)/8;
       const pave=paving.reduce((best,o)=>Math.max(best,Math.max(0,Math.min(1,Math.min(o.width/2-Math.abs(x-o.x),o.depth/2-Math.abs(z-o.z))/.45))),0)
-      const col=terrainTexel(x,z,world.ground(x,z),trail(x,z),Math.abs(z-channel(x)),pave)
+      const col=terrainTexel(x,z,world.ground(x,z),trail(x,z),Math.abs(z-channel(x))*4.6/riverBankWidth(x),pave)
       const p=(j*160+i)*4
       pixels.set([...col,255],p);
 
@@ -667,7 +667,7 @@ export function woodland(scene:Scene,world:ReturnType<typeof grove>){
     }
     for(let i=0;i<370;i++){
       const x=X+rand()*20,z=Z+rand()*20,y=world.ground(x,z);
-      if(!inland(x,z)||Math.abs(z-channel(x))<4.08||solidFootprints.some(o=>Math.abs(x-o.x)<o.width/2+.1&&Math.abs(z-o.z)<o.depth/2+.1))continue;
+      if(!inland(x,z)||world.ground(x,z)<waterLevel+.07||solidFootprints.some(o=>Math.abs(x-o.x)<o.width/2+.1&&Math.abs(z-o.z)<o.depth/2+.1))continue;
       if(trail(x,z)<1.7){
         if(rand()<.25)decor.form(x,y-.04,z,.22+rand()*.34,.067,.21,0x876c53,.8,6);
         continue;
@@ -683,7 +683,7 @@ export function woodland(scene:Scene,world:ReturnType<typeof grove>){
     }
     if(Z<36&&Z+20> -29){
       for(let i=0;i<68;i++){
-        const x=X+rand()*20,side=i%2?1:-1,z=channel(x)+(3.53+rand()*.88)*side;
+        const x=X+rand()*20,side=i%2?1:-1,z=channel(x)+(riverBankWidth(x)*(.78+rand()*.19))*side;
         if(!inside(x,z)||!inland(x,z))continue;
         if(bridges.some(b=>Math.abs(x-b)<2.79))continue;
         const size=.14+rand()*.56;
