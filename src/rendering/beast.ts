@@ -1,3 +1,6 @@
+import {Stride} from './boss-stride'
+import masks from './boss-masks.json'
+import {sectionAxis,sweep,mask,eye} from './organic'
 import type {Scene} from '@babylonjs/core/scene'
 import {Mesh} from '@babylonjs/core/Meshes/mesh'
 import {VertexData} from '@babylonjs/core/Meshes/mesh.vertexData'
@@ -49,39 +52,28 @@ export function beast(scene:Scene){
   return batch.get(m)!
  }
  // A continuous, closed mesh with a stable, local elliptical cross-section.
- function loft(j:TransformNode,rings:Ring[],color:number,sides=10,lit=false,rough=.085){
-  const {p,i,c}=bucket(j,lit),rows:Vector3[][]=[],centres=rings.map(r=>Vector3.FromArray(r.slice(0,3)))
-  const grainStrip=Array.from({length:sides},()=>.84+rand()*.23)
+ function loft(j:TransformNode,rings:Ring[],color:number,sides=10,lit=false,rough=.035){
+  let previous:Vector3|undefined
+  const rows:P[][]=[],centres=rings.map(r=>Vector3.FromArray(r.slice(0,3)))
+  const grainStrip=Array.from({length:sides},()=>.92+rand()*.12)
   for(let k=0;k<rings.length;k++){
    const centre=centres[k]!,r=rings[k]!,t=centres[Math.min(rings.length-1,k+1)]!.subtract(centres[Math.max(0,k-1)]!).normalize()
-   const ref=Math.abs(t.x)>.87?Vector3.Up():Vector3.Right()
-   const u=ref.subtract(t.scale(Vector3.Dot(ref,t))).normalize(),v=Vector3.Cross(t,u).normalize()
+   const u=sectionAxis(t,previous),v=Vector3.Cross(t,u)
+   previous=u
    rows.push(Array.from({length:sides},(_,n)=>{
     const a=2*PI*n/sides,q=1+rough*(sin(n*3.7+k*.86))
-    return centre.add(u.scale(Math.max(.001,r[3])*cos(a)*q)).add(v.scale(Math.max(.001,r[4])*sin(a)*q))
+    return centre.add(u.scale(Math.max(.001,r[3])*cos(a)*q)).add(v.scale(Math.max(.001,r[4])*sin(a)*q)).asArray() as P
    }))
   }
-  const add=(pts:Vector3[],indices:number[],tone:number)=>{
-   const off=p.length/3
-   for(const v of pts){p.push(v.x,v.y,v.z);c.push((color>>16)*tone/255,((color>>8)&255)*tone/255,(color&255)*tone/255,1)}
-   i.push(...indices.map(n=>n+off))
-  }
-  for(let k=1;k<rows.length;k++)for(let n=0;n<sides;n++){
-   const next=(n+1)%sides,prev=rows[k-1]!,row=rows[k]!
-   add([prev[n]!,prev[next]!,row[n]!,row[next]!],[0,2,1,1,2,3],grainStrip[n]!*(.94+.07*rand()))
-  }
-  for(let n=0;n<sides;n++){
-   const next=(n+1)%sides,last=rows.length-1
-   add([centres[0]!,rows[0]![n]!,rows[0]![next]!],[0,1,2],.83)
-   add([centres[last]!,rows[last]![n]!,rows[last]![next]!],[0,2,1],.98)
-  }
+  sweep(bucket(j,lit),rows,color,grainStrip,rings[0]![3]<.115?undefined:[centres[0]!.asArray() as P,centres.at(-1)!.asArray() as P])
  }
  function pod(j:TransformNode,x:number,y:number,z:number,w:number,h:number,d:number,color:number,lit=false,sides=10){
-  loft(j,[[x,y-h,z,.003,.003],[x,y-h*.6,z,w*.72,d*.69],[x,y+.05*h,z,w,d],[x,y+h*.65,z,w*.72,d*.74],[x,y+h,z,.003,.003]],color,sides,lit)
+  loft(j,[[x,y-h,z,.003,.003],[x,y-h*.6,z,w*.72,d*.69],[x,y+.05*h,z,w,d],[x,y+h*.65,z,w*.72,d*.74],[x,y+h,z,.003,.003]],color,w<.45?Math.min(7,sides):sides,lit)
  }
  function branch(j:TransformNode,points:P[],radius:number,color:number,lit=false,sides=6,tip=.002){
   const n=points.length-1
-  loft(j,points.map(([x,y,z],i)=>{const r=radius*(1-i/n)**.78+tip*(i/n);return [x,y,z,r,r] as Ring}),color,sides,lit,.13)
+  if(radius<.09)sides=Math.min(sides,5)
+  loft(j,points.map(([x,y,z],i)=>{const r=radius*(1-i/n)**.78+tip*(i/n);return [x,y,z,r,r] as Ring}),color,sides,lit,.055)
  }
  // Small angular leaves use a ridge rather than globular tufts.
  function leaf(j:TransformNode,a:P,b:P,w:number,color:number){
@@ -122,7 +114,7 @@ export function beast(scene:Scene){
   // The rib plates sweep around the heartwood, not through the belly.
   for(let k=0;k<8;k++){
    const z=-1.6+k*.49,wide=z<-.8?1.05:.95+.46*smooth((z+.8)/2.2),h=z<-.8?1.08:1.06+.38*smooth((z+.8)/2.2)
-   branch(body,[[s*.18,h*.91,z],[s*wide*.67,h*.71,z-.07],[s*(wide+.06),h*.12,z-.21],[s*wide*.86,-h*.66,z-.55],[s*.36,-h*.9,z-.68]],.145,k%3===0?grain:cedar)
+   branch(body,[[s*.18,h*.91,z],[s*wide*.67,h*.71,z-.07],[s*(wide+.06),h*.12,z-.21],[s*wide*.86,-h*.66,z-.55],[s*.36,-h*.9,z-.68]],.112,k%3===0?grain:cedar)
    branch(body,[[s*wide*.66,h*.72,z-.04],[s*(wide+.105),h*.17,z-.18],[s*wide*.89,-h*.55,z-.47]],.035,k%2?shadowBark:pale)
    if(k%3===0)branch(body,[[s*(wide+.132),h*.23,z-.17],[s*wide*.96,-h*.19,z-.28],[s*wide*.83,-h*.55,z-.48]],.028,emerald,true,5)
   }
@@ -150,19 +142,20 @@ export function beast(scene:Scene){
   sprig(neck,s*.86,.72,-.67,.9,s)
  }
  // A stag-like mask: elongated snout, brow, eye recesses, sculpted jaw and ears.
- loft(head,[[0,.18,-.61,.32,.45],[0,.21,-.31,.69,.71],[0,.08,.25,.75,.73],[0,-.16,.8,.56,.5],[0,-.38,1.32,.36,.34],[0,-.46,1.64,.27,.24],[0,-.46,1.79,.035,.04]],cedar,12)
- loft(head,[[0,-.45,-.09,.48,.22],[0,-.68,.57,.45,.23],[0,-.7,1.19,.27,.17],[0,-.61,1.71,.25,.1]],shadowBark,10)
- pod(head,0,-.41,1.68,.36,.24,.25,coal)
- // central forehead plate with narrow luminous channel
- loft(head,[[0,.51,-.25,.12,.16],[0,.77,.21,.26,.18],[0,.6,.75,.22,.12],[0,.1,1.26,.10,.06],[0,-.12,1.47,.015,.015]],pale,8)
- branch(head,[[0,.78,.22],[0,.62,.75],[0,.13,1.29]],.045,ivory,true,6)
+ mask(bucket(head,false),masks.stag,shadowBark,cedar)
+ pod(head,0,-.415,1.759,.32,.207,.178,coal,false,14)
+ // One tapered ivory blaze follows the nasal bridge.
+ loft(head,[[0,.82,-.06,.13,.09],[0,.79,.34,.2,.11],[0,.59,.73,.16,.085],
+  [0,.33,.983,.082,.05],[0,.08,1.25,.03,.031],[0,-.17,1.59,.006,.006]],pale,10)
  for(const s of [-1,1]){
-  // Eyes positioned on the outside of the head, under the raised angular brow.
-  pod(head,s*.636,.12,.58,.14,.23,.29,coal)
-  loft(head,[[s*.742,.17,.48,.006,.006],[s*.758,.15,.56,.045,.066],[s*.757,.13,.71,.043,.064],[s*.70,.1,.81,.004,.004]],ivory,8,true)
-  branch(head,[[s*.26,.61,.67],[s*.55,.43,.85],[s*.76,.33,.54],[s*.52,.47,-.06]],.13,pale)
-  branch(head,[[s*.74,.02,.49],[s*.62,-.19,.87],[s*.31,-.37,1.44]],.11,grain)
-  branch(head,[[s*.59,-.15,-.31],[s*.49,-.53,.08],[s*.33,-.6,.69]],.12,shadowBark)
+  eye(bucket(head,false),bucket(head,true),s,true)
+  branch(head,[[s*.295,.472,.761],[s*.401,.358,.862],[s*.502,.289,.867],[s*.565,.266,.818],[s*.667,.306,.687],[s*.732,.403,.49],[s*.704,.51,.211]],.058,pale,false,8)
+  // Sweep the grain out from the lacrimal ridge into the ear.
+  branch(head,[[s*.49,.192,.842],[s*.58,.227,.791],[s*.692,.28,.664],[s*.748,.31,.51],[s*.747,.31,.26]],.031,grain)
+  branch(head,[[s*.717,.125,.541],[s*.721,.17,.405],[s*.739,.232,.217],[s*.764,.4,-.015]],.037,shadowBark)
+  branch(head,[[s*.72,.15,.484],[s*.659,-.041,.646],[s*.493,-.166,.984],[s*.31,-.329,1.511]],.059,grain,false,8)
+  pod(head,s*.157,-.419,1.871,.065,.044,.034,0x111118,false,8)
+  branch(head,[[s*.04,-.615,1.742],[s*.203,-.629,1.664],[s*.288,-.612,1.352],[s*.394,-.506,.844]],.018,coal)
   loft(head,[[s*.47,.28,-.35,.25,.25],[s*.88,.39,-.47,.38,.16],[s*1.23,.64,-.66,.26,.12],[s*1.62,.89,-.89,.001,.001]],shadowBark,8)
   leaf(head,[s*.8,.44,-.52],[s*1.49,.83,-.82],.23,grain)
   branch(head,[[s*.36,.7,-.18],[s*.56,.88,-.24],[s*.72,1.14,-.38]],.2,cedar)
@@ -206,13 +199,19 @@ export function beast(scene:Scene){
   const hip=joint(frame,front>0?'Foreleg · shoulder':'Haunch · hip',x,4.02,z)
   const knee=joint(hip,front>0?'Carpal joint':'Hock',0,-L1,0),hoof=joint(knee,'Split hoof',0,-L2)
   legs.push({hip,knee,hoof,sign,front,x,z})
-  loft(hip,[[0,.65,0,.46,.60],[0,.19,0,.69,.86],[0,-.34,front*.11,.63,.65],[0,-.93,front*.11,.48,.48],[0,-1.53,0,.31,.34],[0,-2.01,0,.34,.36]],front>0?cedar:bark,12)
+  // Forward scapula and fuller haunch have distinct muscle and tendon lines.
+  loft(hip,[[0,1.01,-front*.24,.23,.31],[0,.66,-front*.156,.54,.72],
+   [0,.18,0,front>0?.63:.73,front>0?.78:.92],[0,-.32,front*.09,.661,.72],
+   [0,-.79,front*.119,.54,.56],[0,-1.22,front*.07,.383,.412],
+   [0,-1.62,0,.309,.323],[0,-2.01,0,.32,.34]],front>0?cedar:bark,12)
   // curved root wrap following the shoulder/haunch into the narrow lower bone
   for(let j=0;j<4;j++){
    const angle=j/4*PI*2,dx=cos(angle),dz=sin(angle)
    branch(hip,[[dx*.45,.49,dz*.61],[dx*.71,-.16,dz*.75],[dx*.51,-.83,dz*.56],[dx*.31,-1.63,dz*.37],[dx*.31,-1.98,dz*.36]],.095,j%2?grain:shadowBark)
   }
-  pod(knee,0,.02,0,.40,.47,.44,grain)
+  loft(knee,[[0,.36,-.03,.22,.25],[0,.12,.015,.343,.386],
+   [0,-.08,-front*.061,.364,.401],[0,-.33,-front*.09,.314,.316],
+   [0,-.57,0,.24,.24]],cedar,9)
   loft(knee,[[0,.31,0,.32,.4],[0,-.12,.04,.38,.38],[0,-.65,.06,.28,.28],[0,-1.23,-.03,.21,.23],[0,-1.76,0,.27,.28],[0,-2.07,0,.28,.28]],shadowBark,10)
   for(let j=0;j<3;j++){
    const a=j*PI*2/3,xx=cos(a),zz=sin(a)
@@ -235,12 +234,15 @@ export function beast(scene:Scene){
  }
  batches.clear()
 
- let gait=0,last=0,pace=0
+ const walk=new Stride(3.27)
+ let rushPhase=0,last=0
  function pose(move:string,t:number,phase:number,time:number,walking:boolean){
   const dt=Math.max(0,Math.min(.1,time-last));last=time
   const rush=move==='charge'&&t>=.28&&t<.56
-  pace+=((walking||rush?1:0)-pace)*(1-Math.exp(-15*dt))
-  gait+=dt*(rush?14:4.8+phase*.65)
+  walk.advance(time,root.position.x,root.position.z,walking&&!rush)
+  if(rush)rushPhase+=dt*14
+  else rushPhase=0
+  const gait=rush?rushPhase:walk.phase*PI*2,pace=rush?1:walk.weight
   const breath=sin(time*1.86),growth=phase-1-(phase>1&&move==='transform'?1-smooth(t/.8):0)
   let lift=.025*breath,bodyDrop=0,pitch=0,neckPitch=0,headPitch=0,neckYaw=0,neckRoll=0,frontLift=0,frontReach=0,tailWhip=0
   const attack=curve(t,[[0,0],[.28,.5],[.42,1],[.55,.8],[.76,.23],[1,0]])
@@ -292,7 +294,7 @@ export function beast(scene:Scene){
    case 'defeat':{const p=smooth(t/.88);lift=0;bodyDrop=-1.7*p;pitch=.17*p;neckPitch=.68*p;headPitch=.31*p;break}
   }
   const dying=move==='defeat'?smooth(t/.88):0
-  const bob=.035*breath+.10*sin(gait*2)*pace
+  const bob=.035*breath+.069*sin(gait*2)*pace
   frame.scaling.setAll(1+Math.max(0,growth)*.048)
   frame.position.y=lift
   frame.rotation.set(0,0,dying*.68)
@@ -300,7 +302,7 @@ export function beast(scene:Scene){
   body.rotation.set(pitch+.014*breath,move==='antlers'?neckYaw*.10:0,0)
   neck.rotation.set(neckPitch+.025*sin(gait)*pace+.028*breath,neckYaw+.025*sin(time),neckRoll)
   head.rotation.set(.06+headPitch+.035*sin(time*2),neckYaw*.18,.015*cos(time*1.7))
-  tail.rotation.y=tailWhip+.15*sin(time*3.1)
+  tail.rotation.y=tailWhip+.15*sin(time*3.1)+.26*sin(gait-.6)*pace
   tail.rotation.x=.12*pace
   horns.scaling.set(1+growth*.1,1+growth*.075,1+growth*.06)
   const graft2=Math.max(.001,Math.min(1,growth)),graft3=Math.max(.001,Math.min(1,growth-1))
@@ -313,8 +315,9 @@ export function beast(scene:Scene){
    // Maintain planted feet when the body pitches and drops. Diagonal trot pairs
    // plus forward reach during a rear/impact, instead of oscillating pivots.
    const cycle=gait+(front*sign<0?PI:0)+(rush?sign*.45:0)
-   const stride=sin(cycle)*pace*(rush?1.62:.72)
-   const step=Math.max(0,cos(cycle))*pace*(rush?.95:.47)
+   const footfall=walk.foot(front*sign<0)
+   const stride=rush?sin(cycle)*1.62:footfall.reach
+   const step=rush?Math.max(0,cos(cycle))*.95:footfall.lift*(front>0?.52:.395)
    const plantedY=.25+step+(front>0?frontLift:0)+dying*.22
    const targetZ=z+stride+(front>0?frontReach:0)
    const cy=cos(body.rotation.y),sy=sin(body.rotation.y),rx=x*cy+z*sy,rz=z*cy-x*sy

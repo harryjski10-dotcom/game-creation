@@ -111,3 +111,41 @@ test('director stages distinct cuts, delays titles and eases back into play',asy
   assert.ok(last.blend<.01);assert.equal(d.active,false)
  }
 })
+
+test('boss stride counteracts travel in stance and settles after stopping',async()=>{
+ const {Stride,stepArc}=await host.ssrLoadModule('/src/rendering/boss-stride.ts')
+ for(const length of [2.54,3.27]){
+  const stride=new Stride(length)
+  for(let tick=0;tick<=120;tick++)stride.advance(tick/60,0,length*tick/120,true)
+  const z=stride.foot(false).reach
+  for(let tick=1;tick<=60;tick++){
+   const distance=length*tick/120
+   stride.advance(2+tick/60,0,length+distance,true)
+   const foot=stride.foot(false)
+   assert.equal(foot.lift,0)
+   assert.ok(Math.abs(z-distance-foot.reach)<1e-6)
+  }
+  assert.ok(stepArc(.78,length).lift>.99)
+  assert.ok(Math.abs(stepArc(.999999,length).reach-stepArc(0,length).reach)<.00001)
+  stride.advance(4,0,length*1.5,false)
+  assert.ok(stride.weight<1e-6)
+  stride.advance(0,0,0,true)
+  assert.equal(stride.phase,0)
+ }
+})
+
+test('both Blender head surfaces are closed with consistent winding',async()=>{
+ const {default:masks}=await host.ssrLoadModule('/src/rendering/boss-masks.json')
+ for(const {p,i} of [masks.oak,masks.stag]){
+  const edges=new Set()
+  for(let j=0;j<i.length;j+=3){
+   const [a,b,c]=i.slice(j,j+3)
+   for(const [u,v] of [[a,b],[b,c],[c,a]]){
+    assert.ok(u!==v&&u>=0&&u<p.length/3)
+    assert.ok(!edges.has(u+':'+v))
+    edges.add(u+':'+v)
+   }
+  }
+  for(const edge of edges)assert.ok(edges.has(edge.split(':').reverse().join(':')))
+ }
+})

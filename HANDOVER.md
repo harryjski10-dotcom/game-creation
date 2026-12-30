@@ -17,3 +17,6 @@ Started from 41c1630. See [visual overhaul](AI_MEMORY/Visual-Overhaul.md) for st
 - Follow-up to c82c804. See [visual overhaul](AI_MEMORY/Visual-Overhaul.md) for model revisions, cinematic framing, sanctuary fixes, sound provenance, QA and remaining tasks. No gameplay balance edits, new packages, merge or publication.
 - Final TypeScript check and Vite build passed with existing chunk warning. 105/105 regression tests passed including camera lens reset and ground texture wrap. Production Chromium 156 Classic Sentinel title and Escape verified.
 - Single isolated Chromium 156 SwiftShader WebGL sample at 640×360, fixed Beast gameplay camera, no ordinary enemies, 10 warmup and 40 measured frame intervals. Median 206.65 ms, p95 426.5 ms, far above 16.7 ms. No hardware GPU signoff. Profile on target hardware. Player approval remains pending. Stay in Stage 10.
+
+### Stage 10 revision 3 · model checkpoint following 8a8af59
+Read [Art Bible](AI_MEMORY/Art-Bible.md) and [model notes](AI_MEMORY/Visual-Overhaul.md). Both faces rebuilt with original Blender cages, both rigs use indexed curved surfaces and displacement-driven stance. TypeScript, production build, 105 regressions and two additional topology/stride checks passed. Matched WebGL model views inspected. Continue cinematic and moving gameplay review. Keep audio unchanged. Player approval pending.

@@ -10,3 +10,6 @@
 
 ## Mind Bank maintenance
 After significant decisions or verified increments, update only relevant atomic notes, status, links/backlinks and HANDOVER.md. Archive superseded decisions; distinguish proposed, implemented, tested and approved. Never store secrets. Search locally with `git grep -in 'topic' -- AI_MEMORY` or the GitHub file search; no extra dependencies. Check relative links resolve and wiki names match note paths. Do not load the entire bank by default. Maintenance occurs during active sessions, not autonomously. Stage 10 revision 3 remains open; no Stage 11 until approval.
+
+## Development practice
+Use [Art Bible](AI_MEMORY/Art-Bible.md) for all character work. Default to one lead, scoped Mind Bank retrieval and existing tools. Scale analysis to risk, batch related checks, and parallelise only independent work with a clear benefit and distinct ownership. Avoid duplicate research, broad scans and management infrastructure. Keep verified checkpoints with precise remaining work. No additional frameworks or paid services without approval.

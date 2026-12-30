@@ -8,3 +8,5 @@ Read only relevant notes. Start with [handover](../HANDOVER.md). Wiki names corr
 - [[Engineering]] [Engineering](Engineering.md)
 - [[Decisions]] [Decisions](Decisions.md)
 - [[archive/README]] [archive/README](archive/README.md)
+
+- [[Art-Bible]] [Permanent character standards](Art-Bible.md)

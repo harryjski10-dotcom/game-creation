@@ -1,3 +1,6 @@
+import {Stride} from './boss-stride'
+import masks from './boss-masks.json'
+import {sectionAxis,sweep,mask,eye} from './organic'
 import type {Scene} from '@babylonjs/core/scene'
 import {Mesh} from '@babylonjs/core/Meshes/mesh'
 import {TransformNode} from '@babylonjs/core/Meshes/transformNode'
@@ -37,60 +40,47 @@ export function sentinel(scene:Scene){
  const grain=new Uint8Array(64*64*4)
  for(let y=0;y<64;y++)for(let x=0;x<64;x++){
   const striation=(Math.sin(x*1.3+Math.sin(y*.24)*1.2)+Math.sin(x*.61+y*.12))*.5
-  const value=Math.max(122,Math.min(255,Math.round(218+16*striation+38*(rng()-.5)-(rng()<.045?56:0))))
+  const value=Math.round(226+12*striation+22*(rng()-.5)-(rng()<.035?28:0))
   grain.set([value,value,value,255],(y*64+x)*4)
  }
  const grainTexture=RawTexture.CreateRGBATexture(grain,64,64,scene,true,false,Texture.NEAREST_SAMPLINGMODE)
  grainTexture.wrapU=grainTexture.wrapV=Texture.WRAP_ADDRESSMODE;surface.diffuseTexture=grainTexture
  const batches=new Map<TransformNode,{p:number[],c:number[],i:number[],lit:boolean}[]>()
- function triangle(n:TransformNode,a:V,b:V,c:V,color:number,shade:number){
+ function bucket(n:TransformNode,color:number){
   let bins=batches.get(n)
   if(!bins){bins=[false,true].map(lit=>({p:[],c:[],i:[],lit}));batches.set(n,bins)}
-  const data=bins[color===ember?1:0]!,i=data.p.length/3
-  data.p.push(...a,...b,...c);data.i.push(i,i+1,i+2)
-  const f=(v:number)=>Math.min(1,v/255*shade)
-  for(let i=0;i<3;i++)data.c.push(f(color>>16),f((color>>8)&255),f(color&255),1)
+  return bins[color===ember?1:0]!
  }
  // Ridged, continuous tapered tubes: establish one cross-section for each bend,
  // instead of separate primitive cylinders. Preserve a bark ridge along each branch.
  function branch(n:TransformNode,points:V[],radius:number[],color=oak,sides=8,flatten=1){
-  const twist=rng()*.7,ring:number[]=Array.from({length:sides},(_,i)=>.85+.16*rng()+.09*Math.sin(i*2.7))
+  if(radius[0]!<.12)sides=Math.min(5,sides)
+  const twist=rng()*.7,ring:number[]=Array.from({length:sides},(_,i)=>.93+.09*rng()+.045*Math.sin(i*2.7))
+  let previous:Vector3|undefined
   const rows=points.map((p,i)=>{
    const axis=vec(points[Math.min(i+1,points.length-1)]!).subtract(vec(points[Math.max(0,i-1)]!)).normalize()
-   const u=Vector3.Cross(axis,Math.abs(axis.y)>.88?Vector3.Right():Vector3.Up()).normalize(),v=Vector3.Cross(axis,u).normalize()
+   const u=sectionAxis(axis,previous),v=Vector3.Cross(axis,u)
+   previous=u
    return Array.from({length:sides},(_,j)=>{
     const a=j*Math.PI*2/sides+twist,r=radius[i]!*ring[j]!
     return vec(p).add(u.scale(Math.cos(a)*r)).add(v.scale(Math.sin(a)*r*flatten)).asArray() as V
    })
   })
-  for(let i=1;i<rows.length;i++)for(let j=0;j<sides;j++){
-   const k=(j+1)%sides,a=rows[i-1]![j]!,b=rows[i]![j]!,c=rows[i]![k]!,d=rows[i-1]![k]!
-   const ridge=.82+.22*Math.sin(j*2.4+twist)+.1*rng()
-   triangle(n,a,b,c,color,ridge);triangle(n,a,c,d,color,ridge*.98)
-  }
-  for(let i=0;i<sides;i++){
-   const j=(i+1)%sides
-   triangle(n,points[0]!,rows[0]![j]!,rows[0]![i]!,color,.76)
-   triangle(n,points[points.length-1]!,rows[rows.length-1]![i]!,rows[rows.length-1]![j]!,color,.98)
-  }
+  sweep(bucket(n,color),rows,color,ring.map((_,j)=>.95+.08*Math.sin(j*2.4+twist)),radius[0]!<.1?undefined:[points[0]!,points.at(-1)!])
  }
  function loft(n:TransformNode,rs:Ring[],color:number,count=8){
-  const phase=rng()*.35,ragged=Array.from({length:count},()=>.83+.24*rng())
+  const phase=rng()*.35,ragged=Array.from({length:count},()=>.92+.13*rng())
   const rows=rs.map(([x,y,z,w,d])=>Array.from({length:count},(_,j)=>{
    const a=j*Math.PI*2/count+phase,r=ragged[j]!,dy=(rng()-.5)*.12*Math.min(w,d)
    return [x+Math.sin(a)*w*r,y+dy,z+Math.cos(a)*d*r] as V
   }))
-  for(let i=1;i<rows.length;i++)for(let j=0;j<count;j++){
-   const k=(j+1)%count,a=rows[i-1]![j]!,b=rows[i]![j]!,c=rows[i]![k]!,d=rows[i-1]![k]!
-   const shade=(.79+.28*rng())*(i===1?.86:i===rows.length-1?1.11:1)
-   triangle(n,a,b,d,color,shade);triangle(n,b,c,d,color,shade*(.92+.14*rng()))
-  }
+  sweep(bucket(n,color),rows,color,ragged.map(r=>.72+.27*r))
  }
  function plate(n:TransformNode,x:number,y:number,z:number,w:number,h:number,d:number,color:number=granite){
   // Broken asymmetric bevels read as granite strata, not rounded spheres.
   loft(n,[[x+w*.08,y-h,z-.11*d,.002,.002],[x-w*.1,y-h*.76,z-.08*d,w*.68,d*.58],
    [x-w*.06,y-h*.22,z,w*.96,d],[x+w*.11,y+h*.5,z+.06*d,w,d*.94],
-   [x+w*.24,y+h*.72,z-.19*d,w*.66,d*.55],[x+w*.18,y+h,z-.25*d,.002,.002]],color,7)
+   [x+w*.24,y+h*.72,z-.19*d,w*.66,d*.55],[x+w*.18,y+h,z-.25*d,.002,.002]],color,w>.38?10:5)
  }
  function crystal(n:TransformNode,x:number,y:number,z:number,w:number,h:number,d:number,color=ember){
   loft(n,[[x,y-h,z-.17*d,.001,.001],[x-w*.1,y-.22*h,z,w,d],[x+w*.08,y+.32*h,z+.03*d,w*.72,d*.82],[x+w*.14,y+h,z+.11*d,.002,.002]],color,5)
@@ -143,16 +133,19 @@ export function sentinel(scene:Scene){
  }
  tuft(torso,-.65,2.47,-.97,.78)
  // A sculpted visage, undercut amber eyes beneath massive angular brows.
- loft(head,[[0,-.67,.06,.15,.18],[0,-.5,.22,.45,.4],[0,-.06,.09,.6,.48],[0,.42,-.05,.7,.55],[0,.75,-.14,.49,.4],[0,.88,-.15,.07,.08]],oakDark,9)
- plate(head,0,.45,.28,.5,.46,.35,granite)
- plate(head,0,.01,.49,.18,.32,.22,edge)
- branch(head,[[0,-.58,.15],[.08,-.43,.53],[0,-.28,.59]], [.12,.11,.065],deep)
+ mask(bucket(head,oak),masks.oak,oakDark,granite)
+ // The crown grows out of the brow and the cheek grain converges at the chin.
+ branch(head,[[0,.82,.13],[0,.715,.467],[0,.46,.638],[0,.21,.726],[0,-.12,.78]], [.025,.092,.082,.052,.008],edge)
  for(const s of [-1,1]){
-  plate(head,s*.33,.095,.51,.25,.16,.16,deep)
-  crystal(head,s*.32,.1,.65,.185,.073,.07,ember)
-  branch(head,[[s*.09,.22,.68],[s*.31,.32,.71],[s*.59,.38,.48],[s*.68,.15,.23]], [.105,.14,.13,.045],slate,6)
-  branch(head,[[s*.54,.1,.27],[s*.56,-.28,.5],[s*.25,-.52,.57],[s*.08,-.54,.35]], [.15,.14,.11,.008],oakLight)
-  branch(head,[[s*.45,-.16,.4],[s*.51,-.49,.61],[s*.38,-.72,.77],[s*.21,-.57,.87]],[.095,.1,.07,.005],oakLight,6)
+  eye(bucket(head,deep),bucket(head,ember),s,false)
+  branch(head,[[s*.1,.19,.713],[s*.24,.235,.763],[s*.41,.314,.71],[s*.56,.404,.598],[s*.665,.55,.26]], [.02,.052,.058,.042,.005],slate,8)
+  branch(head,[[s*.625,.21,.41],[s*.51,-.05,.591],[s*.39,-.26,.59],[s*.21,-.48,.64],[s*.05,-.65,.48]], [.03,.063,.078,.045,.008],oakLight)
+  branch(head,[[s*.54,.01,.44],[s*.47,-.29,.43],[s*.29,-.54,.49],[s*.17,-.73,.59]], [.097,.104,.079,.009],oak)
+  branch(head,[[s*.16,-.19,.68],[s*.24,-.31,.636],[s*.11,-.55,.64]], [.012,.034,.003],deep)
+  // Shallow concentric growth lines on the forehead and temple.
+  branch(head,[[s*.051,.42,.65],[s*.159,.51,.609],[s*.294,.591,.555],[s*.458,.65,.322]], [.012,.026,.017,.002],slate,5)
+  branch(head,[[s*.111,.683,.454],[s*.23,.71,.396],[s*.34,.764,.232]], [.007,.022,.003],oakLight,5)
+  branch(head,[[s*.495,.208,.575],[s*.585,.287,.555],[s*.643,.358,.431],[s*.654,.448,.238],[s*.572,.596,.088]], [.014,.036,.047,.043,.011],oak,7)
   branch(head,[[s*.46,.64,-.16],[s*.7,.93,-.43],[s*.5,1.31,-.61]], [.17,.12,.005],oakLight,7)
  }
  tuft(head,-.18,.72,-.33,.43)
@@ -178,10 +171,17 @@ export function sentinel(scene:Scene){
   branch(arm,[[0,.28,0],[s*.13,-.5,.01],[s*.02,-1.15,.04],[0,-U,0]],[.55,.57,.4,.32],oak)
   branch(arm,[[s*.32,.25,-.02],[s*.53,-.48,.17],[s*.31,-1.22,.22],[s*.03,-1.8,.18]],[.18,.14,.112,.008],oakLight)
   // Deliberately unequal shoulder slabs: the left has heavier stone, the right exposed roots.
-  plate(arm,s*.25,.07,-.06,s<0?1.15:.75,s<0?.84:.63,.8,granite)
+  const span=s<0?1.18:.91
+  loft(arm,[[s*.46,-.92,0,.16,.23],[s*.41,-.61,0,.61,.58],
+   [s*.29,-.16,-.03,span,.84],[s*.19,.21,-.08,span*.98,.83],
+   [s*.09,.51,-.08,span*.82,.68],[-s*.17,.71,-.11,.52,.43],
+   [-s*.31,.82,-.12,.04,.07]],granite,14)
   plate(arm,s*.55,-.34,.3,.59,.61,.44,slate)
   plate(arm,0,-.02,.44,.46,.53,.26,edge)
-  tuft(arm,s*.19,.62,-.03,s<0?.71:.51)
+  tuft(arm,s*.13,.604,-.03,s<0?.63:.45)
+  // The mantle overlaps the overarm. Tendons run into the elbow crease.
+  branch(arm,[[s*.2,.32,.62],[s*.5,-.04,.671],[s*.44,-.57,.502],[s*.26,-1.04,.316],[s*.17,-1.63,.16]], [.08,.134,.141,.098,.038],oak)
+  branch(arm,[[s*.12,.25,.71],[s*.36,-.15,.72],[s*.3,-.68,.484],[s*.12,-1.41,.303]],[.023,.06,.048,.01],oakLight)
   // Roots visibly clasp and pierce the stone mantle at the shoulder.
   if(s>0){
    branch(arm,[[.03,.25,-.23],[.38,.58,.06],[.9,.49,.26],[1.12,.1,.45],[.71,-.38,.51]],[.18,.18,.14,.09,.015],oakDark)
@@ -198,7 +198,9 @@ export function sentinel(scene:Scene){
    roots(arm,[x,.22,.47],[x-.1*s,-1.55,.4],.088,j%2?oakDark:oakLight)
   }
   branch(elbow,[[0,.21,0],[.04*s,-.46,0],[s*.09,-1.19,.05],[0,-L+.02,.02]],[.39,.57,.49,.32],oakDark)
-  plate(elbow,s*.16,-.57,.04,.61,.84,.65,granite)
+  loft(elbow,[[s*.09,-1.67,.09,.29,.32],[s*.13,-1.25,.04,.49,.53],
+   [s*.18,-.69,0,.61,.64],[s*.18,-.31,0,.58,.6],[s*.09,.06,0,.42,.45],
+   [0,.26,0,.14,.12]],granite,12)
   plate(elbow,s*.37,-.91,.23,.41,.66,.49,slate)
   plate(elbow,s*.28,-1.35,.24,.43,.46,.42,edge)
   // Forearm chipped flanges and moss hide the angular seam into the wrist.
@@ -245,7 +247,7 @@ export function sentinel(scene:Scene){
   VertexData.ComputeNormals(p,i,normals);data.positions=p;data.indices=i;data.colors=c;data.normals=normals
   if(!lit){
    const uv:number[]=[]
-   for(let j=0;j<p.length;j+=3)uv.push((p[j]!+p[j+2]!*.61)*.27,p[j+1]!*.27)
+   for(let j=0;j<p.length;j+=3)uv.push((p[j]!+p[j+2]!*.61)*.52,p[j+1]!*.44)
    data.uvs=uv
   }
   data.applyToMesh(mesh);mesh.parent=bone;mesh.material=lit?fire:surface;mesh.isPickable=false;mesh.receiveShadows=true
@@ -267,12 +269,15 @@ export function sentinel(scene:Scene){
   upper.rotation.copyFrom(q1.toEulerAngles());lower.rotation.copyFrom(q2.toEulerAngles())
   return q1.multiply(q2)
  }
+ const walk=new Stride(2.54)
  function pose(move:string,t:number,phase:number,time:number,walking:boolean){
   // Pose logic follows the gameplay telegraph and impact timeline.
   t=Math.max(0,Math.min(1,t))
   const rage=phase>1?(move==='transform'?ramp(t,.22,.72):1):0
-  const breathe=Math.sin(time*1.8),stride=walking&&move==='idle'?Math.sin(time*(3.2+rage*.5)):0
-  let hipHeight=2.69+.045*breathe,lean=.15,twist=0,bank=.045*stride
+  walk.advance(time,root.position.x,root.position.z,walking&&move==='idle')
+  const cycle=walk.phase*2*Math.PI
+  const breathe=Math.sin(time*1.8),stride=Math.sin(cycle)*walk.weight
+  let hipHeight=2.64+.041*breathe-.085*walk.weight*(1+Math.cos(2*cycle)),lean=.15+.048*walk.weight,twist=.095*stride,bank=-.054*stride
   let grip=.25,armRaise=0,slam=0,sweep=0,guard=0,cast=0,leap=0,down=0,headPitch=-.09
   let lift=0
   const wind=envelope(t,.05,.32,.4,.55),release=ramp(t,.4,.55)
@@ -315,7 +320,7 @@ export function sentinel(scene:Scene){
   }else if(move==='defeat'){
    down=ramp(t,.14,.86);hipHeight-=1.64*down;lean+=1.25*down;bank=.28*down;twist=.22*down;grip=.08
   }
-  hips.position.set(.08*stride,hipHeight+lift,0)
+  hips.position.set(.136*stride,hipHeight+lift,0)
   torso.rotation.set(lean,twist,bank)
   head.rotation.set(headPitch-.09*breathe,-twist*.22, -.06*stride)
   growth.scaling.setAll(.08+.92*rage)
@@ -328,13 +333,13 @@ export function sentinel(scene:Scene){
   const toTorso=torso.getWorldMatrix().clone().invert(),toHips=hips.getWorldMatrix().clone().invert(),fromRoot=root.getWorldMatrix()
   const local=(target:V,matrix:typeof toTorso)=>Vector3.TransformCoordinates(Vector3.TransformCoordinates(vec(target),fromRoot),matrix)
   for(const {s,arm,elbow,hand,fingers,thumb,leg,knee,foot} of limbs){
-   const cycle=time*(3.2+rage*.5)+(s<0?Math.PI:0),step=walking&&move==='idle'?Math.sin(cycle)*.58:0,stepLift=walking&&move==='idle'?Math.max(0,Math.cos(cycle))*.27:0
+   const footfall=walk.foot(s<0),step=footfall.reach,stepLift=.32*footfall.lift
    const wide=move==='slam'?ramp(t,.03,.21):move==='leap'?ramp(t,.32,.54):move==='stuck'?slam:0
    const width=1.02+.28*wide+.26*guard+.18*down
    const planted:V=[s*width,.27+stepLift+lift+leap*.62,.2+step+leap*.23-down*.17]
    const legQ=solve(leg,knee,local(planted,toHips),new Vector3(s*.21,.03,1),THIGH,SHIN)
-   foot.rotation.copyFrom(legQ.conjugate().toEulerAngles());foot.rotation.y+=s*.10
-   let x=s*(2.23+.14*rage),y=1.45+lift+.22*stride*s,z=.69-.32*stride*s
+   foot.rotation.copyFrom(legQ.conjugate().toEulerAngles());foot.rotation.y+=s*.10;foot.rotation.x+=stepLift*step*.9
+   let x=s*(2.23+.14*rage),y=1.45+lift+.22*stride*s,z=.69-.63*step+.05*breathe
    if(armRaise>0){x=mix(x,s*2.15,armRaise);y=mix(y,6.6+lift,armRaise);z=mix(z,.5,armRaise)}
    if(slam>0){x=mix(x,s*2.0,slam);y=mix(y,1.12+lift,slam);z=mix(z,3.26,slam)}
    if(sweep){
