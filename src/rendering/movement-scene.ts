@@ -96,6 +96,7 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false) {
   let miniWon=false,miniSpawnWait=0
   function startBoss(kind:'sentinel'|'beast',hp:number){
     boss=new Boss(kind,kind==='sentinel'?{x:48,y:world.floor(48,-62),z:-62}:{x:0,y:0,z:3},hp)
+    boss.yaw=Math.PI // Both entrances face the southern approach.
     miniSpawnWait=0
     cinematic.start(kind,{...boss.p,x:boss.p.x+(kind==='beast'?arenaX:0)},reducedFX)
   }
@@ -346,6 +347,7 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false) {
       placeCamera(bossScale*zoom*(lab?1+Math.min(.12,Math.hypot(movement.velocity.x,movement.velocity.z)*.007):1));
       camera.maxZ=gates.inside?160:105;
       const shot=cinematic.sample;
+      camera.fov=shot?.blend ? .88+(shot.fov-.88)*shot.blend : .88
       if(shot){camera.position.copyFrom(Vector3.Lerp(camera.position,Vector3.FromArray([shot.position.x,shot.position.y,shot.position.z]),shot.blend));camera.setTarget(Vector3.Lerp(follow,new Vector3(shot.target.x,shot.target.y,shot.target.z),shot.blend))}
       for(const {b,m} of obstacles){
         const opacity=obstructsCamera(camera.position,{x:p.x,y:p.y+1.1,z:p.z},b)?.14:1;

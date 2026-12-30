@@ -9,3 +9,6 @@
 - Private playtest: https://ashwrought-boss-workshop-hs.cutemerit1024.chatgpt.site/?test=bosses#bosses (revision 2 publication succeeded, 30 December 2026).
 - Next action: implement [revision 3 visual overhaul](AI_MEMORY/Visual-Overhaul.md), design first, then actual rendered QA and player approval. Revision 2 visual execution rejected; functional core retained.
 - Mind Bank foundation created early with user approval. Start at [index](AI_MEMORY/INDEX.md). Complete migration and fresh-session verification as needed. **Do not begin Stage 11 before Stage 10 approval.**
+
+### Revision 3 in progress (supersedes revision 2 status above)
+Started from 41c1630. See [visual overhaul](AI_MEMORY/Visual-Overhaul.md) for staged camera and sanctuary work. Typecheck, production build (chunk warning), 104 existing tests and new director test passed. Isolated WebGL samples now possible via system Chromium SwiftShader. Published playtest still revision 2. Keep Stage 10 open.

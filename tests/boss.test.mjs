@@ -86,3 +86,21 @@ test('cinematics are deterministic, ease camera, support skipping and reduced mo
   d.start(kind,{x:0,y:0,z:0});d.stop();assert.equal(d.active,false)
  }
 })
+
+test('director stages distinct cuts, delays titles and eases back into play',async()=>{
+ const {BossCinematic}=await host.ssrLoadModule('/src/gameplay/boss-cinematic.ts')
+ for(const [kind,count] of Object.entries({sentinel:3,threshold:3,beast:3,victory:2})){
+  const d=new BossCinematic(),cuts=new Set(),lenses=new Set()
+  d.start(kind,{x:0,y:0,z:0})
+  let last
+  for(let i=0;i<240&&d.active;i++){
+   const s=d.sample
+   assert.equal(Boolean(s.title),s.cut===count-1)
+   assert.ok(s.fov>.5&&s.fov<1)
+   cuts.add(s.cut);lenses.add(s.fov)
+   last=s;d.step(1/60)
+  }
+  assert.equal(cuts.size,count);assert.ok(lenses.size>20)
+  assert.ok(last.blend<.01);assert.equal(d.active,false)
+ }
+})

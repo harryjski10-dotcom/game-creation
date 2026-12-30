@@ -70,8 +70,6 @@ export function gateways(scene:Scene){
   // from looking like a platform suspended in empty space.
   const outskirts=material('#A2A382');outskirts.diffuseTexture=ground
   disk(arena,outskirts,108,-.24)
-  const brassInlay=material('#A88B55',.08)
-  for(const d of [11.6,12,38,66,68])ring(arena,brassInlay,d,.027,.055)
   // Tapered segments batched by sector so foreground trunks never mask the player.
   function batch(name:string,m:StandardMaterial,parent=arena){
     const pos:number[]=[],idx:number[]=[],rgb:number[]=[]
@@ -99,7 +97,7 @@ export function gateways(scene:Scene){
       const c=Math.cos(angle),s=Math.sin(angle),r=.17*Math.min(w,d)
       const local=[[-w/2+r,-d/2],[w/2-r,-d/2],[w/2,-d/2+r],[w/2,d/2-r],[w/2-r,d/2],[-w/2+r,d/2],[-w/2,d/2-r],[-w/2,-d/2+r]]
       const top=local.map(([u,v])=>[x+u!*c-v!*s,y+h,z+u!*s+v!*c])
-      polygon([...top].reverse(),color)
+      polygon(top,color)
       const side=(Math.round((color>>16)*.71)<<16)|(Math.round(((color>>8)&255)*.71)<<8)|Math.round((color&255)*.71)
       for(let k=0;k<top.length;k++){
         const a=top[k]!,b=top[(k+1)%top.length]!
@@ -121,12 +119,13 @@ export function gateways(scene:Scene){
   const stonework=batch('Weathered mosaic and pilgrimage paths',bark)
   const stone=[0x9c9e82,0xa4a18a,0x909780,0xaaa38c,0x858e76,0xaba992]
   const pick=(a:number[])=>a[Math.floor(rand()*a.length)]!
-  for(const radius of [5.4,6.25,18.45,19.6,32.85,33.75]){
-    const n=Math.round(radius*2*Math.PI/1.85)
-    for(let i=0;i<n;i++){
-      if(rand()<.065)continue
-      const a=2*Math.PI*i/n
-      stonework.slab(radius*Math.sin(a),radius*Math.cos(a),-a,1.72,.85,.016+rand()*.025,pick(stone),.008)
+  // Discontinuous remnants of the old cloister flank the processional way.
+  for(const [x,z,angle] of [[-14,12,.37],[11,17,-.48],[17,-9,.82],[-18,-6,-.25]] as const){
+    for(let row=-3;row<=3;row++)for(let col=-1;col<=1;col++){
+      if(rand()<.23)continue
+      const u=col*1.56,v=row*1.27
+      stonework.slab(x+u*Math.cos(angle)-v*Math.sin(angle),z+u*Math.sin(angle)+v*Math.cos(angle),
+        angle+.12*(rand()-.5),1.45,1.15,.03,pick(stone))
     }
   }
   // Six radial paths mark the springs. Spacing leaves uninterrupted dodging room.
@@ -206,6 +205,7 @@ export function gateways(scene:Scene){
       form(x,-.19,z,.8+rand()*.6,x+.3,.45+rand()*.5,z+.1,.18,0x77836b,5)
     }
     for(let j=0;j<3;j++){
+      if((i+j*3)%4===0||i===0&&j<2)continue
       const a=(3*i+j)*Math.PI/24,r=j===0?42.5:46+rand()*5
       const x=r*Math.sin(a),z=r*Math.cos(a),h=13+rand()*9
       const dx=Math.cos(a)*(1+rand()*2),dz=-Math.sin(a)*(1+rand()*2)
@@ -381,10 +381,10 @@ export function gateways(scene:Scene){
       scene.fogColor.copyFrom(hue);scene.clearColor.set(hue.r,hue.g,hue.b,1)
       // Arena camera is further away than valley camera: use separate haze
       // distances, so characters are not tinted into an unreadable silhouette.
-      scene.fogStart=55;scene.fogEnd=100
+      scene.fogStart=32;scene.fogEnd=81
       if(sun){sun.diffuse.copyFrom(phaseLight[phase-1]??phaseLight[0]!);sun.intensity=1.02}
       if(ambient){ambient.intensity=.78;ambient.diffuse.set(.9,.96,.89)}
-      brassInlay.emissiveColor.set(.035*phase,.025*phase,.009)
+
       for(const {m,x,z,y,phase:p} of motePool){
         m.setEnabled(!reduced);m.position.set(x+.55*Math.sin(clock*.73+p),y+.38*Math.sin(clock*1.15+p),z+.55*Math.cos(clock*.74+p))
       }
