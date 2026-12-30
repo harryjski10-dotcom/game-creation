@@ -188,7 +188,7 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false) {
     },
     visitBossGate(hp=1000,playerHP=300){
       if(!bossTrial)return
-      bossHP=hp;trialHP=playerHP;boss=undefined;crystals.clear();gates.reset();relocate(valley,north-7)
+      bossHP=hp;trialHP=playerHP;clearBoss();gates.reset();relocate(valley,north-7);combat.baseHP=trialHP;combat.hp=combat.maxHP
     },
     unlockBossGate(){if(bossTrial&&Math.hypot(movement.position.x,movement.position.z-north)<14&&!gates.inside)gates.unlock(true)},
     setBossPlayerHP(hp:number){trialHP=hp;combat.baseHP=hp;combat.hp=combat.maxHP},

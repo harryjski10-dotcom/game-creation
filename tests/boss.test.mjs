@@ -49,7 +49,7 @@ test('boss workshop gate traversal preserves relics, runs actual abilities, heal
   const idle={x:0,z:0,jump:false,dash:false,sprint:false}
   const tick=(n)=>{for(let i=0;i<n;i++)g.update(1/60,idle)}
   g.startMini(500);assert.ok(g.boss);tick(240);assert.ok(g.swarmCount<=2)
-  c.magic.owned.add('universal.fireball');g.visitBossGate(1000,300);g.unlockBossGate();tick(120)
+  c.magic.owned.add('universal.fireball');c.hp=0;g.visitBossGate(1000,300);assert.equal(c.hp,300);g.unlockBossGate();tick(120)
   assert.equal(g.gates.stage,'open');m().position={x:0,y:0,z:north+.1};m().previous={x:0,y:0,z:north-.1}
   // Movement updates previous itself; cross naturally from just south.
   m().position.z=north-.2;for(let i=0;i<40&&!g.gates.inside;i++)g.update(1/60,{...idle,z:1})

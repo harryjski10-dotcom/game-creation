@@ -10,3 +10,12 @@ Inspected the existing 70 m arena and two animated gates. Preserve the gate trav
 ## Checkpoint 2 — integrated workshop
 Both original articulated models have move and phase pose functions; improved arena reuses the gate state machine and includes six crystal clusters. The opt-in ?test=bosses#bosses workshop spawns the Sentinel in Foxglove Downs or transports the player to the north gate; activating the gate still requires walking through it. Boss HP and player base HP are adjustable. Ability selection includes compatible forged combinations, damage multiplier, AI/invincibility, animation and phase controls. Crystal healing is +25 and single-use. Phase thresholds, invulnerable transitions and vulnerability windows are simulated. Fixed health and timing values remain provisional. The current animation set is procedural with articulated meshes; visual quality must be reviewed. Normal gameplay keeps the old preview until wave triggers are integrated in a later combat tuning pass.
 Targeted validation: typecheck and four boss tests passed, including finite transforms for all poses, phase locks, damage and recovery, actual fireball/sword damage, gate crossings, crystal single-use and exit after victory. Full regressions and live rendering review pending.
+
+## Checkpoint 3 — regression and review
+- PASS: production build (including TypeScript check); Vite reports an existing large-chunk warning.
+- PASS: all 103 serial regression tests, including four dedicated boss tests; the gate test now also verifies recovery from a defeated player without losing equipped relics.
+- PASS: headless scene setup, all boss phase/move pose transforms finite, actual damage, healing, gate and exit state transitions.
+- PASS: existing 200-agent simulation benchmark in regression suite, median 1.69 ms / p95 3.11 ms (simulation only, not browser rendering).
+- NOT VERIFIED: real WebGL rendering, screenshots, animation aesthetic, GPU/frame-rate and player feel; the Chromium executable is unavailable in this environment. A browser capture script is retained at tools/ash/boss-check.mjs for an environment with Playwright and Chromium already available. No dependency installed.
+- NOT VERIFIED: full-run boss wave scheduling and late-run balance (deliberately deferred). No changes to existing Stage 9 release; do not merge until user review.
+- Next: player reviews the separate Boss Workshop preview, reports visual/timing issues, and explicitly approves Stage 10 before the AI Memory migration. No Stage 11.
