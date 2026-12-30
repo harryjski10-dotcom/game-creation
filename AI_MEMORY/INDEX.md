@@ -10,3 +10,14 @@ Read only relevant notes. Start with [handover](../HANDOVER.md). Wiki names corr
 - [[archive/README]] [archive/README](archive/README.md)
 
 - [[Art-Bible]] [Permanent character standards](Art-Bible.md)
+
+## Future content planning references
+These are design references, not implementation authorisation. Preserve existing approved systems and follow the active roadmap; resolve conflicts before implementation. Read only relevant notes. Ironclad may be implemented in its authorised phase; other forms remain deferred until character expansion.
+- [[Character-Design]] [Character-Design](Character-Design.md)
+- [[Story-Lore]] [Story-Lore](Story-Lore.md)
+- [[Round-Design]] [Round-Design](Round-Design.md)
+- [[Enemy-Design]] [Enemy-Design](Enemy-Design.md)
+- [[Boss-Design]] [Boss-Design](Boss-Design.md)
+- [[Ability-Design]] [Ability-Design](Ability-Design.md)
+- [[Economy-Progression]] [Economy-Progression](Economy-Progression.md)
+- [[Audio-Design]] [Audio-Design](Audio-Design.md)
