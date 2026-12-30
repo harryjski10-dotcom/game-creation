@@ -19,3 +19,5 @@ Targeted validation: typecheck and four boss tests passed, including finite tran
 - NOT VERIFIED: real WebGL rendering, screenshots, animation aesthetic, GPU/frame-rate and player feel; the Chromium executable is unavailable in this environment. A browser capture script is retained at tools/ash/boss-check.mjs for an environment with Playwright and Chromium already available. No dependency installed.
 - NOT VERIFIED: full-run boss wave scheduling and late-run balance (deliberately deferred). No changes to existing Stage 9 release; do not merge until user review.
 - Next: player reviews the separate Boss Workshop preview, reports visual/timing issues, and explicitly approves Stage 10 before the AI Memory migration. No Stage 11.
+
+Private review deployment succeeded: https://ashwrought-boss-workshop-hs.cutemerit1024.chatgpt.site/?test=bosses#bosses . Deployment is not evidence of rendering quality.

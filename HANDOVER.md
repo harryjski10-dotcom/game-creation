@@ -6,5 +6,6 @@
 - Implemented: original articulated Sentinel and Beast, phase/move animations, boss simulation, dark arena, healing crystals, gate traversal, top health bar, practice workshop and run-only loadouts; manual testing triggers only. Existing game systems preserved.
 - Relevant source: `src/gameplay/boss.ts`, `src/rendering/{sentinel,beast,boss-view,gates,movement-scene}.ts`, `src/ui/boss-menu.ts`. Regression: `tests/boss.test.mjs`.
 - Testing: production build and serial regression suite PASS (103/103). Browser visuals and play feel NOT VERIFIED; Chromium executable unavailable. No new runtime packages. Existing large chunk warning remains.
+- Private review build (deployment succeeded): https://ashwrought-boss-workshop-hs.cutemerit1024.chatgpt.site/?test=bosses#bosses . Stage 9 site unchanged.
 - Exact next action: playtest `?test=bosses#bosses`; spawn Sentinel, inspect animations and phases, visit/open/walk through north gate, test Beast and single-use crystals, defeat it and enter smaller exit. Review with user; fix reported issues, retest and checkpoint.
 - On Stage 10 approval only: implement full Obsidian-style AI_MEMORY, test retrieval/links/fresh-session continuity, save a continuation prompt and stop. **Do not begin Stage 11.**
