@@ -210,3 +210,37 @@ test('exploration chests carry into survival, actual enemy defeats grant XP and 
   g.scene.dispose()
  }finally{engine.dispose();await host.close()}
 })
+test('all exploration landmarks and secrets have safe trial approaches; forging survives combat and clears on reset',async()=>{
+ const host=await createServer({server:{middlewareMode:true,hmr:false},appType:'custom'})
+ const engine=new NullEngine()
+ try{
+  const {createMovementScene}=await host.ssrLoadModule('/src/rendering/movement-scene.ts')
+  const g=createMovementScene(engine),e=g.exploration,c=g.combat
+  const {recipes}=await host.ssrLoadModule('/src/gameplay/runes.ts')
+  g.startExplorationTrial()
+  assert.equal(c.run.coins,100);assert.equal(c.magic.owned.size,6)
+  assert.equal(e.stations.length,11);assert.equal(e.secrets.length,3)
+  for(const station of e.stations){
+   assert.ok(g.visitTrial(station.id),'approach '+station.name)
+   assert.equal(e.nearby?.id,station.id,station.name)
+  }
+  for(const secret of e.secrets){
+   assert.ok(g.visitTrial(secret.id),'approach '+secret.name)
+   assert.ok(e.secretsFound.has(secret.id),secret.name)
+  }
+  assert.equal(c.run.coins,115)
+  assert.ok(g.visitTrial('forge:0'))
+  for(const id of Object.keys(recipes))assert.ok(g.useStation('forge:0',id))
+  assert.equal(c.run.coins,79);assert.equal(c.magic.forged.size,3)
+  assert.ok(g.visitTrial('shrine:0'));assert.ok(g.useStation('shrine:0','blessing'))
+  assert.ok(g.visitTrial('merchant:0'));assert.ok(g.useStation('merchant:0','steel'))
+  assert.ok(g.visitTrial('fountain:0'));assert.ok(g.useStation('fountain:0','heal'))
+  assert.equal(c.hp,c.maxHP)
+  g.testForgingSwarm()
+  for(let i=0;i<120;i++){g.update(1/60,{x:0,z:1,jump:false,dash:false,sprint:true});if(i%20===0)g.render(1,1/60)}
+  assert.equal(c.magic.forged.size,3);assert.ok(g.swarmActive);assert.ok(c.elapsed>0)
+  g.update(1/60,{x:0,z:0,jump:false,dash:false,sprint:false,reset:true})
+  assert.equal(e.used.size,0);assert.equal(e.secretsFound.size,0);assert.equal(c.magic.forged.size,0)
+  g.scene.dispose()
+ }finally{engine.dispose();await host.close()}
+})

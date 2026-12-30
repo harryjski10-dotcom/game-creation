@@ -1,6 +1,8 @@
 import {pickupView} from './drops'
 import {magicView} from './magic-view'
-import {sites} from '../gameplay/eldergrove'
+import {sites,discoveries,placeName} from '../gameplay/eldergrove'
+import {Exploration,shrineNames,type StationKind} from '../gameplay/exploration'
+import {recipes} from '../gameplay/runes'
 import {drawCourse} from './lab-course'
 import {kitFor,course,bank,stations,type Preset} from '../gameplay/movement-lab'
 import { Gates, arenaRadius, arenaX, north, exitZ } from '../gameplay/gates';
@@ -82,6 +84,12 @@ export function createMovementScene(engine: Engine,lab=false) {
   const drawMagic=magicView(scene,chests)
   const drawDrops=pickupView(scene);
   const combat=new Combat(),effects=combatView(scene);
+  const stationKinds=['shrine','forge','fountain','merchant'] as const
+  const stationNames={forge:['Ember Anvil','Moonfire Forge'],fountain:['Silver Spring','Mosswater Well','Cairn Spring'],merchant:['Wayfarer’s Stall','Bridge Market'],shrine:shrineNames}
+  const exploration=new Exploration(stationKinds.flatMap(kind=>sites.filter(s=>s.type===kind).map((s,i)=>({
+    id:kind+':'+i,kind:kind as StationKind,name:stationNames[kind][i]!,x:s.x,z:s.z,y:world.floor(s.x,s.z)
+  }))),discoveries.map((s,i)=>({id:'secret:'+i,name:placeName(s.x,s.z),x:s.x,z:s.z,y:world.floor(s.x,s.z)})))
+  function resetRun(){combat.reset();exploration.reset()}
   let stress=false,combatYaw=0;
   let swarm:Swarm|undefined;
   let swarmView:ReturnType<typeof createSwarmView>|undefined;
@@ -97,14 +105,19 @@ export function createMovementScene(engine: Engine,lab=false) {
       return swarm?swarm.lineClear(a,b):!nearby.some(box=>obstructsCamera(a,b,box))
     })
   }
+  function scanExploration(){
+    if(!gates.inside)refreshColliders()
+    exploration.scan(movement.position,combat,(a,b,site)=>!nearby.some(box=>
+      !(box.x===site.x&&box.z===site.z)&&obstructsCamera(a,b,box)),!lab&&!gates.inside&&gates.stage==='sealed')
+  }
   function startSwarm(count:number,keepExploration=false){
-    clearSwarm();if(!keepExploration)combat.reset();stress=count>=100;
+    clearSwarm();if(!keepExploration)resetRun();stress=count>=100;
     swarm=new Swarm(world.floor,world.props,inland,randomStream(314159));
     swarmView??=createSwarmView(scene);
     swarm.seedNear(movement.position,count,5,count>100?17:15);
   }
   function toggleSwarm(){
-    if(swarm&&!combat.defeated){clearSwarm();combat.reset();return;}
+    if(swarm&&!combat.defeated){clearSwarm();resetRun();return;}
     if(combat.defeated){gates.reset();relocate(valley,SPAWN.z);}
     if(gates.inside||gates.stage!=='sealed')return;
     startSwarm(18,combat.elapsed===0&&!combat.defeated);
@@ -151,18 +164,47 @@ export function createMovementScene(engine: Engine,lab=false) {
   if(lab)goTo(station);else snap();
   return {
     goTo,selectPreset(name:Preset){if(lab)valley.setKit(kitFor(name))},
-    scene,gates,combat,get movement(){return movement;},toggleSwarm,
+    scene,gates,combat,exploration,get movement(){return movement;},toggleSwarm,
     startRun(byChest=false){
-      const carry=!swarm&&!combat.defeated&&!lab&&!byChest&&combat.elapsed===0&&combat.magic.opened.size>0
-      if(carry){startSwarm(18,true);findChest();return}
+      const carry=!swarm&&!combat.defeated&&!lab&&!byChest&&combat.elapsed===0&&(combat.magic.opened.size>0||exploration.used.size>0||exploration.secretsFound.size>0||combat.magic.forged.size>0)
+      if(carry){startSwarm(18,true);findChest();scanExploration();return}
       gates.reset();relocate(valley,SPAWN.z)
       if(byChest){
         const {x,z}=chests[0]!
         valley.position={x,y:world.floor(x,z-2),z:z-2};valley.previous={...valley.position};collisionX=Infinity;snap()
       }
-      startSwarm(18);findChest()
+      startSwarm(18);findChest();scanExploration()
     },
     openChest(){if(combat.paused)return;findChest();combat.magic.open()},
+    scanExploration,
+    useStation(stationId:string,action:string){scanExploration();return exploration.act(combat,stationId,action)},
+    // Explicit opt-in exploration lab: no resources or teleporters in normal runs.
+    visitTrial(id:string){
+      const station=exploration.stations.find(s=>s.id===id)??exploration.secrets.find(s=>s.id===id)
+      if(!station||lab||combat.paused||combat.defeated)return false
+      const candidates=Array.from({length:12},(_,i)=>({x:station.x+Math.sin(i*Math.PI/6)*2.7,z:station.z-Math.cos(i*Math.PI/6)*2.7}))
+      const approach=candidates.find(p=>{
+        const y=world.floor(p.x,p.z),a={...p,y:y+1.2},b={...station,y:station.y+1.2}
+        return inland(p.x,p.z)&&Math.abs(y-station.y)<1.8&&!world.props.some(o=>
+          (Math.abs(p.x-o.x)<o.width/2+.55&&Math.abs(p.z-o.z)<o.depth/2+.55&&o.bottom<y+2&&o.bottom+o.height>y)||
+          (!(o.x===station.x&&o.z===station.z)&&obstructsCamera(a,b,o)))
+      })
+      if(!approach)return false
+      gates.reset();relocate(valley,approach.z);valley.position={...approach,y:world.floor(approach.x,approach.z)};valley.previous={...valley.position}
+      collisionX=Infinity;refreshColliders();snap();findChest();scanExploration()
+      return true
+    },
+    startExplorationTrial(){
+      resetRun();gates.reset();relocate(valley,SPAWN.z)
+      combat.run.coins=100;combat.hp=90
+      for(const recipe of Object.values(recipes))for(const id of recipe.requires)combat.magic.owned.add(id)
+    },
+    testForgingSwarm(){
+      if(lab||combat.paused||combat.defeated)return
+      gates.reset();relocate(valley,-62)
+      valley.position={x:48,y:world.floor(48,-62),z:-62};valley.previous={...valley.position}
+      collisionX=Infinity;refreshColliders();snap();startSwarm(30,true)
+    },
     get worldOffset(){return offset();},
     setVisualMode(mode:Mode,reduced=false){reducedFX=reduced;atmosphere.configure(mode,reduced);effects.configure(reduced);},
     fullHorde(){ // Explicit review control: relocate to the existing open combat clearing.
@@ -195,13 +237,13 @@ export function createMovementScene(engine: Engine,lab=false) {
       if(lab){
         if(input.reset)goTo(station)
         else {refreshColliders();movement.update(dt,input)}
-        if(input.reset)combat.reset()
+        if(input.reset)resetRun()
         else combat.step(dt,movement,{...input,attack:false,ability:false})
         rig.update(movement,dt,input.reset)
         return
       }
       if(combat.paused&&!input.reset)return;
-      if(input.reset){gates.reset();combat.reset();relocate(valley,SPAWN.z);}
+      if(input.reset){gates.reset();resetRun();relocate(valley,SPAWN.z);}
       if(combat.defeated)return;
       if(!gates.inside)refreshColliders();
       if(gates.stage==='complete')return;
@@ -224,7 +266,7 @@ export function createMovementScene(engine: Engine,lab=false) {
       if(gates.stage!=='sealed'&&swarm)clearSwarm();
       swarm?.step(dt,pos,true,true,combat.elapsed,stress);
       combat.step(dt,movement,input,swarm);
-      findChest()
+      findChest();scanExploration()
       if(swarm&&!combat.defeated){
         combat.run.collect(pos,(a,b)=>swarm!.lineClear(a,b),magic.owned.has('universal.magnet')?3:0)
       }

@@ -3,6 +3,7 @@ import {icon} from './icons'
 import {catalogue,colours,tiers} from '../gameplay/relics'
 import type {Combat} from '../gameplay/combat'
 import {upgrades} from '../gameplay/progression'
+import {recipes} from '../gameplay/runes'
 import {masteryCounter} from '../gameplay/mastery'
 
 export function levelMenu(c:Combat,clear:()=>void,resume:()=>void,open:()=>void,practice=false){
@@ -66,16 +67,17 @@ export function levelMenu(c:Combat,clear:()=>void,resume:()=>void,open:()=>void,
  let previous=''
  return {dispose(){toast.remove();dialog.remove();prompt.remove();build.remove()},update(){
   prompt.hidden=c.magic.nearby<0||c.paused||c.defeated
-  const key=[...c.magic.owned].join(',')
+  const key=[...c.magic.owned,...c.magic.forged].join(',')
   if(count!==c.magic.owned.size||key!==signature){
    signature=key
-   count=c.magic.owned.size;build.hidden=!count
-   build.innerHTML='<summary>Abilities · '+count+'</summary>'
+   count=c.magic.owned.size;build.hidden=!count&&!c.magic.forged.size
+   build.innerHTML='<summary>Abilities · '+count+(c.magic.forged.size?' · Runes '+c.magic.forged.size:'')+'</summary>'
    for(const id of c.magic.owned){
     const [name,tier,,desc]=catalogue[id],row=document.createElement('p')
     row.style.color=colours[tier];row.innerHTML=icon(id)+name
     row.title=tiers[tier]+' · '+desc;build.append(row)
    }
+   for(const id of c.magic.forged){const r=recipes[id],row=document.createElement('p');row.style.color='#ffcf83';row.innerHTML=icon(r.requires[0]!)+' '+r.name;row.title=r.description;build.append(row)}
   }
   const now=performance.now()
   if(run.level>priorLevel&&run.level%5!==0)levelUntil=now+1700

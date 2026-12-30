@@ -114,6 +114,9 @@ Ordered progression, one map per realm: Eldergrove (enchanted forest), The Falle
 
 Eldergrove initial targets: 300×300 game metres; open clearings, gentle slopes, forest, ruins, abandoned chapel, stone bridge. 12–18 free chests, 3–5 shrines, 1–2 merchants, 2–3 healing fountains, optional secrets, forge locations, accessible mini-boss spaces and boss gate. Hybrid generation: modular authored landmarks + seeded placement/terrain; validate traversal, chest/portal access, sufficiently open areas, navigation reachability, camera occluders. No vast empty areas. Deterministic seed for debugging. Later realms have distinct colour, music, enemies, boss, terrain, optional goals, environmental transformations and traversal.
 
+### Later combat-balancing feedback (30 December 2026)
+At the future tuning pass, begin each run with one weak enemy, then groups of that type and progressively introduce mixed types and ranged enemies. The innate starter sword requires multiple hits initially and can reach single-hit defeats against weaker enemies through progression. Start the innate attack in manual mode; the player may toggle auto-attack at any time. Universal abilities still work automatically. Verify ranged enemy attacks and keep wave numbers off-screen. This is a recorded future requirement, not a Stage 9 combat modification. The current playable prototype remains Ironclad-only; do not silently change the approved full-game starting roster.
+
 ## 10. Eldergrove enemies and bosses
 | Enemy | HP | Damage | Speed index | XP | Behaviour |
 |---|---:|---:|---:|---:|---|

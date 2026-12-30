@@ -12,12 +12,15 @@ import {flags,type Mechanics} from '../gameplay/traversal'
 import { createMovementScene } from './movement-scene';
 import { KeyboardInput } from '../gameplay/input';
 import {levelMenu} from '../ui/level';
+import {explorationMenu} from '../ui/exploration-menu';
 
 type Hooks = { status: (message: string) => void; error: (message: string) => void };
 
 export class GameRuntime {
   private readonly practice=location.hash==='#abilities'||new URLSearchParams(location.search).get('test')==='abilities'
   private readonly chests=location.hash==='#chests'||new URLSearchParams(location.search).get('test')==='chests'
+  private readonly explorationTrial=location.hash==='#exploration'||new URLSearchParams(location.search).get('test')==='exploration'
+  private readonly exploration?:ReturnType<typeof explorationMenu>
   private workshop?:ReturnType<typeof abilityLab>
   private readonly levels:ReturnType<typeof levelMenu>;
   private readonly lab=location.hash==='#movement'||new URLSearchParams(location.search).get('test')==='movement';
@@ -71,6 +74,7 @@ export class GameRuntime {
         this.content.movement.setKit(kit);
         this.content.startRun(this.chests||this.practice);
       }
+      if(this.explorationTrial&&!this.lab){this.content.startExplorationTrial();this.content.visitTrial('forge:0')}
       this.setPass = pixelPass(this.content.scene.activeCamera!);
     } catch (error) {
       engine.dispose();
@@ -78,7 +82,8 @@ export class GameRuntime {
     }
     this.input = new KeyboardInput();
     const resume=()=>{this.clock.reset();this.lastFrame=null;this.focusGame()}
-    this.levels=levelMenu(this.content.combat,()=>this.input.clear(),resume,this.chestAction,this.practice)
+    this.levels=levelMenu(this.content.combat,()=>this.input.clear(),resume,this.chestAction,this.practice||this.explorationTrial)
+    if(!this.lab)this.exploration=explorationMenu(this.content,()=>this.input.clear(),resume,this.explorationTrial,this.practice||this.explorationTrial)
     if(this.practice&&!this.lab){
       this.workshop=abilityLab(this.content.combat,()=>this.input.clear(),resume)
       this.workshop.open()
@@ -115,7 +120,7 @@ export class GameRuntime {
     const dt = this.lastFrame === null ? 0 : (now - this.lastFrame) / 1000;
     this.lastFrame = now;
     try {
-      if(this.workshop?.active)return;
+      if(this.workshop?.active||this.exploration?.active)return;
       if(this.content.combat.paused){this.levels.update();return;}
       const { alpha } = this.clock.advance(dt, (step) => this.content.update(step, this.input.sample()));
       this.content.render(alpha, dt);
@@ -138,7 +143,7 @@ export class GameRuntime {
           if(visible)this.locator.style.transform='translate3d('+Math.round(point.x)+'px,'+Math.round(point.y)+'px,0) translate(-50%,-50%) rotate(45deg)';
         }else this.locator.hidden=true;
       }
-      this.combatHud();this.levels.update();
+      this.combatHud();this.levels.update();this.exploration?.update();
       if(this.dash) this.dash.textContent = m.cooldown>0 ? m.cooldown.toFixed(1)+'s' : 'Ready';
     } catch (error) {
       this.dispose();
@@ -176,7 +181,7 @@ export class GameRuntime {
     if(this.startRun){this.startRun.textContent=this.content.swarmActive?'End survival':'Start survival';}
     if(this.defeat&&this.defeat.hidden===c.defeated){
       this.defeat.hidden=!c.defeated;
-      if(c.defeated){this.input.clear();if(this.score)this.score.textContent=c.kills+' defeated · '+time+' survived · Level '+c.run.level+' · '+c.run.coins+' coins · +'+c.run.earned+(this.practice?' practice XP':' mastery XP');this.retry?.focus();}
+      if(c.defeated){this.input.clear();if(this.score)this.score.textContent=c.kills+' defeated · '+time+' survived · Level '+c.run.level+' · '+c.run.coins+' coins · +'+c.run.earned+((this.practice||this.explorationTrial)?' practice XP':' mastery XP');this.retry?.focus();}
     }
     const cam=this.content.scene.activeCamera,canvas=this.engine.getRenderingCanvas();
     let n=0;
@@ -195,12 +200,12 @@ export class GameRuntime {
     for(;n<this.numbers.length;n++)this.numbers[n]!.hidden=true;
   }
   private readonly view = (event: KeyboardEvent): void => {
-    if(this.content.combat.paused||this.workshop?.active)return;
+    if(this.content.combat.paused||this.workshop?.active||this.exploration?.active)return;
     if(this.lab&&event.code!=='KeyC')return;
     if(event.code==='KeyR' &&this.content.combat.defeated&&!event.repeat&&!event.ctrlKey&&!event.metaKey&&!event.altKey){this.exploreMap();return;}
     if(event.target===this.selector)return;
     if(event.code==='KeyB'&&!event.repeat&&!event.ctrlKey&&!event.altKey&&!event.metaKey){
-      this.chestAction();return
+      if(this.exploration?.available)this.exploration.open();else this.chestAction();return
     }
     if(event.code==='KeyG' && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey)this.content.preview();
     if(event.code==='KeyH' && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey) this.content.toggleSwarm();
@@ -274,7 +279,7 @@ export class GameRuntime {
     window.removeEventListener('pointerup',this.releaseAttack);
     window.removeEventListener('pointercancel',this.releaseAttack);
     this.numbers.forEach(n=>n.remove());
-    this.workshop?.dispose();this.levels.dispose();this.removeMenu?.();this.input.dispose();
+    this.workshop?.dispose();this.exploration?.dispose();this.levels.dispose();this.removeMenu?.();this.input.dispose();
     this.content.scene.dispose();
     this.engine.dispose();
   }

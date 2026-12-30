@@ -159,19 +159,54 @@ export function woodland(scene:Scene,world:ReturnType<typeof grove>){
       b.crown(x-w*.3,y+h*.33,z+d*.19,w*.91,h*1.46,d*.91,0x414351,0x676876,random);
       b.crown(x+w*.32,y+.12,z-d*.38,w*.94,h*.65,d*.86,0x43474c,0x656e49,random);
     }else if(style==='fountain'){
-      b.form(x,y,z,2,.33,2,0x616573,.92,10);
-      b.form(x,y+.33,z,1.76,.13,1.76,0x277487,1,10);
-      b.form(x,y+.43,z,.57,1,.57,0x969286,.47,8);
-      b.form(x,y+1.38,z,.46,.25,.46,0xb0ada6,2.3,8);
-      b.form(x,y+1.63,z,.98,.04,.98,0x56b6bc,1,8);
-      for(let i=0;i<6;i++)b.form(x+.57*Math.cos(i*1.047),y+.43,z+.57*Math.sin(i*1.047),.055,1.2,.055,0x72b8c5);
+      // Moss-dark stone basin, inset teal water and a gilded fluted font.
+      b.form(x,y-.06,z,1.94,.22,1.94,0x414954,.96,10,0,0,'stone');
+      b.form(x,y+.16,z,1.86,.15,1.86,0x717e7f,.91,10,0,0,'stone');
+      b.form(x,y+.31,z,1.66,.035,1.66,0x27788a,1,10,0,0,'organic');
+      for(let i=0;i<10;i++){
+        const a=i*Math.PI*.2,dx=Math.sin(a),dz=Math.cos(a);
+        b.form(x+.79*dx,y+.15,z+.79*dz,.28,.25,.28,i%2?0x707e84:0x899495,.85,6,0,0,'stone');
+        b.form(x+.78*dx,y+.395,z+.78*dz,.22,.047,.22,0xadb9b6,1,6,0,0,'stone');
+      }
+      b.form(x,y+.33,z,.67,.15,.67,0x46535b,.87,8,0,0,'stone');
+      b.form(x,y+.48,z,.51,.19,.51,0x959d92,.56,8,0,0,'stone');
+      b.form(x,y+.67,z,.29,.69,.29,0x69777b,1,8,0,0,'stone');
+      for(let i=0;i<6;i++){
+        const a=i*Math.PI/3,dx=Math.sin(a),dz=Math.cos(a);
+        b.form(x+.139*dx,y+.67,z+.139*dz,.075,.71,.075,0xabb3a8,.82,5,0,0,'stone');
+        b.form(x+.56*dx,y+.42,z+.56*dz,.041,.90,.041,0x50b1bd,.58,5,-.43*dx,-.43*dz,'organic');
+      }
+      b.form(x,y+1.37,z,.40,.13,.40,0x9b8052,1.55,8,0,0,'brass');
+      b.form(x,y+1.5,z,.64,.10,.64,0x6d9192,.88,8,0,0,'stone');
+      b.form(x,y+1.6,z,.52,.025,.52,0x55b9c0,1,8,0,0,'organic');
+      b.form(x,y+1.625,z,.23,.22,.23,0x73d9d2,.19,6,0,0,'organic');
     }else if(style==='forge'){
-      b.form(x,y,z,1.6,.8,1.2,0x534851);
-      b.form(x,y+.8,z,1.24,.08,.86,0xed5524);
-      b.form(x+.51,y+.75,z+.31,.63,2,.62,0x766055,.7);
-      b.form(x+.51,y+2.68,z+.31,.58,.16,.57,0x3a3943);
-      b.form(x-.39,y+.86,z-.25,.51,.42,.34,0x272b37,.67);
-      b.form(x-.39,y+1.25,z-.25,.87,.18,.4,0x404458);
+      // Blackstone firebox, clinker embers, tapered chimney and anvil.
+      b.form(x,y-.045,z,1.59,.17,1.19,0x423d44,.92,4,0,0,'stone');
+      for(let row=0;row<3;row++){
+        b.form(x,y+.125+row*.175,z,1.43,.163,1.05,row===1?0x5a4a49:0x51464b,1,4,0,0,'stone');
+        for(let i=-1;i<=1;i++)b.form(x+i*.46,y+.142+row*.175,z-.532,.42,.134,.032,(row+i)%2?0x74615b:0x665459,1,4,0,0,'stone');
+      }
+      b.form(x,y+.66,z,1.53,.12,1.12,0x69606a,.92,4,0,0,'stone');
+      b.form(x+.31,y+.78,z+.13,.85,.12,.73,0x642321,1,4,0,0,'clay');
+      for(let i=0;i<6;i++){
+        const u=(i%3-1)*.22,v=(Math.floor(i/3)-.5)*.24;
+        b.form(x+.31+u,y+.88,z+.13+v,.19,.12+.045*(i%3),.21,i%2?0xd54c29:0xf6a34a,.44,5,0,0,'clay');
+      }
+      for(const side of [-1,1]){
+        b.form(x+.31+side*.36,y+.76,z+.15,.19,.76,.71,0x51464d,.92,4,0,0,'stone');
+        b.form(x+.31+side*.12,y+1.23,z+.15,.36,.23,.72,0x75615d,.85,4,-side*.04,0,'stone');
+      }
+      b.form(x+.31,y+1.51,z+.15,.80,.34,.75,0x57494b,.65,4,0,0,'stone');
+      b.form(x+.31,y+1.85,z+.15,.52,.48,.49,0x6f5652,.92,4,0,0,'stone');
+      b.form(x+.31,y+2.33,z+.15,.59,.12,.55,0x322e35,1,4,0,0,'steel');
+      b.form(x+.31,y+2.45,z+.15,.43,.04,.39,0x322a31,1,4,0,0,'steel');
+      b.form(x-.39,y+.76,z-.23,.44,.13,.38,0x553b32,.83,6,0,0,'bark');
+      b.form(x-.39,y+.89,z-.23,.28,.27,.26,0x373940,1.25,4,0,0,'steel');
+      b.form(x-.39,y+1.16,z-.23,.59,.12,.40,0x8e9a9f,.85,4,0,0,'steel');
+      b.form(x-.67,y+1.16,z-.23,.16,.12,.37,0x828d93,.10,4,-.08,0,'steel');
+      b.form(x+.43,y+1.626,z-.239,.21,.21,.034,0xdaa458,.75,4,0,0,'brass');
+      b.form(x+.43,y+1.68,z-.261,.084,.127,.021,0xf9be64,.6,4,0,0,'brass');
     }else if(style==='mill'||style==='lodge'){
       const mill=style==='mill',wood=0x4c3027,eave=y+h-1.45;
       b.form(x,y-.12,z,w+.24,.86,d+.25,0x5a5661,.97);
@@ -265,13 +300,67 @@ export function woodland(scene:Scene,world:ReturnType<typeof grove>){
       b.form(x,y+.284,z-.485,.089,.099,.016,0x291d24,.7)
       for(let k=0;k<12;k++)b.form(x+(k%4-1.5)*.23,y+.46,z+(Math.floor(k/4)-1)*.166,.205,.02+.009*(k%3),.18,k%3?0xffbf43:0xffe084,.96,8,0,0,'brass')
     }else if(style==='merchant'){
-      b.form(x,y,z,1.6,1,.9,0x77412c);
-      for(const s of [-1,1])b.form(x+s*.65,y,z,.12,2.2,.12,0x603526);
-      for(let i=-3;i<=3;i++)b.form(x+i*.31,y+2,z,.31,.56,1.8,i%2?0xa42737:0xe2bf7b,.42);
+      // Cloth stall with distinct bottles, weighing scales and timber detail.
+      b.form(x,y,z,1.49,.14,.85,0x483329,1,4,0,0,'bark');
+      for(let i=0;i<5;i++){
+        const u=x+(i-2)*.276;
+        b.form(u,y+.13,z,.266,.73,.8,i%2?0x775039:0x865c40,1,4,0,0,'bark');
+      }
+      b.form(x,y+.86,z,1.56,.14,.91,0x5c3a2a,1,4,0,0,'bark');
+      for(const side of [-1,1]){
+        for(const face of [-1,1])
+          b.form(x+side*.65,y+.05,z+face*.365,.12,2.17,.12,0x503b33,1,4,0,0,'bark');
+        b.form(x+side*.63,y+1.93,z,.17,.17,1.30,0x76533c,1,4,0,0,'bark');
+        b.form(x+side*.63,y+.22,z-.446,.14,.58,.04,0x91724a,1,4,0,0,'brass');
+      }
+      for(let i=-3;i<=3;i++){
+        const hue=i%2?0x813941:0xc8af79;
+        for(const side of [-1,1]){
+          b.form(x+i*.29,y+2.08,z+side*.68,.278,.32,.09,hue,1,4,0,-side*.62,'cloth');
+          b.form(x+i*.29,y+1.945,z+side*.72,.278,.14,.055,hue,.97,4,0,0,'cloth');
+          b.form(x+i*.29,y+1.905,z+side*.72,.268,.044,.05,0xb99859,1,4,0,0,'cloth');
+        }
+      }
+      b.form(x,y+2.395,z,2.09,.07,.14,0x654a37,.88,4,0,0,'bark');
+      for(let i=0;i<3;i++){
+        const u=x-.50+i*.20,shade=[0x499b96,0x8d4868,0x577d59][i]!;
+        b.form(u,y+1,z+.16,.155,.19+i*.02,.155,shade,.86,6,0,0,'organic');
+        b.form(u,y+1.19+i*.02,z+.16,.09,.09,.09,shade,1,6,0,0,'organic');
+        b.form(u,y+1.275+i*.02,z+.16,.102,.06,.102,0xa27b4c,.92,6,0,0,'bark');
+        b.form(u,y+1.066,z+.16,.158,.058,.158,0xcfbc8e,.98,6,0,0,'cloth');
+      }
+      b.form(x+.36,y+1.01,z+.16,.28,.08,.22,0x92754e,.86,6,0,0,'brass');
+      b.form(x+.36,y+1.09,z+.16,.06,.36,.06,0xcab37b,1,6,0,0,'brass');
+      b.form(x+.36,y+1.45,z+.16,.48,.044,.06,0xba975a,1,4,0,0,'brass');
+      for(const side of [-1,1]){
+        const u=x+.36+side*.20;
+        b.form(u,y+1.28,z+.16,.038,.17,.034,0xae905b,1,4,0,0,'brass');
+        b.form(u,y+1.23,z+.16,.22,.065,.22,0x9a7951,1.1,8,0,0,'brass');
+      }
+      for(let i=0;i<4;i++)b.form(x-.45+i*.11,y+1.015,z-.22,.098,.024,.098,0xf3c46e,1,8,0,0,'brass');
+      b.form(x,y+.46,z-.419,.58,.34,.03,0xa76b3b,.93,4,0,0,'bark');
+      b.form(x,y+.54,z-.439,.19,.19,.02,0xd6ad62,.81,8,0,0,'brass');
     }else if(style==='shrine'){
-      b.form(x,y,z,1.4,.45,1.4,0x5d606b,.75,8);
-      b.form(x,y+.45,z,.85,.89,.85,0x9297a0,.7,8);
-      b.form(x,y+1.5,z,.63,1.12,.63,0x52d9dd,.02,6);
+      // Rune spire with a carved stone shoulder and brass crystal cradle.
+      b.form(x,y-.035,z,1.40,.20,1.40,0x3d4b4b,.90,8,0,0,'stone');
+      b.form(x,y+.165,z,1.20,.19,1.20,0x778987,.87,8,0,0,'stone');
+      b.form(x,y+.355,z,.91,.46,.91,0x596669,.91,8,0,0,'stone');
+      b.form(x,y+.815,z,.77,.54,.77,0x697781,.72,8,0,0,'stone');
+      for(let i=0;i<4;i++){
+        const a=i*Math.PI/2,dx=Math.sin(a),dz=Math.cos(a);
+        b.form(x+.29*dx,y+.43,z+.29*dz,.16,.62,.16,0xa1a694,.57,4,0,0,'stone');
+        b.form(x+.34*dx,y+.87,z+.34*dz,.10,.36,.11,0x9c8749,.60,4,-dx*.10,-dz*.10,'brass');
+        b.form(x+.37*dx,y+.68,z+.37*dz,.105,.14,.105,0x6ed3d0,.63,6,0,0,'organic');
+      }
+      b.form(x,y+1.355,z,.69,.16,.69,0x8b7447,.78,8,0,0,'brass');
+      b.form(x,y+1.515,z,.33,.24,.33,0x335e67,1.59,6,0,0,'organic');
+      b.form(x,y+1.755,z,.52,.40,.52,0x46aeb7,.88,6,0,0,'organic');
+      b.form(x,y+2.155,z,.46,.42,.46,0x9cf1df,.05,6,0,0,'organic');
+      for(let i=0;i<4;i++){
+        const a=i*Math.PI/2,dx=Math.sin(a),dz=Math.cos(a);
+        b.form(x+.26*dx,y+1.38,z+.26*dz,.11,.35,.11,0xb6a065,.74,6,dx*.10,dz*.10,'brass');
+        b.form(x+.36*dx,y+1.73,z+.36*dz,.085,.24,.085,0xd4bf7a,.16,6,-dx*.07,-dz*.07,'brass');
+      }
     }else if(style!=='water'){
       const rows=Math.ceil(h/.46),cols=Math.ceil(Math.max(w,d)/1.4);
       for(let i=0;i<rows;i++)for(let j=0;j<cols;j++){
