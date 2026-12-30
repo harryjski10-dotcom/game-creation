@@ -1,4 +1,5 @@
 import {journal,snapshot,restore} from '../gameplay/checkpoint'
+import {runResult,type RunResult} from '../gameplay/run-result'
 import {Round} from '../gameplay/round'
 import {campaignBlessingInterval} from '../gameplay/progression'
 import {pickupView} from './drops'
@@ -210,13 +211,15 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
   let sandboxSave:string|null=null
   const saves=journal(()=>sandbox?{getItem:()=>sandboxSave,setItem:(_key:string,value:string)=>{sandboxSave=value}}:localStorage)
   let stamp='',nextSave=0
+  let lastResult:RunResult|undefined
   function checkpoint(force=false){
     if(!round)return
     const done=gates.stage==='complete'
     const marker=[round.phase,round.ticks-(round.phase==='rest'?round.ticks%900:0),round.defeated,combat.run.mastery,combat.run.coins,combat.run.choices.join(),combat.magic.owned.size,combat.magic.opened.size,combat.magic.offers.join(),combat.magic.forged.size,exploration.used.size,exploration.secretsFound.size,combat.path].join('|')
     if(!force&&!done&&!combat.defeated&&stamp===marker&&performance.now()<nextSave)return
     stamp=marker;nextSave=performance.now()+5000
-    saves.write(combat.run.mastery,done||combat.defeated?null:snapshot(combat,exploration,round,movement.position,crystals,boss),done)
+    if(done||combat.defeated)lastResult=runResult(combat,exploration,round,done?'clear':'defeat',done&&!saves.profile.cleared)
+    saves.write(combat.run.mastery,done||combat.defeated?null:snapshot(combat,exploration,round,movement.position,crystals,boss),done,done||combat.defeated?lastResult:undefined)
     if(done||combat.defeated)round=undefined
   }
   function populate(){
@@ -236,7 +239,7 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
   function campaign(resume:boolean,style:Combat['style']='balanced'){
     const saved=resume?saves.profile.active:null
     if(resume&&!saved)return
-    resetRun();gates.reset();relocate(valley,SPAWN.z)
+    resetRun();lastResult=undefined;gates.reset();relocate(valley,SPAWN.z)
     round=new Round()
     combat.run.interval=campaignBlessingInterval
     combat.style=style
@@ -262,13 +265,31 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
     checkpoint(true)
   }
   function suspend(){
-    checkpoint(true);round=undefined
+    checkpoint(true);round=undefined;lastResult=undefined
     resetRun();gates.reset();relocate(valley,SPAWN.z)
   }
 
   if(lab)goTo(station);else snap();
   return {
-    campaign,suspend,checkpoint,saves,get round(){return round},
+    campaign,suspend,checkpoint,saves,get round(){return round},get result(){return lastResult},
+    devReward(kind:'upgrade'|'chest'){
+      if(!sandbox||!round||combat.paused||combat.defeated||cinematic.active)return false
+      if(kind==='chest'){
+        const i=Array.from({length:chests.length},(_,i)=>i).find(i=>!combat.magic.opened.has(i))
+        if(i===undefined)return false
+        combat.magic.nearby=i;combat.magic.open();return combat.magic.offers.length>0
+      }
+      let target=0;for(let level=combat.run.level;level<combat.run.nextBlessing;level++)target+=25+15*(level-1)
+      const grant=Math.max(0,target-combat.run.xp)
+      combat.run.xp+=grant;combat.run.earned+=grant;combat.run.collect(movement.position,()=>false)
+      return combat.run.paused
+    },
+    devResult(outcome:'defeat'|'clear'){
+      if(!sandbox||!round||combat.paused||cinematic.active)return false
+      if(outcome==='defeat')combat.hp=0
+      else {round.phase='exit';round.ticks=36000;gates.stage='complete'}
+      checkpoint(true);return true
+    },
     devWave(wave:number){
       if(!sandbox||!Number.isInteger(wave)||wave<1||wave>40)return false
       campaign(false);round!.phase=wave<=20?'first':'second';round!.ticks=(wave-1)*900;clearSwarm();populate();checkpoint(true);return true
@@ -377,6 +398,7 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
       }
     },
     get cameraMode(){return cameraMode},
+    setCameraMode(mode:CameraMode){if(cameraModes.includes(mode))cameraMode=mode},
     toggleView(){cameraMode=cameraModes[(cameraModes.indexOf(cameraMode)+1)%cameraModes.length]!;},
     update(dt:number,input:Intent){
       if(lab){
@@ -437,7 +459,7 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
         const i=targetSet.actors.indexOf(b.actor);if(i>=0)targetSet.actors.splice(i,1)
         if(b.finished){
           if(round?.win()){
-            combat.run.coins+=b.kind==='beast'?50:25
+            combat.run.earnCoins(b.kind==='beast'?50:25)
             combat.run.drop('Barkbound',movement.position.x,movement.position.y,movement.position.z)
             combat.run.collect(movement.position,()=>true)
           }

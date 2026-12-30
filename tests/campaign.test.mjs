@@ -52,7 +52,7 @@ test('normal campaign, suspended checkpoint, Sentinel, rest, gate, Beast and fir
  try{
   const g=createMovementScene(engine),c=g.combat
   const tick=(n,z=0)=>{while(n--){if(c.paused)c.choose(0);g.update(1/60,{x:0,z,jump:false,dash:false,sprint:false})}}
-  g.campaign(false);tick(20);g.render(1,1/60);assert.equal(g.round.wave,1);assert.ok(g.swarmCount<=3);assert.equal(g.healthMarkers(1)[0].name,'Ironclad')
+  g.campaign(false);assert.equal(g.devReward('chest'),false);assert.equal(g.devResult('clear'),false);tick(20);g.render(1,1/60);assert.equal(g.round.wave,1);assert.ok(g.swarmCount<=3);assert.equal(g.healthMarkers(1)[0].name,'Ironclad')
   c.run.coins=7;g.suspend();assert.equal(c.run.coins,0)
   g.campaign(true);assert.equal(c.run.coins,7);assert.equal(g.round.ticks,0)
   // Real first-wave play: allow foes to approach the automatic blade, using shield as available.
@@ -75,7 +75,7 @@ test('normal campaign, suspended checkpoint, Sentinel, rest, gate, Beast and fir
   tick(200);assert.equal(g.gates.stage,'exit')
   g.movement.position={x:0,y:0,z:exitZ-.2};tick(40,1)
   g.checkpoint();assert.equal(g.saves.profile.cleared,true)
-  assert.equal(g.saves.profile.active,null);g.scene.dispose()
+  assert.equal(g.saves.profile.active,null);assert.equal(g.result.outcome,'clear');assert.equal(g.result.waves,40);assert.ok(g.result.newFragment);assert.equal(g.saves.profile.lastResult.outcome,'clear');g.scene.dispose()
  }finally{engine.dispose()}
 })
 test('mastery thresholds and run-only Ascension reset',()=>{

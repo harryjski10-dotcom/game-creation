@@ -1,0 +1,79 @@
+/* Reward, result and preferences screens share the campaign's restrained metal framing. */
+body #level-up{width:min(92vw,650px);padding:clamp(16px,3vw,29px);max-height:90vh;overflow:auto;text-align:left}
+body #level-up .reward-header{display:block;text-align:center;margin:0 0 18px}
+body #level-up .reward-header small,#run-results .result-heading small{color:#d2b788;font-size:12px;font-weight:600}
+body #level-up h2{margin:6px 0 4px}
+body #level-up h2::before,body #level-up h2::after{display:none}
+body #level-up p{margin:0;font-size:13px}
+body #level-up #reward-cards{display:grid;grid-template-columns:1fr;gap:9px;margin:0}
+body #level-up .reward-choice{display:grid;grid-template: auto / 60px minmax(0,1fr) auto;gap:14px;align-items:center;text-align:left;padding:12px 14px;min-height:86px;border-left:3px solid var(--rarity);border-radius:1px}
+body #level-up .reward-choice::before,body #level-up .reward-choice::after,body #level-up #skip-reveal::before,body #level-up #skip-reveal::after{display:none}
+body #level-up .reward-choice em{width:54px;height:54px;grid-row:auto}
+body #level-up .reward-choice em::before{transform:none;width:100%;height:100%;box-shadow:inset 0 0 0 3px #0e141d}
+body #level-up .reward-copy,body #level-up .reward-key{display:grid;grid-template-columns:1fr;gap:4px;min-height:0}
+body #level-up .reward-copy strong{font-size:20px;line-height:1.12}
+body #level-up .reward-copy span{font-size:13px;line-height:1.35;text-wrap:wrap;color:#d0d2ce}
+body #level-up .reward-key{justify-items:end;align-self:center}
+body #level-up .reward-key small{border:0;padding:0;text-transform:none;letter-spacing:0;font-size:11px;white-space:nowrap}
+body #level-up #reward-footer{text-align:center;font-size:11px;color:#b7bdba;margin-top:15px}
+body #level-up #chest-reveal{display:grid;place-items:center;gap:18px;padding:18px 0 9px}
+body #level-up :is(#reward-cards,#chest-reveal,#reward-footer)[hidden]{display:none!important}
+body #level-up .chest-art{position:relative;display:block;width:126px;height:126px;margin:0;filter:drop-shadow(0 7px 10px #0009);animation:chest-settle .76s ease both}
+body #level-up .chest-art span{position:absolute;inset:0;display:grid;place-items:center;min-height:0}
+body #level-up .chest-art .sigil{width:100%;height:100%;filter:none}
+body #level-up .chest-base{clip-path:inset(53% 0 0)}
+body #level-up .chest-lid{clip-path:inset(0 0 47%);transform-origin:17% 55%;animation:chest-open .76s ease both}
+body #level-up #skip-reveal{display:block;padding:8px 18px;font-size:12px;grid-template:none}
+@keyframes chest-open{0%,27%{transform:none}70%,100%{transform:translate(-5px,-15px) rotate(-13deg)}}
+@keyframes chest-settle{0%{opacity:0;transform:translateY(12px) scale(.95)}30%{opacity:1;transform:none}47%{transform:translateX(3px)}60%{transform:translateX(-3px)}100%{transform:none}}
+#run-results{width:min(94vw,850px);max-height:92vh;overflow:auto;padding:clamp(16px,3vw,30px)}
+#run-results .result-heading{text-align:center;margin-bottom:19px}
+#run-results .result-heading h2{font-size:clamp(25px,4vw,38px);margin:6px 0;color:#f5dec0}
+#run-results .result-heading p{font-size:13px;color:#c9cccb;margin:0}
+#run-results .result-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+#run-results .result-stat{display:grid;gap:6px;min-width:0;padding:11px;border:1px solid #a78e5b50;background:#080d1466;align-content:center}
+#run-results .result-stat span{font-size:12px;color:#bfc5c5}
+#run-results .result-stat strong{font-variant-numeric:tabular-nums;font-size:20px;line-height:1.15;color:#f5e5c7;overflow-wrap:anywhere}
+#run-results .result-detail{display:grid;grid-template-columns:1fr 1fr;gap:15px;margin-top:18px}
+#run-results .result-detail section{min-width:0;border-top:1px solid #9c825a80;padding-top:10px}
+#run-results h3{font-size:16px;margin:0 0 10px;color:#e2d1a9}
+#run-results .result-gifts{display:grid;gap:6px}
+#run-results .result-gift{display:flex;align-items:center;gap:9px;font-size:13px;color:var(--result-rarity,#d8d8d0)}
+#run-results .result-gift .sigil{width:25px;height:25px}
+#run-results .result-detail .result-stat{display:flex;align-items:center;justify-content:space-between;margin:0 0 4px;padding:6px 9px}
+#run-results .result-detail .result-stat strong{font-size:13px}
+#run-results footer{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:9px;margin-top:22px;border-top:1px solid #8c795660;padding-top:15px}
+#run-results footer button{min-width:130px}
+#run-results footer .result-primary{color:#211c12;background:#e2c48e;border-color:#f1d9a7}
+.settings-sheet{display:grid;gap:8px;max-width:100%}
+.settings-sheet h3{font-size:16px;color:#e6cfa8;margin:12px 0 0;border-bottom:1px solid #ac94525c;padding-bottom:6px}
+.settings-sheet label{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 0;color:#e6e2d5;font-size:13px}
+.settings-sheet select{font:inherit;max-width:55%;padding:6px 8px;background:#202b36;color:#f3e6cc;border:1px solid #927d58}
+.settings-sheet input[type=checkbox]{accent-color:#c2a574;width:18px;height:18px;flex:none;cursor:pointer}
+.settings-sheet p,.settings-sheet output{font-size:12px;color:#c8c8c2;margin:4px 0}
+.settings-sheet .controls-list{display:grid;gap:5px}
+.settings-sheet .menu-stat{display:flex;gap:8px;justify-content:space-between;font-size:12px}
+.settings-sheet kbd{font:inherit}
+#hud-dev-controls details{border-top:1px solid #a98c5855;padding-top:5px;max-height:28vh;overflow:auto}
+#hud-dev-controls details summary{cursor:pointer;padding:4px}
+#hud-dev-controls details button{display:block;width:100%;margin-top:5px}
+html.ui-no-numbers #combat-numbers,html.ui-no-enemy-bars .character-health,html.ui-no-build #ability-build{display:none!important}
+html.ui-large-text :is(#objective,#vitals,#encounter-hud,#ability-build,#rank,#hud-shortcuts) :is(span,small,b,kbd),
+html.ui-large-text :is(.settings-sheet,.reward-copy,.result-stat) :is(span,label,p,select,small){font-size:15px!important}
+html.ui-reduced-motion :is(#app,dialog,#title-screen) *,html.ui-reduced-motion :is(#app,dialog,#title-screen) *::before,html.ui-reduced-motion :is(#app,dialog,#title-screen) *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+@media(max-width:600px){
+ body #level-up .reward-choice{grid-template-columns:38px minmax(0,1fr) auto;gap:9px;padding:10px;min-height:70px}
+ body #level-up .reward-choice em{width:34px;height:34px}
+ body #level-up .reward-copy strong{font-size:16px}
+ body #level-up .reward-copy span{font-size:12px}
+ #run-results .result-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #run-results .result-detail{grid-template-columns:1fr}
+}
+body #level-up h2,body #level-up button strong,#run-results h2,#run-results h3{font-family:var(--ash-serif,Georgia,serif)}
+body #level-up .reward-copy span,body #level-up small,#run-results .result-stat span,#run-results .result-stat strong,.settings-sheet{font-family:var(--ash-sans,system-ui,sans-serif)}
+/* Override legacy mobile card placement: all content stays in its horizontal column. */
+body #level-up .reward-choice span{grid-area:auto;min-height:0}
+body #level-up .reward-choice .reward-copy{grid-column:2}
+body #level-up .reward-choice .reward-key{grid-column:3}
+#run-results .result-heading{display:block}
+#run-results .result-heading small{letter-spacing:.03em}

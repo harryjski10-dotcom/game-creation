@@ -18,6 +18,8 @@ const empty=()=>({power:0,life:0,speed:0,reach:0,haste:0,wisdom:0,shield:0,renew
 export class Progression{
  interval=blessingInterval
  level=1;xp=0;coins=0;mastery=0;earned=0
+ // null means an older checkpoint did not record the full run total.
+ coinsEarned:number|null=0;masteryEarned:number|null=0
  ranks=empty()
  choices:Upgrade[]=[]
  drops:Drop[]=[]
@@ -25,6 +27,10 @@ export class Progression{
  private readonly random:()=>number
  constructor(random=Math.random){this.random=random}
  get nextBlessing(){return this.level+this.interval-this.level%this.interval}
+ earnCoins(amount:number){
+  if(!Number.isSafeInteger(amount)||amount<0)return
+  this.coins+=amount;if(this.coinsEarned!==null)this.coinsEarned+=amount
+ }
  spendCoins(amount:number){
   if(!Number.isSafeInteger(amount)||amount<0||this.coins<amount)return false
   this.coins-=amount;return true
@@ -33,7 +39,7 @@ export class Progression{
  get masteryLevel(){return Math.min(30,1+Math.floor((Math.sqrt(1+this.mastery*8/100)-1)/2))}
  get paused(){return this.choices.length>0}
  reset(){
-  this.interval=blessingInterval;this.level=1;this.xp=this.coins=this.earned=0;this.ranks=empty();this.choices=[]
+  this.interval=blessingInterval;this.level=1;this.xp=this.coins=this.earned=0;this.coinsEarned=this.masteryEarned=0;this.ranks=empty();this.choices=[]
   this.pool.push(...this.drops);this.drops.length=0
  }
  drop(kind:keyof typeof rewards,x:number,y:number,z:number){
@@ -57,7 +63,7 @@ export class Progression{
    if((d.x-p.x)**2+(d.z-p.z)**2>radius*radius||Math.abs(d.y-p.y)>2.5||
      !clear({x:p.x,y:p.y+.75,z:p.z},{x:d.x,y:d.y+.6,z:d.z}))continue
    const value=Math.round(d.xp*(1+.2*this.ranks.wisdom))
-   this.xp+=value;this.mastery+=d.xp;this.earned+=value;this.coins+=d.coins
+   this.xp+=value;this.mastery+=d.xp;this.earned+=value;this.earnCoins(d.coins);if(this.masteryEarned!==null)this.masteryEarned+=d.xp
    this.pool.push(d);this.drops[i]=this.drops.at(-1)!;this.drops.pop()
   }
   this.offer()

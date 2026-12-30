@@ -39,7 +39,7 @@ export class Exploration{
   for(const secret of this.secrets){
    if(this.secretsFound.has(secret.id)||Math.hypot(pos.x-secret.x,pos.z-secret.z)>4||Math.abs(pos.y-secret.y)>2.3||
       !clear(eye,{...secret,y:secret.y+1.2},secret))continue
-   this.secretsFound.add(secret.id);c.run.coins+=5
+   this.secretsFound.add(secret.id);c.run.earnCoins(5)
    this.notify('Discovered '+secret.name+' · +5 coins')
   }
  }

@@ -1,4 +1,5 @@
 import {showEnemyMarker} from '../ui/hud-state'
+import {uiPreferences,applyUiPreferences} from '../ui/ui-preferences'
 import {campaignMenu} from '../ui/campaign'
 import {abilityLab} from '../ui/ability-lab'
 import {movementMenu} from '../ui/movement-menu';
@@ -46,6 +47,7 @@ export class GameRuntime {
   private readonly dash = document.querySelector<HTMLElement>('#dash-status');
   private readonly crowd = document.querySelector<HTMLElement>('#swarm-status');
   private readonly locator = document.querySelector<HTMLElement>('#player-locator');
+  private readonly prefs=uiPreferences(()=>localStorage);
   private readonly reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
   private readonly app=document.querySelector<HTMLElement>('#app');
   private readonly hp=document.querySelector<HTMLProgressElement>('#health');
@@ -88,11 +90,12 @@ export class GameRuntime {
       engine.dispose();
       throw error;
     }
+    this.content.setCameraMode(this.prefs.values.camera);
     this.input = new KeyboardInput();
     const resume=()=>{this.input.clear();this.clock.reset();this.lastFrame=null;this.focusGame()}
     this.levels=levelMenu(this.content.combat,()=>this.input.clear(),resume,this.chestAction,this.practice||this.explorationTrial||this.bossTrial||this.chests||this.lab||new URLSearchParams(location.search).has('test'))
     if(this.hudTrial||(!this.lab&&!this.bossTrial&&!this.practice&&!this.chests&&!this.explorationTrial&&!new URLSearchParams(location.search).has('test')))
-      this.campaign=campaignMenu(this.content,resume,()=>this.input.clear(),this.hudTrial)
+      this.campaign=campaignMenu(this.content,resume,()=>this.input.clear(),this.prefs,this.resize,this.hudTrial)
     if(!this.lab&&!this.bossTrial)this.exploration=explorationMenu(this.content,()=>this.input.clear(),resume,this.explorationTrial,this.practice||this.explorationTrial||this.bossTrial||this.chests||this.lab||new URLSearchParams(location.search).has('test'))
     if(this.practice&&!this.lab){
       this.workshop=abilityLab(this.content.combat,()=>this.input.clear(),resume)
@@ -143,6 +146,7 @@ export class GameRuntime {
       }
       if(this.campaign?.paused)return
       this.campaign?.update()
+      if(this.campaign?.paused)return;
       if(this.workshop?.active||this.exploration?.active)return;
       if(this.content.combat.paused){this.levels.update();return;}
       const { alpha } = this.clock.advance(dt, (step) => this.content.update(step, this.input.sample()));
@@ -189,7 +193,7 @@ export class GameRuntime {
     const cam=this.content.scene.activeCamera,canvas=this.engine.getRenderingCanvas()
     let count=0
     const used:{x:number,y:number}[]=[]
-    if(cam&&canvas&&!this.lab&&!this.content.cinematic.active&&!this.content.combat.defeated&&(this.content.round||this.content.swarmActive||this.content.boss)){
+    if(this.prefs.values.enemyBars&&cam&&canvas&&!this.lab&&!this.content.cinematic.active&&!this.content.combat.defeated&&(this.content.round||this.content.swarmActive||this.content.boss)){
       const viewport=cam.viewport.toGlobal(canvas.clientWidth,canvas.clientHeight),matrix=this.content.scene.getTransformMatrix()
       for(const m of this.content.healthMarkers(alpha)){
         if(count>=this.tags.length)break
@@ -219,7 +223,7 @@ export class GameRuntime {
     if(this.coins&&this.coins.textContent!==String(c.run.coins)){
       this.coins.textContent=String(c.run.coins)
       const purse=this.coins.closest('#purse')
-      if(c.run.coins&&!this.reduced.matches&&purse){
+      if(c.run.coins&&!this.reduced.matches&&!this.prefs.values.reducedMotion&&purse){
         purse.classList.add('received')
         purse.addEventListener('animationend',()=>purse.classList.remove('received'),{once:true})
       }
@@ -230,17 +234,17 @@ export class GameRuntime {
     if(this.shield){this.shield.disabled=c.cooldown>0||c.defeated;}
     if(this.shieldState)this.shieldState.textContent=c.cooldown>0?c.cooldown.toFixed(1)+'s':'Ready';
     if(this.startRun){this.startRun.textContent=this.campaign?(this.content.round?'Save & leave':'Main menu'):this.content.swarmActive?'End survival':'Start survival';}
-    if(this.defeat&&this.defeat.hidden===c.defeated){
+    if(!this.campaign&&this.defeat&&this.defeat.hidden===c.defeated){
       this.defeat.hidden=!c.defeated;
       if(c.defeated){this.input.clear();if(this.score)this.score.textContent=c.kills+' defeated · '+time+' survived · Run level '+c.run.level+' · '+c.run.coins+' coins · +'+c.run.earned+((this.practice||this.explorationTrial||this.bossTrial||this.chests||this.lab||new URLSearchParams(location.search).has('test'))?' practice XP':' run XP · Ironclad Lv '+c.run.masteryLevel);this.retry?.focus();}
     }
     const cam=this.content.scene.activeCamera,canvas=this.engine.getRenderingCanvas();
     let n=0;
-    if(cam&&canvas){
+    if(this.prefs.values.damageNumbers&&cam&&canvas){
       const viewport=cam.viewport.toGlobal(canvas.clientWidth,canvas.clientHeight),matrix=this.content.scene.getTransformMatrix();
       for(let i=c.effects.length-1;i>=0&&n<this.numbers.length;i--){
         const e=c.effects[i]!;if(e.amount<=0||!['hit','defeat','hurt','block'].includes(e.kind))continue;
-        this.projectPoint.set(e.x+this.content.worldOffset,e.y+(this.reduced.matches?0:(1-e.life/e.total)*.72),e.z);
+        this.projectPoint.set(e.x+this.content.worldOffset,e.y+((this.reduced.matches||this.prefs.values.reducedMotion)?0:(1-e.life/e.total)*.72),e.z);
         const point=Vector3.Project(this.projectPoint,Matrix.IdentityReadOnly,matrix,viewport);
         if(point.z<0||point.z>1||point.x<8||point.x>canvas.clientWidth-8||point.y<8||point.y>canvas.clientHeight-8)continue;
         const el=this.numbers[n++]!;el.hidden=false;el.dataset.kind=e.kind;el.textContent=e.kind==='block'?'Guard −'+e.amount:e.kind==='hurt'?'−'+e.amount:String(e.amount);
@@ -272,7 +276,7 @@ export class GameRuntime {
     if(event.code==='KeyG' && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey)this.content.preview();
     if(event.code==='KeyH' && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey) this.content.toggleSwarm();
     if(event.code==='KeyJ' && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey) this.content.fullHorde();
-    if(event.code==='KeyC' && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey) {this.content.toggleView();const label=document.querySelector('#camera-label');if(label)label.textContent=this.content.cameraMode;}
+    if(event.code==='KeyC' && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey) {this.content.toggleView();this.prefs.set('camera',this.content.cameraMode);const label=document.querySelector('#camera-label');if(label)label.textContent=this.content.cameraMode;}
   };
 
   private readonly resize = (): void => {
@@ -281,7 +285,9 @@ export class GameRuntime {
     if (!canvas) return;
     const mode = modeFrom(this.selector?.value ?? null);
     this.setPass(mode);
-    this.content.setVisualMode(mode,this.reduced.matches);
+    const reduce=this.reduced.matches||this.prefs.values.reducedMotion;
+    applyUiPreferences(this.prefs.values,this.reduced.matches,document.documentElement);
+    this.content.setVisualMode(mode,reduce);
     const size = renderSize(canvas.clientWidth, canvas.clientHeight, mode);
     this.engine.setSize(size.width, size.height);
     canvas.style.imageRendering = mode === 'Smooth' ? 'auto' : 'pixelated';

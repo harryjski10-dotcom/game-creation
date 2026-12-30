@@ -2,12 +2,15 @@ import '../styles/rewards.css'
 import {icon} from './icons'
 import {catalogue,colours,tiers} from '../gameplay/relics'
 import type {Combat} from '../gameplay/combat'
-import {upgrades} from '../gameplay/progression'
 import {recipes} from '../gameplay/runes'
 import {masteryCounter} from '../gameplay/mastery'
+import {abilityDiscovery} from '../gameplay/ability-discovery'
+import {rewardState} from './reward-state'
+import '../styles/finish-ui.css'
 
 export function levelMenu(c:Combat,clear:()=>void,resume:()=>void,open:()=>void,practice=false){
  const run=c.run,save=masteryCounter(()=>localStorage)
+ const discovered=practice?undefined:abilityDiscovery(()=>localStorage)
  run.mastery=practice?0:save.value
  const meter=document.querySelector<HTMLProgressElement>('#xp')!
  const caption=document.querySelector('#xp-caption')!,mastery=document.querySelector('#mastery')!
@@ -24,56 +27,63 @@ export function levelMenu(c:Combat,clear:()=>void,resume:()=>void,open:()=>void,
  let count=-1
  const dialog=document.createElement('dialog')
  dialog.id='level-up';dialog.setAttribute('aria-labelledby','reward-title')
- dialog.innerHTML='<small>ELDERGROVE &nbsp; ◆ &nbsp; RUN LEVEL</small><h2 id="reward-title"></h2><p>Choose one blessing for this run</p><div></div><footer>Paused &nbsp; · &nbsp; Press 1, 2 or 3 to choose</footer>'
+ dialog.innerHTML='<header class="reward-header"><small id="reward-kicker"></small><h2 id="reward-title"></h2><p id="reward-description"></p></header><section id="chest-reveal" hidden aria-label="Chest opening"><div class="chest-art"><span class="chest-base">'+icon('chest')+'</span><span class="chest-lid">'+icon('chest')+'</span></div><button type="button" id="skip-reveal">Skip reveal</button></section><div id="reward-cards"></div><footer id="reward-footer">Choose with 1–3 or click</footer>'
  document.body.append(dialog)
- const cards=dialog.querySelector('div')!
- dialog.oncancel=e=>e.preventDefault()
+ const cards=dialog.querySelector<HTMLElement>('#reward-cards')!,reveal=dialog.querySelector<HTMLElement>('#chest-reveal')!
+ const skip=dialog.querySelector<HTMLButtonElement>('#skip-reveal')!,footer=dialog.querySelector<HTMLElement>('#reward-footer')!
+ let timer:ReturnType<typeof setTimeout>|undefined,revealing=false
+ function finishReveal(){
+  if(timer!==undefined)clearTimeout(timer);timer=undefined;revealing=false;reveal.hidden=true;cards.hidden=footer.hidden=false
+  cards.querySelector<HTMLButtonElement>('button')?.focus()
+ }
+ skip.onclick=finishReveal
+ dialog.oncancel=e=>{e.preventDefault();if(revealing)finishReveal()}
  function choose(index:number){
-  if(!c.paused)return
-  c.choose(index);clear()
-  if(c.paused)show()
+  if(revealing||!c.paused||index<0||index>=cards.children.length)return
+  c.choose(index);discovered?.remember([...c.magic.owned].filter(id=>!c.magic.borrowed.has(id)));clear()
+  if(c.paused)show(false)
   else {dialog.close();resume()}
  }
- function show(){
+ function show(animateChest=true){
   clear()
-  const chest=c.magic.offers.length>0
+  const {chest,cards:choices}=rewardState(c)
+  if(!choices.length)return
   dialog.dataset.gift=chest?'chest':'level'
-  dialog.querySelector('small')!.textContent=chest?'ELDERGROVE   ◆   ABILITY REWARD':'ELDERGROVE   ◆   RUN UPGRADE'
-  dialog.querySelector('h2')!.textContent=chest?'Choose an ability':'Run level '+run.level
-  dialog.querySelector('p')!.textContent=chest?'Pick one gift. Its effect is automatic for this run.':'Choose a blessing for this run. Your next upgrade is at run level '+run.nextBlessing+'.'
+  dialog.querySelector('#reward-kicker')!.textContent=chest?'Treasure chest':'Run level '+run.level
+  dialog.querySelector('h2')!.textContent=chest?'Choose an ability':'Choose an upgrade'
+  dialog.querySelector('#reward-description')!.textContent=chest?'Choose one for this run.':'Next upgrade at level '+run.nextBlessing
   cards.replaceChildren()
-  c.magic.offers.forEach((id,i)=>{
-   const [name,tier,,desc]=catalogue[id],b=document.createElement('button')
-   b.className='ability-card';b.style.setProperty('--rarity',colours[tier])
-   b.innerHTML='<em aria-hidden="true">'+icon(id)+'</em><strong>'+name+'</strong><span>'+desc+'</span><small>'+(i+1)+' · '+tiers[tier]+'</small>'
+  choices.forEach(({id,name,description,label,colour},i)=>{
+   const b=document.createElement('button');b.type='button';b.className='reward-choice';b.style.setProperty('--rarity',colour)
+   b.innerHTML='<em aria-hidden="true">'+icon(id)+'</em><span class="reward-copy"><strong>'+name+'</strong><span>'+description+'</span></span><span class="reward-key"><small>'+label+'</small><kbd>'+(i+1)+'</kbd></span>'
    b.onclick=()=>choose(i);cards.append(b)
   })
-  if(!chest)run.choices.forEach((id,i)=>{
-   const [title,desc]=upgrades[id],b=document.createElement('button')
-   b.innerHTML='<em aria-hidden="true">'+icon(id)+'</em><strong>'+title+'</strong><span>'+desc+'</span><small>'+(i+1)+' · Rank '+(run.ranks[id]+1)+'</small>'
-   b.onclick=()=>choose(i);cards.append(b)
-  })
+  const reduce=document.documentElement.classList.contains('ui-reduced-motion')||window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  revealing=chest&&animateChest&&!reduce
+  reveal.hidden=!revealing;cards.hidden=footer.hidden=revealing
   if(!dialog.open)dialog.showModal()
-  cards.querySelector('button')!.focus()
+  if(revealing){skip.focus();timer=setTimeout(finishReveal,780)}
+  else cards.querySelector<HTMLButtonElement>('button')?.focus()
  }
  dialog.onkeydown=e=>{
-  if(e.repeat){e.preventDefault();return}
-  if(['1','2','3'].includes(e.key)){e.preventDefault();if(Number(e.key)<=cards.children.length)choose(Number(e.key)-1)}
-  if(['ArrowRight','ArrowLeft'].includes(e.key)){
+  if(e.repeat)return
+  if(revealing&&['Escape','Enter',' ','1','2','3'].includes(e.key)){e.preventDefault();finishReveal();return}
+  if(['1','2','3'].includes(e.key)){e.preventDefault();choose(Number(e.key)-1)}
+  if(['ArrowRight','ArrowLeft','ArrowUp','ArrowDown'].includes(e.key)){
    e.preventDefault()
-   const i=Array.from(cards.children).findIndex(b=>b===document.activeElement)
-   const n=cards.children.length
-   if(n)(cards.children[(i+(e.key==='ArrowRight'?1:n-1))%n] as HTMLButtonElement).focus()
+   const i=Array.from(cards.children).findIndex(b=>b===document.activeElement),n=cards.children.length
+   if(n&&!revealing)(cards.children[(i+(['ArrowRight','ArrowDown'].includes(e.key)?1:n-1))%n] as HTMLButtonElement).focus()
   }
  }
  let previous=''
- return {dispose(){toast.remove();dialog.remove();prompt.remove();build.remove()},update(){
+ return {dispose(){if(timer!==undefined)clearTimeout(timer);toast.remove();dialog.remove();prompt.remove();build.remove()},update(){
   prompt.hidden=c.magic.nearby<0||c.paused||c.defeated
   prompt.disabled=c.magic.available===0
   if(prompt.dataset.full!==String(prompt.disabled)){prompt.dataset.full=String(prompt.disabled);prompt.innerHTML=icon('chest')+(prompt.disabled?'All abilities collected':'<kbd>B</kbd> Open chest · Free')}
   const key=[...c.magic.owned,...c.magic.forged,c.swordDamage,c.shieldDamage,run.ranks.power,run.ranks.haste,run.ranks.shield].join(',')
   if(count!==c.magic.owned.size||key!==signature){
    signature=key
+   discovered?.remember([...c.magic.owned].filter(id=>!c.magic.borrowed.has(id)))
    count=c.magic.owned.size;build.hidden=practice&&!document.querySelector('#app.campaign-ui')&&!count&&!c.magic.forged.size
    build.innerHTML='<summary>Abilities · '+(count+2)+(c.magic.forged.size?' · Runes '+c.magic.forged.size:'')+'</summary>'+
     '<p class="ability-row">'+icon('power')+'<span>Bastion Blade <small>Auto / F · Rank '+(run.ranks.power+1)+'</small></span><b>'+c.swordDamage+' dmg</b></p>'+
@@ -114,6 +124,6 @@ export function levelMenu(c:Combat,clear:()=>void,resume:()=>void,open:()=>void,
    mastery.textContent=practice?'Practice · '+run.earned+' XP earned · Not saved':
     'Ironclad Lv '+run.masteryLevel+' · '+run.mastery+' lifetime XP (permanent)'+(save.failed?'  ·  Save unavailable':'')
   }
-  if(c.paused&&!dialog.open)show()
+  if(c.paused&&!dialog.open&&!document.querySelector('#run-results[open]'))show()
  }}
 }

@@ -4,12 +4,13 @@ import {waveQuota,WAVE_BREAK,type Round} from './round'
 import {upgrades} from './progression'
 import {ids} from './relics'
 import {recipes} from './runes'
+import {validRunResult,type RunResult} from './run-result'
 
 export function snapshot(c:Combat,e:Exploration,r:Round,p:{x:number,z:number},crystals:Set<number>,boss?:{hp:number,phase:number,maxHp?:number}){
  const {level,xp,coins,earned,ranks,choices,drops}=c.run
  const {owned,opened,offers,forged}=c.magic
  const {hp,kills,dealt,elapsed,cooldown,guard,style,path}=c
- return {boss:boss?{hp:Math.max(1,boss.hp),phase:boss.phase,maxHp:boss.maxHp}:null,phase:r.phase,ticks:r.ticks,waveDefeated:r.defeated,breakTicks:r.breakTicks,x:p.x,z:p.z,crystals:[...crystals],
+ return {coinsEarned:c.run.coinsEarned,masteryEarned:c.run.masteryEarned,boss:boss?{hp:Math.max(1,boss.hp),phase:boss.phase,maxHp:boss.maxHp}:null,phase:r.phase,ticks:r.ticks,waveDefeated:r.defeated,breakTicks:r.breakTicks,x:p.x,z:p.z,crystals:[...crystals],
   combat:{hp,kills,dealt,elapsed,cooldown,guard,style,path},
   run:{level,xp,coins,earned,ranks,choices,drops},
   owned:[...owned],opened:[...opened],offers,forged:[...forged],
@@ -21,7 +22,7 @@ const coord=(n:number)=>Number.isFinite(n)&&Math.abs(n)<=300
 function valid(s:Save){
  const a=s.run,b=s.combat
  const range={first:[0,17999],sentinel:[18000,18000],rest:[18000,18719],second:[18000,35999],gate:[36000,36000],beast:[36000,36000],exit:[36000,36000]}[s.phase]
- return (!s.boss||(count(s.boss.hp)&&s.boss.hp>0&&s.boss.hp<=3000&&(s.boss.maxHp===undefined||(count(s.boss.maxHp)&&s.boss.maxHp>=s.boss.hp&&s.boss.maxHp<=3000))&&[1,2,3].includes(s.boss.phase)))&&
+ return [s.coinsEarned,s.masteryEarned].every(v=>v===undefined||v===null||count(v))&&(!s.boss||(count(s.boss.hp)&&s.boss.hp>0&&s.boss.hp<=3000&&(s.boss.maxHp===undefined||(count(s.boss.maxHp)&&s.boss.maxHp>=s.boss.hp&&s.boss.maxHp<=3000))&&[1,2,3].includes(s.boss.phase)))&&
  Object.keys(a).length===7&&Object.keys(b).length===8&&Object.keys(a.ranks).length===Object.keys(upgrades).length&&
  range&&(s.waveDefeated===undefined||(count(s.waveDefeated)&&s.waveDefeated<waveQuota(Math.min(40,Math.floor(s.ticks/900)+1))))&&(s.breakTicks===undefined||(count(s.breakTicks)&&s.breakTicks<=WAVE_BREAK))&&count(s.ticks)&&s.ticks>=range[0]!&&s.ticks<=range[1]!&&coord(s.x)&&coord(s.z)&&
  [a.level,a.xp,a.coins,a.earned,b.guard,b.kills,b.dealt].every(count)&&a.level>=1&&
@@ -37,7 +38,7 @@ function valid(s:Save){
 }
 export function restore(s:Save,c:Combat,e:Exploration,r:Round){
  r.phase=s.phase;r.ticks=r.fighting?Math.floor(s.ticks/900)*900:s.ticks;r.defeated=s.waveDefeated??0;r.breakTicks=s.breakTicks??0
- Object.assign(c.run,s.run);Object.assign(c,s.combat)
+ Object.assign(c.run,s.run);c.run.coinsEarned=s.coinsEarned??null;c.run.masteryEarned=s.masteryEarned??null;Object.assign(c,s.combat)
  c.magic.owned=new Set(s.owned);c.magic.opened=new Set(s.opened);c.magic.offers=s.offers
  s.forged.forEach(k=>c.magic.forged.add(k))
  s.used.forEach(k=>e.used.add(k));s.secrets.forEach(k=>e.secretsFound.add(k))
@@ -49,18 +50,19 @@ export function journal(storage:()=>Pick<Storage,'getItem'|'setItem'>){
   try{
    const raw=storage().getItem(key)
    if(raw){
-    const data=JSON.parse(raw) as {version:number,mastery:number,cleared:boolean,active:Save|null}
+    const data=JSON.parse(raw) as {version:number,mastery:number,cleared:boolean,active:Save|null,lastResult?:RunResult|null}
     if(data.version!==2||!count(data.mastery)||typeof data.cleared!=='boolean')throw Error()
     try{if(data.active!==null&&!valid(data.active))throw Error()}catch{failed=true;data.active=null}
+    if(data.lastResult&&!validRunResult(data.lastResult))data.lastResult=null
     return data
    }
   }catch{failed=true}
-  return {version:2,mastery:0,cleared:false,active:null}
+  return {version:2,mastery:0,cleared:false,active:null,lastResult:null as RunResult|null}
  }
  const profile=read()
  return {profile,get failed(){return failed},
-  write(mastery:number,active:Save|null,clear=false){
-   profile.mastery=Math.max(profile.mastery,mastery);profile.active=structuredClone(active);profile.cleared ||= clear
+  write(mastery:number,active:Save|null,clear=false,result?:RunResult){
+   profile.mastery=Math.max(profile.mastery,mastery);profile.active=structuredClone(active);profile.cleared ||= clear;if(result)profile.lastResult=structuredClone(result)
    try{storage().setItem(key,JSON.stringify(profile));failed=false}catch{failed=true}
   }}
 }

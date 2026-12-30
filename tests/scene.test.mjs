@@ -261,12 +261,16 @@ test('HUD sandbox selects real campaign waves and bosses without touching campai
   const g=createMovementScene(engine,false,false,true)
   assert.ok(g.devWave(7));assert.equal(g.round.wave,7);assert.equal(g.round.phase,'first')
   assert.equal(g.round.total,10);assert.ok(g.swarmActive);assert.ok(g.mapState().position)
+  assert.ok(g.devReward('upgrade'));assert.equal(g.combat.run.level,3);g.combat.choose(0)
+  assert.ok(g.devReward('chest'));assert.ok(g.combat.magic.offers.length>0);g.combat.choose(0)
   assert.ok(g.devWave(40));assert.equal(g.round.phase,'second');assert.equal(g.round.completed,39)
   assert.equal(g.devWave(41),false)
   assert.ok(g.devBoss('sentinel'));assert.equal(g.boss.kind,'sentinel');assert.equal(g.round.completed,20)
   assert.ok(g.devBoss('beast'));assert.equal(g.boss.kind,'beast');assert.equal(g.round.completed,40);assert.ok(g.mapState().arena)
   g.skipCinematic();g.combat.run.mastery=100;g.checkpoint(true)
-  assert.equal(g.saves.profile.mastery,100);assert.equal(reads,0);assert.equal(writes,0)
+  assert.equal(g.saves.profile.mastery,100);assert.ok(g.devResult('clear'));assert.equal(g.result.waves,40);assert.equal(g.result.outcome,'clear')
+  assert.ok(g.devWave(1));assert.equal(g.result,undefined);assert.ok(g.devResult('defeat'));assert.equal(g.result.waves,0);assert.equal(g.result.outcome,'defeat')
+  assert.equal(reads,0);assert.equal(writes,0)
   g.scene.dispose()
  }finally{
   if(previous)Object.defineProperty(globalThis,'localStorage',previous);else delete globalThis.localStorage
