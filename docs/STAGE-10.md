@@ -21,3 +21,10 @@ Targeted validation: typecheck and four boss tests passed, including finite tran
 - Next: player reviews the separate Boss Workshop preview, reports visual/timing issues, and explicitly approves Stage 10 before the AI Memory migration. No Stage 11.
 
 Private review deployment succeeded: https://ashwrought-boss-workshop-hs.cutemerit1024.chatgpt.site/?test=bosses#bosses . Deployment is not evidence of rendering quality.
+
+## Review feedback and revision 2
+User approved the working core, not the visual execution: substantially improve both boss models, animation impact and weight, open sanctuary detail and brightness, zoom out the main boss camera, and add actual in-game cutscenes. Do not begin Stage 11 or the Mind Bank until revised bosses are approved.
+- Cinematic director now uses authored eased camera paths for Sentinel emergence, gate rise, Beast arrival, and exit gate reveal. Movement and combat are suspended during each short shot; gate and emergence timelines continue. Skip button / Escape; honours reduced motion. Normal movement and legacy stage 9 mode remain unchanged.
+- Main view frames the player and nearby boss together, with wider Beast framing and extended far plane; close view stays closer. Added contact shadow, impact-synchronised rings and pooled fragments, and boss shadow casters.
+- Rechecked existing animation candidates: [ai-3d-animator-skill](https://github.com/matinsizen/ai-3d-animator-skill) (reference for key poses and anticipation, not an installed runtime); [glTF-Validator](https://github.com/KhronosGroup/glTF-Validator) (future rigged asset validation). Native procedural articulation remains compatible; a second rendering engine or unapproved add-ons would not improve authored creature motions by themselves.
+- Targeted boss suite 5/5 PASS after camera/cinematic work. Art, full regression, and deployment pending.

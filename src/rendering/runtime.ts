@@ -205,7 +205,8 @@ export class GameRuntime {
     for(;n<this.numbers.length;n++)this.numbers[n]!.hidden=true;
   }
   private readonly view = (event: KeyboardEvent): void => {
-    if(this.content.combat.paused||this.workshop?.active||this.exploration?.active)return;
+    if(event.code==='Escape'&&this.content.cinematic.active){this.content.skipCinematic();this.input.clear();this.focusGame();return}
+    if(this.content.cinematic.active||this.content.combat.paused||this.workshop?.active||this.exploration?.active)return;
     if(this.lab&&event.code!=='KeyC')return;
     if(event.code==='KeyR' &&this.content.combat.defeated&&!event.repeat&&!event.ctrlKey&&!event.metaKey&&!event.altKey){this.exploreMap();return;}
     if(event.target===this.selector)return;

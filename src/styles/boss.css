@@ -4,3 +4,13 @@
 #boss-health{position:absolute;top:1.1rem;left:50%;transform:translateX(-50%);width:min(42vw,36rem);z-index:4;text-shadow:0 2px 4px #000;color:#fbe5bd;pointer-events:none;text-align:center}#boss-health div{display:flex;justify-content:space-between;gap:.6rem;align-items:end}#boss-health strong{font:1.2rem Georgia,serif}#boss-health span{font-size:.8rem}#boss-health progress{display:block;width:100%;height:1.05rem;accent-color:#b34d37;border:2px solid #c6a978;background:#1b191c;margin:.3rem 0}#boss-health small{font-size:.75rem;color:#f5dfaf}
 .boss-trial #ability-build{top:auto;bottom:14rem;right:1rem;max-height:20vh} .boss-trial .combat-actions .ability-link,.boss-trial .combat-actions .open-lab,.boss-trial #start-run,.boss-trial #codex-link{display:none}
 #demo-complete{position:absolute;inset:0;z-index:10;background:#101a20ed;color:#f9e1a9;display:grid;place-content:center;text-align:center}#demo-complete h2{font:3rem Georgia,serif;margin:0}#demo-complete button{background:#273b31;color:#ffe4ae;border:1px solid #b79a66;padding:1rem;cursor:pointer}
+
+/* Camera shots use actual in-game geometry; the workshop is restored afterwards. */
+#boss-cinema{position:absolute;inset:0;z-index:11;pointer-events:none;color:#fff4d9;font-family:Georgia,serif}
+#boss-cinema[hidden]{display:none}
+#boss-cinema .cinema-top{position:absolute;inset:0 0 auto;height:9vh;background:linear-gradient(#101416eb,#101416b8)}
+#boss-cinema .cinema-bottom{position:absolute;inset:auto 0 0;min-height:16vh;padding:1rem 6vw 1.2rem;background:linear-gradient(transparent,#101416f5 55%);display:flex;justify-content:end;align-items:center;flex-direction:column;text-shadow:0 2px 5px #000}
+#boss-cinema h2{font-weight:400;font-size:clamp(1.5rem,3.4vw,3rem);margin:.15rem 0 .55rem;letter-spacing:.04em}
+#boss-cinema small{color:#e6cb99;letter-spacing:.12em;text-transform:uppercase;font:600 .72rem system-ui}
+#boss-cinema button{pointer-events:auto;font:inherit;font-size:.82rem;color:#fff0cc;background:#18231ddd;border:1px solid #bba77d;padding:.45rem .9rem;cursor:pointer}
+.boss-cinematic #boss-workshop,.boss-cinematic #boss-health,.boss-cinematic #ability-build,.boss-cinematic #combat-numbers{visibility:hidden}

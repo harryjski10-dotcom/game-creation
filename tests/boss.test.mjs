@@ -48,18 +48,30 @@ test('boss workshop gate traversal preserves relics, runs actual abilities, heal
   const g=createMovementScene(engine,false,true),c=g.combat,m=()=>g.movement
   const idle={x:0,z:0,jump:false,dash:false,sprint:false}
   const tick=(n)=>{for(let i=0;i<n;i++)g.update(1/60,idle)}
-  g.startMini(500);assert.ok(g.boss);tick(240);assert.ok(g.swarmCount<=2)
-  c.magic.owned.add('universal.fireball');c.hp=0;g.visitBossGate(1000,300);assert.equal(c.hp,300);g.unlockBossGate();tick(120)
+  g.startMini(500);assert.ok(g.boss);assert.equal(g.cinematic.kind,'sentinel');const frozen={...m().position};for(let i=0;i<60;i++)g.update(1/60,{...idle,z:1,attack:true});assert.deepEqual(m().position,frozen);assert.equal(c.hp,300);assert.ok(g.cinematic.sample.blend>.9);g.render(1,1/60);tick(180);assert.equal(g.cinematic.active,false);assert.ok(g.swarmCount<=2)
+  c.magic.owned.add('universal.fireball');c.hp=0;g.visitBossGate(1000,300);assert.equal(c.hp,300);g.unlockBossGate();assert.equal(g.cinematic.kind,'threshold');tick(150);assert.equal(g.cinematic.active,false)
   assert.equal(g.gates.stage,'open');m().position={x:0,y:0,z:north+.1};m().previous={x:0,y:0,z:north-.1}
   // Movement updates previous itself; cross naturally from just south.
   m().position.z=north-.2;for(let i=0;i<40&&!g.gates.inside;i++)g.update(1/60,{...idle,z:1})
-  assert.equal(g.gates.stage,'arena');assert.equal(g.boss.kind,'beast');assert.equal(c.hp,300);assert.ok(c.magic.owned.has('universal.fireball'));assert.equal(g.swarmCount,0)
+  assert.equal(g.gates.stage,'arena');assert.equal(g.boss.kind,'beast');assert.equal(g.cinematic.kind,'beast');assert.equal(c.hp,300);assert.ok(c.magic.owned.has('universal.fireball'));assert.equal(g.swarmCount,0)
   c.invincible=true;g.boss.ai=false;tick(240)
   m().position={x:0,y:0,z:-2};const hp=g.boss.hp;tick(180);assert.ok(g.boss.hp<hp,'ability/sword damage reaches boss')
   c.hp=200;const crystal=crystalSites[0];m().position={...crystal,y:0};tick(10);assert.equal(c.hp,225);tick(10);assert.equal(c.hp,225)
   for(let i=0;i<3;i++){g.boss.damage(1e6);tick(240)}
-  assert.ok(g.boss.finished);tick(120);assert.equal(g.gates.stage,'exit')
+  assert.ok(g.boss.finished);assert.equal(g.cinematic.kind,'victory');tick(150);assert.equal(g.cinematic.active,false);assert.equal(g.gates.stage,'exit')
   m().position={x:0,y:0,z:exitZ-.2};for(let i=0;i<40&&g.gates.stage!=='complete';i++)g.update(1/60,{...idle,z:1})
   assert.equal(g.gates.stage,'complete');g.render(1,1/60);g.scene.dispose()
  }finally{engine.dispose()}
+})
+
+test('cinematics are deterministic, ease camera, support skipping and reduced motion',async()=>{
+ const {BossCinematic}=await host.ssrLoadModule('/src/gameplay/boss-cinematic.ts')
+ const d=new BossCinematic()
+ for(const kind of ['sentinel','threshold','beast','victory']){
+  d.start(kind,{x:400,y:0,z:3});assert.equal(d.sample.blend,0)
+  d.step(.5);assert.ok(d.sample.blend>.99);assert.ok(d.sample.position.x>350)
+  d.step(10);assert.equal(d.active,false);assert.equal(d.sample,undefined)
+  d.start(kind,{x:0,y:0,z:0},true);assert.equal(d.active,false)
+  d.start(kind,{x:0,y:0,z:0});d.stop();assert.equal(d.active,false)
+ }
 })
