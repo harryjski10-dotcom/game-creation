@@ -77,3 +77,13 @@ body #level-up .reward-choice .reward-copy{grid-column:2}
 body #level-up .reward-choice .reward-key{grid-column:3}
 #run-results .result-heading{display:block}
 #run-results .result-heading small{letter-spacing:.03em}
+.settings-sheet .setting-volume{display:grid;grid-template-columns:1fr minmax(80px,42%) 3.2em;align-items:center}
+.setting-volume input{width:100%;accent-color:#c4a777}
+.setting-volume output{font-variant-numeric:tabular-nums;text-align:right}
+#visual-workshop{position:absolute;z-index:10;left:12px;top:12px;display:grid;gap:7px;width:235px;max-width:42vw;padding:12px;background:#111821eb;border:1px solid #b09564;color:#f4e4c3;box-shadow:0 3px 18px #0008;font:12px var(--ash-sans)}
+#visual-workshop h2{font:600 19px var(--ash-serif);margin:0 0 4px}
+#visual-workshop label{display:grid;grid-template-columns:62px 1fr;align-items:center;gap:5px}
+#visual-workshop :is(select,button){background:#252c35;color:#f4e4c3;border:1px solid #9b8255;padding:6px;font:inherit;min-width:0;cursor:pointer}
+#visual-workshop output{color:#e6c38d;font-variant-numeric:tabular-nums;line-height:1.45}
+#visual-workshop small{line-height:1.4;color:#bec6c5}
+.visual-trial :is(#rank,#vitals,.notice,#ability-build,#start-run,#explore,#purse,#shieldquake,.metrics,#graphics,.graphics-select){visibility:hidden}

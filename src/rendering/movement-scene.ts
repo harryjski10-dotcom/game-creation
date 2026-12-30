@@ -25,10 +25,14 @@ import { createIronclad } from './ironclad';
 import '@babylonjs/core/Rendering/depthRendererSceneComponent';
 import '@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent';
 import { ShadowGenerator } from '@babylonjs/core/Lights/Shadows/shadowGenerator';
-import { grove, radius, inland, randomStream } from '../gameplay/eldergrove';
+import { grove, radius, inland, randomStream, waterDepth, wadingSpeed,channel as channelForFixture,trail,bridges } from '../gameplay/eldergrove';
 import { woodland } from './woodland';
-import { skyProbe } from './surfaces';
+import { skyProbe,configureSurfaces } from './surfaces';
+import {graphicsProfiles} from './graphics';
+import {cameraZoom,cameraPitch,thirdPersonOffset,safeCamera,cameraRelative} from './camera-motion';
+import '@babylonjs/core/Rendering/outlineRenderer';
 import { createAtmosphere } from './atmosphere';
+import {livingEnvironment} from './living';
 import type { Mode } from './graphics';
 import {Swarm} from '../gameplay/swarm';
 import {createSwarmView} from './swarm-view';
@@ -68,10 +72,10 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
   ambient.intensity=.60;ambient.diffuse=new Color3(.83,.91,1);ambient.groundColor=new Color3(.21,.23,.26);
   const sun=new DirectionalLight('sun',new Vector3(-.55,-1,.45),scene);
   sun.position.set(15,26,-13);sun.intensity=.92;sun.diffuse=Color3.FromHexString('#FFE0AC');
-  const shadow=new ShadowGenerator(512,sun);
+  const shadow=new ShadowGenerator(1024,sun);
   shadow.usePoissonSampling=true;
   shadow.bias=.002;shadow.normalBias=.045;
-  const world=grove(), forest=woodland(scene,world), atmosphere=createAtmosphere(scene,world);
+  const world=grove(), forest=woodland(scene,world), atmosphere=createAtmosphere(scene,world),living=livingEnvironment(scene);
   scene.fogMode=Scene.FOGMODE_LINEAR;
   scene.fogStart=27;scene.fogEnd=54;
   scene.fogColor=new Color3(.28,.36,.39);
@@ -79,7 +83,8 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
   forest.refresh(SPAWN.x,SPAWN.z);
   const rig=createIronclad(scene);
   const player=rig.root;
-  for(const mesh of player.getChildMeshes())shadow.addShadowCaster(mesh);
+  for(const mesh of player.getChildMeshes()){shadow.addShadowCaster(mesh);mesh.renderOutline=['breastplate','sallet','pauldron','cuisses','greave','heater face','blade','swept plume'].includes(mesh.name);mesh.outlineWidth=.018;mesh.outlineColor=new Color3(.10,.11,.13)}
+  let visualMode:Mode='Retro';const landscapeCasters=new Set<import('@babylonjs/core/Meshes/mesh').Mesh>();let shadowRefresh=1,shadowX=Infinity,shadowZ=Infinity;
   const nearby:Box[]=[];
   const valley=new Movement(HEAVY,nearby,radius,lab?(x,z)=>Math.max(world.floor(x,z),bank(x,z)):world.floor);
   const obstacles=lab?drawCourse(scene):[];
@@ -178,23 +183,35 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
   const cameraModes:CameraMode[]=['Normal','Close','Tactical']
   let cameraMode:CameraMode='Normal'
   let back=15.8,height=13.9,heading=0;
-  let yaw=0;
-  // Preserve the elevated main angle. Close view trails the rendered facing,
-  // leaving movement and gate directions in their original world coordinates.
+  let yaw=0,orbitHeading=0,orbitPitch=.23,orbitManual=false,zoomFactor=1,instant=true
   const placeCamera=(gateScale:number,dt=0,snap=false)=>{
     const close=cameraMode==='Close',wide=cameraMode==='Tactical'
-    const desiredBack=(close?11.2:wide?29:15.8)*gateScale
-    const desiredHeight=(close?8.45:wide?39:13.9)*gateScale
-    const desiredHeading=close?yaw:0
-    const f=snap||reducedFX?1:1-Math.exp(-12*Math.max(0,Math.min(dt,.1)))
+    const desiredBack=(wide?26:15.8)*gateScale*zoomFactor
+    const desiredHeight=(wide?32:13.9)*gateScale*zoomFactor
+    const desiredHeading=close?(orbitManual?orbitHeading:yaw):0
+    const f=snap||instant||reducedFX?1:1-Math.exp(-12*Math.max(0,Math.min(dt,.1)))
+    instant=false
     back+=(desiredBack-back)*f;height+=(desiredHeight-height)*f
     heading+=Math.atan2(Math.sin(desiredHeading-heading),Math.cos(desiredHeading-heading))*f
-    camera.position.copyFrom(follow).addInPlaceFromFloats(-Math.sin(heading)*back,height,-Math.cos(heading)*back)
-    camera.setTarget(follow)
+    if(close){
+      // True shoulder-level chase/orbit: look ahead through the world rather than down at it.
+      const p=movement.position,shift=.55,anchor={x:p.x+offset()+Math.cos(heading)*shift,y:p.y+1.48,z:p.z-Math.sin(heading)*shift}
+      const o=thirdPersonOffset(heading,orbitPitch,6.5*zoomFactor*Math.min(1.24,gateScale))
+      const wanted={x:anchor.x+o.x,y:anchor.y+o.y,z:anchor.z+o.z}
+      const boxes=gates.inside?[]:world.props.filter(o=>Math.abs(o.x-p.x)<15&&Math.abs(o.z-p.z)<15)
+      const actual=safeCamera(anchor,wanted,boxes,gates.inside?()=>0:(x,z)=>world.floor(x,z))
+      camera.position.set(actual.x,actual.y,actual.z)
+      // Pitch controls horizon/ground aim as well as boom angle.
+      const look=4.2
+      camera.setTarget(new Vector3(anchor.x+Math.sin(heading)*look,anchor.y-Math.tan(orbitPitch)*look,anchor.z+Math.cos(heading)*look))
+    }else{
+      camera.position.copyFrom(follow).addInPlaceFromFloats(-Math.sin(heading)*back,height,-Math.cos(heading)*back)
+      camera.setTarget(follow)
+    }
   };
   const snap=()=>{
     follow.set(movement.position.x+offset(),movement.position.y+.8,movement.position.z);
-    yaw=combatYaw=movement.facing;
+    yaw=combatYaw=movement.facing;orbitHeading=yaw;orbitManual=false;instant=true;
     placeCamera(1,0,true);
   };
   let station:keyof typeof stations='Wall lane'
@@ -272,6 +289,14 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
   if(lab)goTo(station);else snap();
   return {
     campaign,suspend,checkpoint,saves,get round(){return round},get result(){return lastResult},
+    visualFixture(name:string){
+      if(!sandbox)return false
+      const fixtures:Record<string,[number,number]>={bank:[0,-9],chapel:[0,19],meadow:[-41,35],lodge:[0,-108],river:[18,channelForFixture(18)]}
+      const point=fixtures[name];if(!point)return false
+      round=undefined;lastResult=undefined;resetRun();gates.reset();relocate(valley,point[1])
+      valley.position={x:point[0],y:world.floor(point[0],point[1]),z:point[1]};valley.previous={...valley.position}
+      collisionX=Infinity;refreshColliders();snap();forest.refresh(point[0],point[1],true);return true
+    },
     devReward(kind:'upgrade'|'chest'){
       if(!sandbox||!round||combat.paused||combat.defeated||cinematic.active)return false
       if(kind==='chest'){
@@ -370,7 +395,19 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
       collisionX=Infinity;refreshColliders();snap();startSwarm(30,true)
     },
     get worldOffset(){return offset();},
-    setVisualMode(mode:Mode,reduced=false){reducedFX=reduced;if(reduced)cinematic.stop();atmosphere.configure(mode,reduced);effects.configure(reduced);},
+    setVisualMode(mode:Mode,reduced=false){
+      visualMode=mode;shadowRefresh=1;reducedFX=reduced;if(reduced)cinematic.stop();
+      const p=graphicsProfiles[mode];sun.intensity=p.sun;ambient.intensity=p.ambient
+      ambient.groundColor=new Color3(mode==='Realistic'?.15:.24,mode==='Realistic'?.18:.25,.25)
+      sun.diffuse=mode==='Realistic'?new Color3(1,.88,.72):new Color3(1,.92,.80)
+      shadow.usePoissonSampling=mode!=='Realistic';shadow.usePercentageCloserFiltering=mode==='Realistic'
+      if(shadow.getShadowMap()?.getSize().width!==p.shadowSize)shadow.getShadowMap()?.resize(p.shadowSize)
+      for(const mesh of player.getChildMeshes())mesh.outlineWidth=p.outline*.15
+      configureSurfaces(scene,mode);forest.configure(mode,reduced);atmosphere.configure(mode,reduced);effects.configure(reduced);
+    },
+    get graphicsMode(){return visualMode},
+    get waterDepth(){return gates.inside?0:waterDepth(world.floor,movement.position.x,movement.position.z)},
+    get surface(){return gates.inside?'stone':waterDepth(world.floor,movement.position.x,movement.position.z)>.04?'water':world.floor(movement.position.x,movement.position.z)>8||bridges.some(b=>Math.abs(movement.position.x-b)<2.6&&Math.abs(movement.position.z-channelForFixture(b))<4)?'stone':trail(movement.position.x,movement.position.z)<1.6?'soil':'grass'},
     fullHorde(){ if(bossTrial)return; // Explicit review control: relocate to the existing open combat clearing.
       if(gates.inside||gates.stage!=='sealed')return;
       relocate(valley,-62);
@@ -381,6 +418,7 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
     get swarmDrawn(){return swarmView?.drawn??0;},
     get swarmCount(){return swarm?.actors.length??0;},get swarmActive(){return !!swarm;},
     get focusNeeded(){
+      if(cameraMode==='Tactical'&&!cinematic.active)return true;
       if(!swarm||swarm.actors.length<20)return false;
       const {x,z}=movement.position;let near=0;
       for(const a of swarm.actors)if(Math.hypot(a.motion.x-x,a.motion.z-z)<3.6&&++near>=5)return true;
@@ -398,8 +436,14 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
       }
     },
     get cameraMode(){return cameraMode},
-    setCameraMode(mode:CameraMode){if(cameraModes.includes(mode))cameraMode=mode},
-    toggleView(){cameraMode=cameraModes[(cameraModes.indexOf(cameraMode)+1)%cameraModes.length]!;},
+    setCameraMode(mode:CameraMode){if(cameraModes.includes(mode)&&mode!==cameraMode){cameraMode=mode;orbitHeading=yaw;orbitManual=false;instant=true}},
+    toggleView(){this.setCameraMode(cameraModes[(cameraModes.indexOf(cameraMode)+1)%cameraModes.length]!)},
+    orbitCamera(dx:number,dy:number){if(cameraMode!=='Close'||cinematic.active)return;orbitHeading=(orbitManual?orbitHeading:yaw)+dx*.005;orbitManual=true;orbitPitch=cameraPitch(orbitPitch+dy*.004);instant=true},
+    zoomCamera(delta:number){zoomFactor=cameraZoom(zoomFactor*Math.exp(delta*.001));instant=true},
+    cameraInput(input:Intent):Intent{return cameraMode==='Close'&&orbitManual?{...input,...cameraRelative(input.x,input.z,orbitHeading)}:input},
+    get cameraZoom(){return zoomFactor},
+    resetCameraOrbit(){orbitManual=false;orbitPitch=.23;zoomFactor=1;instant=true},
+
     update(dt:number,input:Intent){
       if(lab){
         if(input.reset){cameraMode='Normal';goTo(station)}
@@ -423,7 +467,7 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
       if(gates.stage==='complete')return;
       const magic=combat.magic
       const intent=boss&&boss.stun>0?{...input,x:0,z:0,jump:false,dash:false,roll:false,slide:false,sprint:false}:input
-      movement.update(dt,intent,1+.08*combat.run.ranks.speed+(magic.owned.has('universal.swift')?.15:0),magic.owned.has('universal.feather')?1.2:1);
+      movement.update(dt,intent,(1+.08*combat.run.ranks.speed+(magic.owned.has('universal.swift')?.15:0))*(gates.inside?1:wadingSpeed(waterDepth(world.floor,movement.position.x,movement.position.z))),magic.owned.has('universal.feather')?1.2:1);
       const pos=movement.position;
       if(gates.inside){
         const distance=Math.hypot(pos.x,pos.z);
@@ -508,13 +552,13 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
       const zoom=1+.29*Math.min(1,Math.max(0,(18-gateDistance)/10));
       const bossScale=b?(wideView?1.12:closeView?1.23:b.kind==='beast'?2.05+Math.min(.3,span*.009):1.55):1;
       placeCamera(bossScale*zoom*(lab?1+Math.min(.12,Math.hypot(movement.velocity.x,movement.velocity.z)*.007):1),dt);
-      camera.maxZ=wideView?175:gates.inside?160:105;
+      camera.maxZ=wideView?175:gates.inside?160:closeView?140:110;
       const shot=cinematic.sample;
-      camera.fov=shot?.blend ? .88+(shot.fov-.88)*shot.blend : .88
-      if(shot){camera.position.copyFrom(Vector3.Lerp(camera.position,Vector3.FromArray([shot.position.x,shot.position.y,shot.position.z]),shot.blend));camera.setTarget(Vector3.Lerp(follow,new Vector3(shot.target.x,shot.target.y,shot.target.z),shot.blend))}
+      const baseFov=closeView?1.12:.88;camera.fov=shot?.blend ? baseFov+(shot.fov-baseFov)*shot.blend : baseFov
+      if(shot){camera.position.copyFrom(Vector3.Lerp(camera.position,Vector3.FromArray([shot.position.x,shot.position.y,shot.position.z]),shot.blend));camera.setTarget(Vector3.Lerp(camera.getTarget(),new Vector3(shot.target.x,shot.target.y,shot.target.z),shot.blend))}
       drawGates(gates,boss?.phase??1,crystals,reducedFX,boss?.time??0)
       if(wideView){scene.fogStart=66;scene.fogEnd=112}
-      else {scene.fogStart=27;scene.fogEnd=54}
+      else {scene.fogStart=closeView?34:31;scene.fogEnd=closeView?78:64}
       if(gates.inside){
         // Keep the combatants in front of the haze as the director pulls out.
         const depth=Math.max(0,camera.position.y-12)
@@ -538,7 +582,13 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
         mesh.visibility+=(target-mesh.visibility)*blend;
         if(mesh.visibility>.995)mesh.visibility=1;
       }
-      if(!gates.inside)forest.animate(dt,combat.magic.opened,reducedFX);
+      // Bounded nearby shadow casters only, in addition to the characters.
+      shadowRefresh+=dt;if(shadowRefresh>.3||Math.hypot(p.x-shadowX,p.z-shadowZ)>3){shadowRefresh=0;shadowX=p.x;shadowZ=p.z;
+      const nextCasters=new Set([...forest.treeMeshes].filter(([o,m])=>m.isEnabled()&&m.visibility>.8&&Math.hypot(o.x-p.x,o.z-p.z)<18).sort((a,b)=>Math.hypot(a[0].x-p.x,a[0].z-p.z)-Math.hypot(b[0].x-p.x,b[0].z-p.z)).slice(0,graphicsProfiles[visualMode].shadowCasters).map(([,m])=>m))
+      for(const m of landscapeCasters)if(!nextCasters.has(m)){shadow.removeShadowCaster(m);landscapeCasters.delete(m)}
+      for(const m of nextCasters)if(!landscapeCasters.has(m)){shadow.addShadowCaster(m);landscapeCasters.add(m)}}
+      if(!gates.inside)forest.animate(dt,combat.magic.opened,reducedFX,p.x,p.z);
+      living.render(p,gates.inside?0:waterDepth(world.floor,p.x,p.z),Math.hypot(movement.velocity.x,movement.velocity.z),dt,reducedFX,gates.inside);
       if(swarm)swarmView?.render(swarm,alpha,dt,p.x,p.z);
       atmosphere.render(p.x,p.z,dt,swarm?.actors.length??fixtureCrowd,gates.inside);
       drawMagic(combat.magic,combat.elapsed,!lab&&(!gates.inside||bossTrial||!!round),p,reducedFX,offset())

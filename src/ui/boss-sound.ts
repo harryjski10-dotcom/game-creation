@@ -3,7 +3,7 @@ import type {BossCinematic,ShotKind} from '../gameplay/boss-cinematic'
 // Original non-musical Foley. Each tuple drives a downward resonance and
 // filtered grit. The simulation clock triggers cues even on a slow renderer.
 type Cue=[at:number,hz:number,length:number,grit:number]
-const cues:Record<ShotKind,Cue[]>={
+export const cinematicCues:Record<ShotKind,Cue[]>={
  sentinel:[[.08,74,.94,340],[.54,181,.27,2300],[.96,128,.52,1370],[1.62,92,.64,680],[2.64,66,.71,410]],
  threshold:[[0,82,.86,510],[.49,194,.21,2350],[.83,123,.66,860],[1.49,106,.32,1820],[1.8,77,.44,520]],
  beast:[[.15,61,.91,215],[1,113,.58,1270],[1.65,166,.36,1730],[2.14,89,1.21,380]],
@@ -40,7 +40,7 @@ export function bossSound(){
   if(!bus){
    kind=d.kind;bus=ctx.createGain();bus.gain.value=.17;bus.connect(ctx.destination)
   }
-  for(const [at,hz,len,grit] of cues[d.kind]){
+  for(const [at,hz,len,grit] of cinematicCues[d.kind]){
    if(at<=previous||at>d.elapsed||d.elapsed-at>.25)continue
    const t=ctx.currentTime,end=t+len
    const body=ctx.createOscillator(),air=ctx.createBufferSource(),filter=ctx.createBiquadFilter()

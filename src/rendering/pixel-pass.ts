@@ -30,21 +30,21 @@ void main(){
   float edgeShade=smoothstep(.34,.74,length((vUV-.5)*vec2(1.,.85)));
   color*=1.0-edgeShade*.065;
   color=floor(clamp(color,0.0,1.0)*levels+.5)/levels;
-  gl_FragColor=vec4(mix(color,vec3(.042,.055,.105),ink*.23),1.0);
+  gl_FragColor=vec4(mix(color,vec3(.042,.055,.105),ink*.16),1.0);
 }`;
 
 export function pixelPass(camera: Camera) {
   const pass = new PostProcess('Forged colour', 'ashPixel', ['pixel','levels'], null, 1,
     camera, Texture.NEAREST_SAMPLINGMODE);
-  let mode:Mode='Classic';
+  let mode:Mode='Retro';
   pass.onApply=effect=>{
     effect.setFloat2('pixel',1/pass.width,1/pass.height);
-    effect.setFloat('levels',mode==='Retro'?12:48);
+    effect.setFloat('levels',56);
   };
   return (next:Mode)=>{
     if(next===mode)return;
-    if(next==='Smooth')camera.detachPostProcess(pass);
-    else if(mode==='Smooth')camera.attachPostProcess(pass);
+    if(next!=='Retro'&&mode==='Retro')camera.detachPostProcess(pass);
+    else if(next==='Retro'&&mode!=='Retro')camera.attachPostProcess(pass);
     mode=next;
   };
 }

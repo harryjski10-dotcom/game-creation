@@ -1,5 +1,5 @@
 # ASHWROUGHT — Audio & Music Design
-Status: proposed design only; no implementation authorization. Preserve Phase 10 and existing roadmap. Audio belongs to the authorized polish phase (Phase 13 in master specification); later realm content follows expansion roadmap.
+Status: Phase 13 Eldergrove audio authorised; see [implementation and asset register](Art-Direction-Overhaul.md). This document retains the full proposed six-realm register and later expansion plans. No future realm audio implemented.
 
 ## Context and constraints
 Recovered master specification, Character-Design.md, Enemy-Design.md and Boss-Design.md. Story context: Ashen Seal, six fragments, corrupted Worldheart, Ashen Echoes, final prison, legendary guardian. Full Story-Lore and Round-Map files were not independently retrieved; reconcile before implementation. Preserve existing Eldergrove audio if approved. Browser-based TypeScript/Babylon.js, serious pixel-textured dark fantasy, no voice acting requirement. All names, tempos, budgets and cues below are proposals, not existing recordings.

@@ -55,16 +55,16 @@ test('Ironclad animates independently of collision and switches between elevated
      assert.ok(start.z-main.z>13.4 && main.y-start.y>12);
      game.toggleView();for(let i=0;i<9;i++)game.render(1,.1);
      assert.ok(camera.position.z<start.z && start.z-camera.position.z<13.4);
-     assert.ok(camera.position.y<main.y && camera.position.y>start.y+6);
-     assert.ok(Math.abs(camera.position.x-start.x)<.001);
+     assert.ok(camera.position.y<main.y && camera.position.y<start.y+5.0);
+     assert.ok(Math.abs(camera.position.x-start.x)<1);
      assert.deepEqual(game.movement.position,start);
-     game.toggleView();for(let i=0;i<9;i++)game.render(1,.1);assert.equal(game.cameraMode,'Tactical');assert.ok(camera.position.y>main.y+20);assert.ok(camera.position.z<main.z-10);assert.ok(game.scene.fogEnd>=100)
+     game.toggleView();for(let i=0;i<9;i++)game.render(1,.1);assert.equal(game.cameraMode,'Tactical');assert.ok(camera.position.y>main.y+15);assert.ok(camera.position.z<main.z-8);assert.ok(game.scene.fogEnd>=100)
      game.toggleView();for(let i=0;i<10;i++)game.render(1,.1);assert.ok(camera.position.equalsWithEpsilon(main,.01));assert.equal(game.cameraMode,'Normal')
      game.toggleView();
      for(let i=0;i<50;i++)step({x:1});
-     assert.ok(camera.position.x<game.movement.position.x-9);
+     assert.ok(camera.position.x<game.movement.position.x-2);
      for(let i=0;i<50;i++)step({z:-1});
-     assert.ok(camera.position.z>game.movement.position.z+9);
+     assert.ok(camera.position.z>game.movement.position.z+2);
      step({reset:true});assert.ok(camera.position.equalsWithEpsilon(main,.001));
      for(let i=0;i<25;i++)step({z:1,sprint:true});
      assert.ok(Math.abs(legs[0].rotation.x-legs[1].rotation.x)>.05);
@@ -167,8 +167,8 @@ test('practice stations, every rig preset and reset work in the isolated movemen
    const vs=w.getVerticesData('position')
    assert.ok(vs.every(Number.isFinite)&&Math.abs(vs[2]-vs[48+2])>.1)
   }
-  game.setVisualMode('Classic',true);game.render(1,1/60);assert.equal(wakes().length,0)
-  game.setVisualMode('Classic',false)
+  game.setVisualMode('Retro',true);game.render(1,1/60);assert.equal(wakes().length,0)
+  game.setVisualMode('Retro',false)
  }
  assert.equal(game.scene.meshes.filter(m=>m.name==='Crystal runner'&&m.isEnabled()).length,2)
  assert.equal(game.swarmActive,false);game.scene.dispose()

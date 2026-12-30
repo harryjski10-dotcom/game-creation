@@ -1,3 +1,4 @@
+import type {Mode} from './graphics'
 import type { Scene } from '@babylonjs/core/scene';
 import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
@@ -35,12 +36,14 @@ export function river(scene:Scene){
     varying vec2 riverXZ;
     varying vec3 waterPoint;
     uniform float clock;
+    uniform float retro;
+    uniform float detail;
     uniform vec3 eye;
     uniform vec3 haze;
     uniform vec2 fogRange;
     void main(){
       // Deliberate world-space texels and intersecting wavelets, not sliding blue stripes.
-      vec2 p=floor(riverXZ*13.+.5)/13.;
+      vec2 p=mix(riverXZ,floor(riverXZ*19.+.5)/19.,retro);
       float t=clock*.8;
       float a=p.x*2.6+p.y*5.3-t;
       float b=p.x*4.7-p.y*3.5+t*.77;
@@ -55,9 +58,9 @@ export function river(scene:Scene){
       vec3 water=mix(vec3(.039,.116,.155),vec3(.073,.199,.174),shallow);
       float sky=smoothstep(-.14,.88,refl.y);
       vec3 reflection=mix(vec3(.08,.16,.14),vec3(.31,.43,.48),sky);
-      float glint=pow(max(0.,dot(reflect(-normalize(vec3(.48,1.,-.38)),normal),viewDir)),58.);
+      float glint=pow(max(0.,dot(reflect(-normalize(vec3(.48,1.,-.38)),normal),viewDir)),mix(38.,90.,detail));
       water=mix(water,reflection,fresnel)+glint*vec3(.25,.20,.10);
-      water+=vec3(.013,.026,.027)*floor(1.+ripple*.60);
+      water+=vec3(.013,.026,.027)*mix(1.+ripple*.60,floor(1.+ripple*.60),retro);
       float crest=smoothstep(1.04,1.27,ripple)*smoothstep(.30,.62,sin(p.x*4.1+p.y*2.8-t));
       water+=crest*vec3(.054,.079,.081);
       float edge=smoothstep(3.45,3.9,abs(p.y)+ripple*.17)*(1.-smoothstep(4.28,4.65,abs(p.y)));
@@ -69,15 +72,16 @@ export function river(scene:Scene){
       gl_FragColor=vec4(mix(water,haze,fog),1.);
     }`;
   const mat=new ShaderMaterial('Blackwater reflected sky',scene,{vertexSource,fragmentSource},{
-    attributes:['position','uv'],uniforms:['worldViewProjection','clock','eye','haze','fogRange']
+    attributes:['position','uv'],uniforms:['worldViewProjection','clock','retro','detail','eye','haze','fogRange']
   });
   surface.material=mat;surface.isPickable=false;
-  let t=0;const fogRange=new Vector2();
+  let t=0,reduced=false;mat.setFloat('retro',1);mat.setFloat('detail',0);const fogRange=new Vector2();
   scene.onBeforeRenderObservable.add(()=>{
-    t+=Math.min(.08,scene.getEngine().getDeltaTime()/1000);
+    if(!reduced)t+=Math.min(.08,scene.getEngine().getDeltaTime()/1000);
     mat.setFloat('clock',t);
     if(scene.activeCamera)mat.setVector3('eye',scene.activeCamera.globalPosition);
     mat.setColor3('haze',scene.fogColor);
     mat.setVector2('fogRange',fogRange.set(scene.fogStart,scene.fogEnd));
   });
+  return {configure(mode:Mode,reduce:boolean){reduced=reduce;mat.setFloat('retro',mode==='Retro'?1:0);mat.setFloat('detail',mode==='Realistic'?1:0)}}
 }

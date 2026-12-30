@@ -124,6 +124,7 @@ export function createIronclad(scene:Scene) {
     oval(leg,'mail',black,0,-.22,0,.18,.56,.196);
     shell(leg,'cuisses',iron,0,0,0,[[-.39,.085,.094],[-.31,.099,.107],[-.1,.111,.131],[0,.102,.115]]);
     shell(leg,'tasset',edge,0,0,.035,[[-.184,.123,.145],[-.148,.127,.149],[.012,.103,.137]]);
+    for(const dy of [-.06,-.115,-.17])oval(leg,'tasset rivet',brass,s*.065,dy,.155,.028,.028,.017);
     const knee=joint('knee',leg,0,-.424);
     oval(knee,'joint',black,0,0,0,.188,.19,.19);
     oval(knee,'poleyn',edge,0,0,.081,.205,.184,.142);
@@ -137,6 +138,7 @@ export function createIronclad(scene:Scene) {
     shell(arm,'rerebrace',iron,0,0,0,[[-.29,.087,.091],[-.11,.105,.112],[0,.088,.101]]);
     shell(arm,'pauldron',iron,0,0,0,[[-.091,.159,.181],[-.025,.182,.205],[.062,.174,.197],[.118,.144,.172],[.162,.082,.126],[.17,0,0]],12);
     shell(arm,'mantle',trim,0,0,0,[[-.17,.15,.165],[-.105,.173,.197],[-.072,.171,.2]],12)
+    for(let j=0;j<3;j++)oval(arm,'pauldron stud',trim,s*(.115+.017*j),.022+j*.04,.123-.012*j,.025,.025,.025);
     shell(arm,'gilded lip',brass,0,0,0,[[.045,.182,.207],[.064,.18,.205],[.077,.169,.194]],12)
     oval(arm,'rivet',brass,s*.174,0,0,.04,.065,.067)
     for(const y of [-.105,-.049])shell(arm,'rim',edge,0,y,0,[[0,.168,.199],[.021,.17,.201],[.035,.157,.185]]);
@@ -241,7 +243,7 @@ export function createIronclad(scene:Scene) {
       if(reset){time=phase=gait=pace=run=dodge=air=land=0;ground=true;}
       const speed=Math.hypot(m.velocity.x,m.velocity.z);
       time+=dt;
-      const blend=1-Math.exp(-19*dt);
+      const blend=1-Math.exp(-15*dt);
       if(!ground && m.grounded)land=1;
       ground=m.grounded;
       land=Math.max(0,land-dt*5);
@@ -266,7 +268,7 @@ export function createIronclad(scene:Scene) {
       body.rotation.y=.075*stride*Math.sin(gait*2*Math.PI);
       head.rotation.x=-body.rotation.x*.62;
       plume.rotation.x=-.13*run+.04*Math.sin(time*6);
-      plume.rotation.y=.09*Math.sin(time*4)+.18*air;
+      plume.rotation.y=.09*Math.sin(time*4)+.18*air+.045*Math.sin(gait*2*Math.PI)*stride;
       for(const {leg,knee,ankle,arm,elbow,s} of limbs){
         const step=gaitStep(gait+(s===1?.5:0),sprint)
         const pose=legPose(hips.position.y-.075-step.lift*stride,step.z*stride)

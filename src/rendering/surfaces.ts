@@ -6,6 +6,7 @@ import {RawCubeTexture} from '@babylonjs/core/Materials/Textures/rawCubeTexture'
 import {Texture} from '@babylonjs/core/Materials/Textures/texture'
 import '@babylonjs/core/Materials/Textures/baseTexture.polynomial'
 import {SphericalPolynomial} from '@babylonjs/core/Maths/sphericalPolynomial'
+import type {Mode} from './graphics'
 import {Color3} from '@babylonjs/core/Maths/math.color'
 
 export const surfaceTiles={steel:0,bark:1,cloth:2,organic:3,stone:4,leaf:5,clay:6,brass:7} as const
@@ -76,16 +77,53 @@ export function surfacePixels(){
  }
  return {albedo,orm,normal,width,height:tileSize}
 }
-const maps=new WeakMap<Scene,{albedo:RawTexture,orm:RawTexture,normal:RawTexture}>()
-function atlas(scene:Scene){
- const cached=maps.get(scene);if(cached)return cached
- const p=surfacePixels()
- const make=(data:Uint8Array,gamma:boolean,name:string)=>{
-  const t=RawTexture.CreateRGBATexture(data,p.width,p.height,scene,false,false,Texture.NEAREST_SAMPLINGMODE)
-  t.gammaSpace=gamma;t.name=name;return t
+// Original native-resolution material detail. Keep the same UV tile layout and
+// add coherent microrelief within each tile, avoiding cross-tile filtering.
+export function detailedSurfacePixels(scale=4){
+ const base=surfacePixels(),w=base.width*scale,h=base.height*scale
+ const output={albedo:new Uint8Array(w*h*4),orm:new Uint8Array(w*h*4),normal:new Uint8Array(w*h*4),width:w,height:h}
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+  const tile=Math.floor(x/(32*scale)),u=x/scale-tile*32,v=y/scale,i=Math.floor(u),j=Math.floor(v),a=u-i,b=v-j
+  const x0=tile*32+i,x1=tile*32+Math.min(31,i+1),y1=Math.min(31,j+1)
+  const uv=(map:Uint8Array,ch:number)=>((1-a)*map[(j*base.width+x0)*4+ch]!+a*map[(j*base.width+x1)*4+ch]!)*(1-b)+((1-a)*map[(y1*base.width+x0)*4+ch]!+a*map[(y1*base.width+x1)*4+ch]!)*b
+  const k=(y*w+x)*4,grain=Math.sin(u*4.3+Math.sin(v*.9))*Math.sin(v*6.1+u*.16),fine=tile===1?.055:tile===4?.043:.024
+  for(let c=0;c<3;c++){
+   output.albedo[k+c]=Math.max(0,Math.min(255,Math.round(uv(base.albedo,c)+255*fine*grain)))
+   output.orm[k+c]=Math.max(0,Math.min(255,Math.round(uv(base.orm,c)+(c===1?grain*5:0))))
+   output.normal[k+c]=Math.max(0,Math.min(255,Math.round(uv(base.normal,c)+(c===0?grain*5:c===1?Math.cos(v*6.1)*3:0))))
+  }
+  output.albedo[k+3]=output.orm[k+3]=output.normal[k+3]=255
  }
- const result={albedo:make(p.albedo,true,'Crafted pixel albedo'),orm:make(p.orm,false,'Pixel occlusion roughness metallic'),normal:make(p.normal,false,'Pixel normal relief')}
- result.normal.level=.45;maps.set(scene,result);return result
+ return output
+}
+type Atlas={albedo:RawTexture,orm:RawTexture,normal:RawTexture}
+const maps=new WeakMap<Scene,{base?:Atlas,detail?:Atlas,mode:Mode,materials:Map<PBRMaterial,boolean>}>()
+function registry(scene:Scene){
+ let r=maps.get(scene)
+ if(!r){r={mode:'Retro',materials:new Map()};maps.set(scene,r)}
+ return r
+}
+function atlas(scene:Scene,detail=false){
+ const r=registry(scene),key=detail?'detail':'base';if(r[key])return r[key]!
+ const p=detail?detailedSurfacePixels():surfacePixels()
+ const make=(data:Uint8Array,gamma:boolean,name:string)=>{
+  const t=RawTexture.CreateRGBATexture(data,p.width,p.height,scene,true,false,Texture.TRILINEAR_SAMPLINGMODE)
+  t.gammaSpace=gamma;t.name=name;t.anisotropicFilteringLevel=4;return t
+ }
+ const result={albedo:make(p.albedo,true,'Eldergrove '+key+' albedo'),orm:make(p.orm,false,'Eldergrove '+key+' ORM'),normal:make(p.normal,false,'Eldergrove '+key+' relief')}
+ result.normal.level=detail?.82:.35;r[key]=result;return result
+}
+function applySurface(m:PBRMaterial,detail:boolean,mode:Mode,scene:Scene){
+ const t=atlas(scene,mode==='Realistic')
+ m.albedoTexture=t.albedo;m.metallicTexture=t.orm
+ m.bumpTexture=detail&&mode!=='Retro'&&scene.getEngine().getCaps().standardDerivatives?t.normal:null
+ m.directIntensity=mode==='Realistic'?1.48:1.32;m.environmentIntensity=mode==='Realistic'?.94:.78;m.specularIntensity=mode==='Realistic'?.90:.55
+}
+export function configureSurfaces(scene:Scene,mode:Mode){
+ const r=registry(scene);r.mode=mode
+ const base=atlas(scene)
+ for(const t of Object.values(base))t.updateSamplingMode(mode==='Retro'?Texture.NEAREST_SAMPLINGMODE:Texture.TRILINEAR_SAMPLINGMODE)
+ for(const [m,detail] of r.materials)applySurface(m,detail,mode,scene)
 }
 // Small original sky-light probe. Standard mipmaps are a cheap roughness approximation;
 // no external HDRI, capture, realtime reflection pass or GPU readback.
@@ -114,12 +152,11 @@ export function skyProbe(scene:Scene){
  scene.environmentTexture=cube
 }
 export function craftedSurface(scene:Scene,name:string,normalDetail:boolean,oneSided:boolean){
- const textures=atlas(scene),m=new PBRMaterial(name,scene)
- m.albedoTexture=textures.albedo;m.metallicTexture=textures.orm
- if(normalDetail&&scene.getEngine().getCaps().standardDerivatives)m.bumpTexture=textures.normal
+ const m=new PBRMaterial(name,scene),r=registry(scene)
  m.metallic=1;m.roughness=1;m.useRoughnessFromMetallicTextureAlpha=false;m.useRoughnessFromMetallicTextureGreen=true
  m.useMetallnessFromMetallicTextureBlue=true;m.useAmbientOcclusionFromMetallicTextureRed=true
- m.directIntensity=1.42;m.environmentIntensity=.78;m.specularIntensity=.72
+ r.materials.set(m,normalDetail);m.onDisposeObservable.add(()=>r.materials.delete(m))
+ applySurface(m,normalDetail,r.mode,scene)
  m.backFaceCulling=oneSided;m.twoSidedLighting=!oneSided
  return m
 }

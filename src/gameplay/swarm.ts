@@ -55,7 +55,7 @@ export class Swarm {
  free(x:number,z:number,r:number,fromY?:number){
   if(!this.land(x,z))return false
   const y=this.floor(x,z)
-  if(!Number.isFinite(y)||y<-.35||(fromY!==undefined&&Math.abs(y-fromY)>.75))return false
+  if(!Number.isFinite(y)||y<-1.25||(fromY!==undefined&&Math.abs(y-fromY)>.75))return false
   for(const b of this.solids.get(key(x,z))??[]){
    if(y>=b.bottom+b.height-.025||y+1.4<=b.bottom)continue
    const dx=x-clamp(x,b.x-b.width/2,b.x+b.width/2),dz=z-clamp(z,b.z-b.depth/2,b.z+b.depth/2)

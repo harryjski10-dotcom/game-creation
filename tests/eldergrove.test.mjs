@@ -9,13 +9,12 @@ test('same seed reproduces terrain and props, alternate seed changes terrain',()
  assert.deepEqual(world.props,copy.props);
  assert.notDeepEqual(world.heights,grove(55).heights);
 });
-test('all crossings support a heavy sprint and the river blocks travel elsewhere',()=>{
+test('bridges and riverbed support a heavy sprint',()=>{
  for(const x of [...bridges,18]){
   const m=new Movement(HEAVY,world.props,radius,world.floor);
   m.position.x=x;m.position.z=channel(x)-10;
   for(let i=0;i<175;i++)m.update(1/60,{x:0,z:1,sprint:true,jump:false,dash:false});
-  if(x===18)assert.ok(m.position.z<channel(x)-3.9);
-  else {assert.ok(m.position.z>channel(x)+8);assert.equal(m.position.y,world.floor(x,m.position.z));}
+  assert.ok(m.position.z>channel(x)+8);assert.equal(m.position.y,world.floor(x,m.position.z));
  }
 });
 test('flood fill from spawn reaches every landmark approach with player clearance',()=>{
@@ -56,7 +55,7 @@ test('planned landmark counts and mountain relief',()=>{
    assert.ok(Math.abs(h-world.ground(x,z+1))<.521);
  }
 });
-test('no gaps through the new mountain rim and all water segments covered',()=>{
+test('no gaps through the mountain rim or invisible water wall',()=>{
  for(let i=0;i<720;i++){
    const a=i*Math.PI/360;
    const edge=world.props.some(o=>o.style==='cliff' &&
@@ -64,9 +63,10 @@ test('no gaps through the new mountain rim and all water segments covered',()=>{
      o.x*Math.cos(a)+o.z*Math.sin(a)>0);
    assert.ok(edge);
  }
+ assert.ok(!world.props.some(o=>o.style==='water'));
  for(let x=-149.5;x<150;x++){
    if(bridges.some(b=>Math.abs(x-b)<=2.5))continue;
-   assert.ok(world.props.some(o=>o.style==='water'&&o.x===x&&Math.abs(o.z-channel(x))<o.depth/2));
+   assert.ok(world.floor(x,channel(x))<-.35);
  }
 });
 test('secret sites have named arrivals, a chest and space off the beaten path',()=>{

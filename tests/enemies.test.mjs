@@ -105,10 +105,10 @@ test('dense material LOD preserves geometry and restores PBR with hysteresis',()
  }finally{scene.dispose();engine.dispose()}
 })
 test('atmospheric effects cap density and honour retro and reduced motion',()=>{
- const calm=atmosphereBudget('Classic',0,false),dense=atmosphereBudget('Classic',200,false)
+ const calm=atmosphereBudget('Smooth',0,false),dense=atmosphereBudget('Smooth',200,false)
  assert.ok(calm.motes+2*calm.glows+calm.shafts<=40)
  assert.ok(dense.motes<calm.motes&&dense.glows<calm.glows&&dense.shafts===0)
- for(const mode of ['Retro','Classic','Smooth']){
+ for(const mode of ['Retro','Smooth','Realistic']){
   const reduced=atmosphereBudget(mode,0,true)
   assert.equal(reduced.motes,0);assert.equal(reduced.shafts,0)
  }

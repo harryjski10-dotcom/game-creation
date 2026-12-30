@@ -4,14 +4,15 @@ import {VertexData} from '@babylonjs/core/Meshes/mesh.vertexData'
 import {ShaderMaterial} from '@babylonjs/core/Materials/shaderMaterial'
 import {Vector3} from '@babylonjs/core/Maths/math.vector'
 import {Constants} from '@babylonjs/core/Engines/constants'
+import {channel} from '../gameplay/eldergrove'
 import type {grove} from '../gameplay/eldergrove'
 import type {Mode} from './graphics'
 
 export function atmosphereBudget(mode:Mode,crowd:number,reduced:boolean){
  const dense=crowd>=80
- return {motes:reduced||mode==='Retro'?0:dense?8:24,glows:dense?4:7,shafts:reduced||mode==='Retro'||dense?0:2}
+ return {motes:reduced?0:dense?8:mode==='Retro'?12:mode==='Realistic'?30:22,glows:dense?4:7,shafts:reduced||dense?0:mode==='Realistic'?3:mode==='Smooth'?2:1}
 }
-const capacity=40
+const capacity=60
 // Small, depth-tested world-space additive quads. No fullscreen volumetric or
 // bloom pass; no extra render targets and never a light per enemy.
 export function createAtmosphere(scene:Scene,world:ReturnType<typeof grove>){
@@ -45,7 +46,7 @@ export function createAtmosphere(scene:Scene,world:ReturnType<typeof grove>){
  })
  material.backFaceCulling=false;material.disableDepthWrite=true;material.alphaMode=Constants.ALPHA_ADD
  mesh.material=material
- let count=0,mode:Mode='Classic',reduced=false,time=0,lastX=Infinity,lastZ=Infinity
+ let count=0,mode:Mode='Retro',reduced=false,time=0,lastX=Infinity,lastZ=Infinity
  let sources:typeof world.props=[],trees:typeof world.props=[]
  const pos=Vector3.Zero(),right=Vector3.Zero(),up=Vector3.Zero(),view=Vector3.Zero()
  const temp=Vector3.Zero(),top=Vector3.Zero(),bottom=Vector3.Zero(),half=Vector3.Zero()
@@ -101,6 +102,14 @@ export function createAtmosphere(scene:Scene,world:ReturnType<typeof grove>){
     if(d>14||d<1.6)continue
     pos.set(u,world.floor(u,w)+.48+hash(cx,cz,3)*2.9+.14*Math.sin(time*.8+cx+cz),w)
     billboard(.042+hash(cx,cz,4)*.040,dust,.40*(1-d/15));made++
+   }
+   if(!reduced&&crowd<80&&mode!=='Retro'&&Math.abs(z-channel(x))<20){
+    for(let i=0;i<(mode==='Realistic'?3:2);i++){
+     const u=x+(i-1)*9+Math.sin(time*.19+i)*3,w=channel(u)+Math.sin(time*.15+i)*2
+     pos.set(u,Math.max(-.05,world.floor(u,w)+.55),w)
+     const a=right.scale(4.2),b=up.scale(.67)
+     quad(pos.subtract(a).subtractInPlace(b),pos.add(a).subtractInPlace(b),pos.add(a).addInPlace(b),pos.subtract(a).addInPlace(b),[.50,.62,.58],.084)
+    }
    }
    for(const o of trees.slice(0,budget.shafts)){
     // Canopy shaft approximation aligned with the world sun, blending into the fog.

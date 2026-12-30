@@ -1,3 +1,4 @@
+import {realmAudio} from '../ui/realm-audio'
 import {showEnemyMarker} from '../ui/hud-state'
 import {uiPreferences,applyUiPreferences} from '../ui/ui-preferences'
 import {campaignMenu} from '../ui/campaign'
@@ -22,6 +23,8 @@ type Hooks = { status: (message: string) => void; error: (message: string) => vo
 
 export class GameRuntime {
   private readonly campaign?:ReturnType<typeof campaignMenu>
+  private readonly visualTrial=new URLSearchParams(location.search).get('test')==='visual';
+  private visualPanel?:HTMLElement;private captureRequested=false;private visualFrames:number[]=[];private lastVisualLabel=0;
   private readonly hudTrial=new URLSearchParams(location.search).get('test')==='hud'
   private readonly bossTrial=location.hash==='#bosses'||new URLSearchParams(location.search).get('test')==='bosses'
   private readonly bosses?:ReturnType<typeof bossMenu>
@@ -35,6 +38,7 @@ export class GameRuntime {
   private removeMenu?:()=>void;
   private readonly engine: Engine;
   private readonly content: ReturnType<typeof createMovementScene>;
+  private readonly audio:ReturnType<typeof realmAudio>;
   private readonly clock = new FixedStepClock();
   private readonly lifecycle = new RuntimeLifecycle();
   private readonly hooks: Hooks;
@@ -67,15 +71,16 @@ export class GameRuntime {
   private readonly numbers:HTMLSpanElement[]=[];
   private readonly tags:HTMLDivElement[]=[];
   private readonly projectPoint=Vector3.Zero();
+  private orbitPointer:number|null=null;private orbitX=0;private orbitY=0
 
 
   constructor(canvas: HTMLCanvasElement, hooks: Hooks) {
     this.hooks = hooks;
     if (!Engine.isSupported()) throw new Error('WebGL is unavailable on this browser or device.');
-    const engine = new Engine(canvas, false, { preserveDrawingBuffer: false, stencil: true });
+    const engine = new Engine(canvas, true, { preserveDrawingBuffer: this.visualTrial, stencil: true });
     this.engine = engine;
     try {
-      this.content = createMovementScene(engine,this.lab,this.bossTrial,this.hudTrial);
+      this.content = createMovementScene(engine,this.lab,this.bossTrial,this.hudTrial||this.visualTrial);
       const query=new URLSearchParams(location.search),name=query.get('kit')??'Ironclad';
       if(!this.lab&&(this.practice||this.chests||['combat','progression'].includes(query.get('test')??''))&&Object.prototype.hasOwnProperty.call(presets,name)){
         const kit=kitFor(name as Preset);
@@ -91,6 +96,8 @@ export class GameRuntime {
       throw error;
     }
     this.content.setCameraMode(this.prefs.values.camera);
+    this.audio=realmAudio(this.content,()=>this.prefs.values);
+    window.addEventListener('pointerdown',this.audio.interaction);window.addEventListener('keydown',this.audio.interaction);window.addEventListener('click',this.audio.interaction);
     this.input = new KeyboardInput();
     const resume=()=>{this.input.clear();this.clock.reset();this.lastFrame=null;this.focusGame()}
     this.levels=levelMenu(this.content.combat,()=>this.input.clear(),resume,this.chestAction,this.practice||this.explorationTrial||this.bossTrial||this.chests||this.lab||new URLSearchParams(location.search).has('test'))
@@ -105,6 +112,7 @@ export class GameRuntime {
     this.app?.classList.toggle('boss-trial',this.bossTrial)
     this.app?.classList.toggle('lab',this.lab);
     if(this.lab)this.removeMenu=movementMenu(this.content,canvas);
+
     for(let i=0;i<16;i++){
       const span=document.createElement('span');span.className='combat-number';span.hidden=true;
       this.numberLayer?.append(span);this.numbers.push(span);
@@ -119,14 +127,18 @@ export class GameRuntime {
     this.explore?.addEventListener('click',this.exploreMap);
     this.shield?.addEventListener('click',this.activateShield);
     canvas.addEventListener('pointerdown',this.pressAttack);
+    canvas.addEventListener('pointermove',this.rotateCamera);
+    canvas.addEventListener('contextmenu',this.contextMenu);
+    canvas.addEventListener('wheel',this.zoomCamera,{passive:false});
     window.addEventListener('pointerup',this.releaseAttack);
     window.addEventListener('pointercancel',this.releaseAttack);
 
     if (this.selector) {
       try { this.selector.value = modeFrom(localStorage.getItem(preferenceKey)); }
-      catch { this.selector.value = 'Classic'; }
+      catch { this.selector.value = 'Retro'; }
       this.selector.addEventListener('change', this.changeGraphics);
     }
+    if(this.visualTrial)this.createVisualPanel();
     window.addEventListener('keydown', this.view);
     window.addEventListener('resize', this.resize);
     this.reduced.addEventListener('change',this.resize);
@@ -140,6 +152,7 @@ export class GameRuntime {
     const dt = this.lastFrame === null ? 0 : (now - this.lastFrame) / 1000;
     this.lastFrame = now;
     try {
+      this.audio.update(dt,!!this.campaign?.preview,!!this.campaign?.paused||this.content.combat.paused||!!this.workshop?.active||!!this.exploration?.active);
       if(this.campaign?.preview){
         this.content.render(1,Math.min(dt,.05),0,this.campaign.turn)
         return
@@ -149,8 +162,9 @@ export class GameRuntime {
       if(this.campaign?.paused)return;
       if(this.workshop?.active||this.exploration?.active)return;
       if(this.content.combat.paused){this.levels.update();return;}
-      const { alpha } = this.clock.advance(dt, (step) => this.content.update(step, this.input.sample()));
+      const { alpha } = this.clock.advance(dt, (step) => this.content.update(step, this.content.cameraInput(this.input.sample())));
       this.content.render(alpha, dt);
+      if(this.visualTrial)this.visualFrame(dt);
       this.campaign?.update()
       const m=this.content.movement;
       const stage=this.content.gates.stage;
@@ -180,6 +194,33 @@ export class GameRuntime {
     }
   };
 
+  private createVisualPanel(){
+    const panel=document.createElement('aside');panel.id='visual-workshop'
+    panel.innerHTML='<h2>Visual comparison</h2><label>Area <select data-fixture><option value="bank">South Bank</option><option value="chapel">Chapel</option><option value="meadow">Stag Meadow</option><option value="lodge">Lodge</option><option value="river">River</option></select></label><label>Graphics <select data-graphics><option>Retro</option><option>Smooth</option><option>Realistic</option></select></label><label>Camera <select data-camera><option value="Normal">Tactical near</option><option value="Close">Third-person</option><option value="Tactical">Tactical wide</option></select></label><button data-reset>Reset framing</button><button data-horde>200-enemy stress test</button><button data-capture>Save screenshot</button><output data-metrics>Measuring…</output><small>WASD · C switch · right drag orbit · wheel zoom</small>'
+    this.visualPanel=panel;this.app?.append(panel);this.app?.classList.add('visual-trial')
+    const box=panel.querySelector<HTMLSelectElement>('[data-fixture]')!,graphics=panel.querySelector<HTMLSelectElement>('[data-graphics]')!,camera=panel.querySelector<HTMLSelectElement>('[data-camera]')!
+    const reset=()=>{this.content.visualFixture(box.value);this.content.resetCameraOrbit();this.content.setCameraMode(camera.value as 'Normal'|'Close'|'Tactical');this.content.combat.invincible=true;this.visualFrames=[];this.focusGame()}
+    box.onchange=reset;graphics.value=this.selector?.value??'Retro'
+    // The normal graphics engine config is reused. No duplicate map or renderer.
+    graphics.onchange=()=>{if(this.selector)this.selector.value=graphics.value;this.resize();this.visualFrames=[];this.focusGame()}
+    camera.value='Normal';camera.onchange=()=>{this.content.setCameraMode(camera.value as 'Normal'|'Close'|'Tactical');this.visualFrames=[];this.focusGame()}
+    panel.querySelector<HTMLButtonElement>('[data-reset]')!.onclick=reset
+    panel.querySelector<HTMLButtonElement>('[data-horde]')!.onclick=()=>{this.content.fullHorde();this.content.combat.invincible=true;this.visualFrames=[];this.focusGame()}
+    panel.querySelector<HTMLButtonElement>('[data-capture]')!.onclick=()=>{this.captureRequested=true;this.focusGame()}
+    reset()
+  }
+  private visualFrame(dt:number){
+    if(dt>0&&dt<1){this.visualFrames.push(dt*1000);if(this.visualFrames.length>90)this.visualFrames.shift()}
+    const now=performance.now();if(now-this.lastVisualLabel>500&&this.visualFrames.length){
+      this.lastVisualLabel=now;const sorted=this.visualFrames.slice().sort((a,b)=>a-b),mid=sorted[Math.floor(sorted.length*.5)]!,p95=sorted[Math.floor(sorted.length*.95)]!
+      const output=this.visualPanel?.querySelector<HTMLOutputElement>('[data-metrics]');if(output)output.value=Math.round(1000/mid)+' fps median · '+p95.toFixed(1)+' ms p95 · '+this.content.swarmCount+' enemies'
+    }
+    if(this.captureRequested){
+      this.captureRequested=false;const canvas=this.engine.getRenderingCanvas();if(!canvas)return
+      const name='ashwrought-'+this.content.graphicsMode.toLowerCase()+'-'+this.content.cameraMode.toLowerCase()+'.png'
+      canvas.toBlob(blob=>{if(!blob)return;const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)},'image/png')
+    }
+  }
   private readonly chestAction=()=>{
     this.content.openChest();this.levels.update()
   }
@@ -187,8 +228,18 @@ export class GameRuntime {
   private readonly begin=()=>{this.input.clear();if(this.campaign){this.campaign.open();return}if(this.content.swarmActive&&!this.content.combat.defeated)this.content.toggleSwarm();else this.content.startRun(this.chests||this.practice);this.focusGame();};
   private readonly exploreMap=()=>{this.input.clear();this.content.update(1/60,{x:0,z:0,sprint:false,jump:false,dash:false,reset:true});this.focusGame();};
   private readonly activateShield=()=>{this.input.triggerAbility();this.focusGame();};
-  private readonly pressAttack=(event:PointerEvent)=>{if(event.button===0){this.focusGame();this.input.setAttack(true);}};
-  private readonly releaseAttack=()=>this.input.setAttack(false);
+  private readonly pressAttack=(event:PointerEvent)=>{
+    if(this.campaign?.paused||this.content.cinematic.active)return
+    if(event.button===2||event.button===0&&event.altKey){
+      event.preventDefault();this.orbitPointer=event.pointerId;this.orbitX=event.clientX;this.orbitY=event.clientY
+      ;(event.currentTarget as HTMLCanvasElement)?.setPointerCapture(event.pointerId);return
+    }
+    if(event.button===0){this.focusGame();this.input.setAttack(true);}
+  };
+  private readonly rotateCamera=(event:PointerEvent)=>{if(this.orbitPointer!==event.pointerId||this.campaign?.paused)return;this.content.orbitCamera(event.clientX-this.orbitX,event.clientY-this.orbitY);this.orbitX=event.clientX;this.orbitY=event.clientY}
+  private readonly zoomCamera=(event:WheelEvent)=>{if(this.campaign?.paused||this.content.cinematic.active)return;event.preventDefault();this.content.zoomCamera(event.deltaY)}
+  private readonly contextMenu=(event:MouseEvent)=>event.preventDefault()
+  private readonly releaseAttack=()=>{this.orbitPointer=null;this.input.setAttack(false)};
   private healthTags(alpha:number){
     const cam=this.content.scene.activeCamera,canvas=this.engine.getRenderingCanvas()
     let count=0
@@ -290,7 +341,7 @@ export class GameRuntime {
     this.content.setVisualMode(mode,reduce);
     const size = renderSize(canvas.clientWidth, canvas.clientHeight, mode);
     this.engine.setSize(size.width, size.height);
-    canvas.style.imageRendering = mode === 'Smooth' ? 'auto' : 'pixelated';
+    canvas.style.imageRendering = mode === 'Retro' ? 'pixelated' : 'auto';
   };
 
   private readonly changeGraphics = (): void => {
@@ -301,6 +352,7 @@ export class GameRuntime {
   };
 
   private readonly visibility = (): void => {
+    this.audio.visibility(document.hidden);
     if (document.hidden) {this.content.checkpoint(true);this.pause();}
     else this.start();
   };
@@ -346,11 +398,13 @@ export class GameRuntime {
     this.explore?.removeEventListener('click',this.exploreMap);
     this.shield?.removeEventListener('click',this.activateShield);
     this.engine.getRenderingCanvas()?.removeEventListener('pointerdown',this.pressAttack);
+    this.engine.getRenderingCanvas()?.removeEventListener('pointermove',this.rotateCamera);this.engine.getRenderingCanvas()?.removeEventListener('wheel',this.zoomCamera);this.engine.getRenderingCanvas()?.removeEventListener('contextmenu',this.contextMenu);
+    window.removeEventListener('pointerdown',this.audio.interaction);window.removeEventListener('keydown',this.audio.interaction);window.removeEventListener('click',this.audio.interaction);this.audio.dispose();
     window.removeEventListener('pointerup',this.releaseAttack);
     window.removeEventListener('pointercancel',this.releaseAttack);
     this.numbers.forEach(n=>n.remove());this.tags.forEach(n=>n.remove());
     this.bosses?.dispose();this.workshop?.dispose();this.exploration?.dispose();this.levels.dispose();this.removeMenu?.();this.input.dispose();
-    this.content.scene.dispose();
+    this.visualPanel?.remove();this.content.scene.dispose();
     this.engine.dispose();
   }
 }

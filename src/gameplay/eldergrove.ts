@@ -16,6 +16,11 @@ export function channel(x:number){
 export function rim(a:number){
   return 135+12*Math.exp(-120*(a-1.50)**2)+6*Math.sin(3*a+.5)+5*Math.cos(7*a)+3*Math.sin(13*a)+2*Math.cos(19*a);
 }
+export const waterLevel=-.38
+export function waterDepth(floor:(x:number,z:number)=>number,x:number,z:number){
+ return Math.abs(z-channel(x))<4.5?Math.max(0,waterLevel-floor(x,z)):0
+}
+export function wadingSpeed(depth:number){return depth>.45?.87:1}
 export const inland=(x:number,z:number)=>Math.hypot(x,z)<rim(Math.atan2(z,x));
 // Sample a network of Catmull-Rom paths once. Rasterise only near each curve.
 const roads:XY[][]=[
@@ -74,8 +79,8 @@ export function grove(seedValue=seed){
       ...sites.map(s=>Math.hypot(x-s.x,z-s.z)-(s.type==='chapel'?9:s.type==='gate'?11:2.6)));
     const n=noise.GetNoise(x*.68,z*.68);
     const spine=1-Math.abs(noise.GetNoise(x*1.16,z*.87));
-    const height=4.1+6*n+18*spine**2+1.5*noise.GetNoise(x*2,z*2);
-    const cap=Math.max(0,Math.min(d*.34,Math.max(0,trail(x,z)-1.85)*2.45));
+    const height=4.8+6*n+23*spine**2+1.5*noise.GetNoise(x*2,z*2);
+    const cap=Math.max(0,Math.min(d*.39,Math.max(0,trail(x,z)-1.85)*2.85));
     const h=Math.min(cap,Math.max(0,height));
     heights[index(x,z)]=water<4?-1.15*Math.min(1,4-water):h;
   }
@@ -98,11 +103,7 @@ export function grove(seedValue=seed){
   function add(style:string,x:number,z:number,width:number,depth:number,height:number,bottom=ground(x,z)){
     props.push({style,x,z,width,depth,height,bottom,kind:'ruin'});
   }
-  for(let x=-149.5;x<150;x++){
-    if(bridges.some(b=>Math.abs(x-b)<=2.5))continue;
-    const a=channel(x-.5),b=channel(x+.5);
-    add('water',x,(a+b)/2,1,7.28+Math.abs(a-b),35,-4);
-  }
+  // Riverbed is traversable terrain, not a continuous invisible wall.
   for(const b of bridges)for(const sign of [-1,1])add('rail',b+sign*2.34,channel(b),.38,8,.69,0);
   // An open stone circle, a hillside cache and a ruined observatory.
   for(let i=0;i<11;i++){
@@ -128,17 +129,39 @@ export function grove(seedValue=seed){
     add('pine',s*11,-15,.78,.78,6.8);
     add('rock',s*6.7,-5.25,1.6,1.7,1.55);
   }
+  // A small open-sided wayfarer shelter on an existing side route.
+  // Roof clearance stays above the player and supports jumping; the posts are the only ground obstacles.
+  const shelterX=-7.5,shelterZ=-19.5,shelterY=ground(shelterX,shelterZ)
+  add('shelter',shelterX,shelterZ,4.1,3.1,.72,shelterY+2.65)
+  for(const dx of [-1.65,1.65])for(const dz of [-1.18,1.18])
+    add('timber-post',shelterX+dx,shelterZ+dz,.36,.36,Math.max(2.4,shelterY+2.75-ground(shelterX+dx,shelterZ+dz)))
+  // Broken boundary walls and boundary stones identify the lower settlement.
+  for(const side of [-1,1])for(let i=0;i<3;i++){
+    const x=side*(5.5+i*1.6),z=-113+i*.6
+    add('low-wall',x,z,1.45,.56,.75)
+  }
   // Lodge and mill close the two southern road ends.
   add('lodge',0,-118,6,5,5);
   add('mill',-51,-112,5,5,6);
   for(const site of sites)if(!['gate','chapel'].includes(site.type))add(site.type,site.x,site.z,1.3,1,site.type==='chest'?.85:2.55);
+  const woodlandSites:{x:number,z:number}[]=[];
   for(let z=-146;z<148;z+=3.75)for(let x=-146;x<148;x+=3.75){
     const a=x+rng()*3,b=z+rng()*3;
-    if(Math.hypot(a,b+118)<8||Math.hypot(a+51,b+112)<8||Math.hypot(a,b-123)<11||Math.hypot(a,b)>rim(Math.atan2(b,a))-6||discoveries.some(c=>Math.hypot(a-c.x,b-c.z)<10)||clearings.some(c=>Math.hypot(a-c.x,b-c.z)<15)||Math.abs(b-channel(a))<6 || trail(a,b)<4 || sites.some(s=>Math.hypot(a-s.x,b-s.z)<6) || Math.hypot(a,b+12)<13)continue;
+    if(Math.hypot(a-shelterX,b-shelterZ)<4.5||Math.hypot(a,b+118)<8||Math.hypot(a+51,b+112)<8||Math.hypot(a,b-123)<11||Math.hypot(a,b)>rim(Math.atan2(b,a))-6||discoveries.some(c=>Math.hypot(a-c.x,b-c.z)<10)||clearings.some(c=>Math.hypot(a-c.x,b-c.z)<15)||Math.abs(b-channel(a))<6 || trail(a,b)<4 || sites.some(s=>Math.hypot(a-s.x,b-s.z)<6) || Math.hypot(a,b+12)<13)continue;
     const density=noise.GetNoise(a*.73+42,b*.73-23);
     if(rng()>(density>.04?.73:.055))continue;
-    if(rng()<.08||ground(a,b)>8)add('rock',a,b,2.25,2.1,1.6+rng()*4.7);
-    else add(rng()<.59?'oak':'pine',a,b,.78,.78,4.4+rng()*3.8);
+    const stone=rng(),variant=rng(),size=rng()
+    if(woodlandSites.some(p=>(p.x-a)**2+(p.z-b)**2<3.8**2))continue
+    const elevation=ground(a,b)
+    if((stone<.045&&elevation>3)||elevation>10&&stone<.54){
+      add('rock',a,b,1.55+variant*1.4,1.35+variant*1.45,.85+size*(elevation>8?3.6:1.6));
+    }else {
+      // Gradual stand height and species transition across altitude, not abrupt per-tree extremes.
+      const pine=elevation>6?variant<.70:variant<.34
+      const h=5.9+size*2.4+Math.max(0,density)*2.0+(pine?.65:0)
+      add(pine?'pine':'oak',a,b,.72+h*.025,.70+h*.025,h)
+    }
+    woodlandSites.push({x:a,z:b});
   }
   for(let i=0;i<244;i++){
     const a=i*2*Math.PI/244,r=rim(a),x=r*Math.cos(a),z=r*Math.sin(a);
