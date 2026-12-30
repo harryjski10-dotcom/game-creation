@@ -1,4 +1,5 @@
 # ASHWROUGHT / Game Creation
+- At session start read HANDOVER.md when present; verify the current branch and checkpoint. Update handover and commit after each verified increment.
 - Read ASHWROUGHT-Master-Specification.md and the numbered task for each phase. Respect approved scope and review gates.
 - Original single-player medieval fantasy roguelite, browser first; Babylon.js, TypeScript, Vite. No user-local installation, multiplayer, or backend in the vertical slice. Remote Blender authoring is approved; gameplay stays Babylon.js. See docs/CHARACTER-WORKFLOW.md.
 - Old SHIFT prototype is unrelated. Never use protected music, copied game assets, or unlicensed textures. Track original asset provenance and dependency licenses.
