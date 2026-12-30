@@ -32,7 +32,7 @@ export class EnemyMotion {
       case 'approach':{
         if(d>0)this.yaw=Math.atan2(dx,dz)
         forward=1
-        if(k==='Duskfang'){forward=.68;lateral=.73}
+        if(k==='Duskfang'){forward=d>8?.94:.68;lateral=d>8?.25:.73}
         if(k==='Hollowling')lateral=.25*Math.sin(6*this.elapsed)
         if(k==='Thornstalker'&&d<8){forward=d<5?-.8:0;lateral=.56}
         if(k==='Blightwisp'&&d<7){forward=d>5?.5:0;lateral=.85}

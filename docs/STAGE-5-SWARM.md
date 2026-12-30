@@ -1,5 +1,6 @@
 # Stage 5 — movement and swarm preview
 
+**Updated:** see [Full horde and retro presentation](HORDE-PRESENTATION.md) for current H/J controls, batching and 200-enemy verification. The following is the earlier preview checkpoint.
 Opt-in prototype, not release: press H to toggle the enemy swarm in sealed Eldergrove; C switches camera. R resets; gate progression clears the preview. Existing map, camera and player locomotion remain intact. Enemies currently use the original native V3 instanced models with pose refinements; the new Blender GLBs are offline art-review assets, not the crowd render path.
 
 | Enemy | Behaviour |

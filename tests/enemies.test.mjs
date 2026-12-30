@@ -5,7 +5,7 @@ import {NullEngine} from '@babylonjs/core/Engines/nullEngine.js'
 import {Scene} from '@babylonjs/core/scene.js'
 const host=await createServer({server:{middlewareMode:true,hmr:false},appType:'custom'})
 after(()=>host.close())
-const {enemyRig,kinds}=await host.ssrLoadModule('/src/rendering/enemies.ts')
+const {enemyRig,kinds,crowdParts}=await host.ssrLoadModule('/src/rendering/enemies.ts')
 const {EnemyMotion,profiles}=await host.ssrLoadModule('/src/gameplay/enemy-behavior.ts')
 test('seven different silhouettes use shared geometry and independent joints',()=>{
  const engine=new NullEngine(),scene=new Scene(engine),sizes=new Set()
@@ -53,4 +53,25 @@ test('boar locks direction and stops on obstruction with extended recovery',()=>
  assert.equal(a.z,z);assert.equal(a.phase,'recover')
  for(let i=0;i<40;i++)a.tick(1/60,10,0)
  assert.equal(a.phase,'approach')
+})
+
+test('all crowd meshes keep valid indexed geometry, bounded atlas UVs and share the crafted material',()=>{
+ const engine=new NullEngine(),scene=new Scene(engine)
+ try{
+  const materials=new Set()
+  for(const k of kinds)for(const {mesh,pivot} of crowdParts(scene,k)){
+   materials.add(mesh.material)
+   const positions=mesh.getVerticesData('position'),indices=mesh.getIndices(),uv=mesh.getVerticesData('uv'),normals=mesh.getVerticesData('normal')
+   assert.ok(positions.length>0&&indices.length>0&&indices.length%3===0)
+   assert.ok(positions.every(Number.isFinite)&&normals.every(Number.isFinite)&&pivot.asArray().every(Number.isFinite))
+   assert.ok(uv.every(v=>v>=0&&v<=1))
+   assert.ok(indices.every(i=>i>=0&&i<positions.length/3))
+   for(let i=0;i<indices.length;i+=3){
+    const a=indices[i]*3,b=indices[i+1]*3,c=indices[i+2]*3
+    const u=[0,1,2].map(k=>positions[b+k]-positions[a+k]),v=[0,1,2].map(k=>positions[c+k]-positions[a+k])
+    assert.ok(Math.hypot(u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0])>1e-8)
+   }
+  }
+  assert.equal(materials.size,1);assert.ok([...materials][0].backFaceCulling)
+ }finally{scene.dispose();engine.dispose()}
 })

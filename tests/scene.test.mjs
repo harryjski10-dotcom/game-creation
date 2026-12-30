@@ -107,10 +107,14 @@ test('swarm preview is isolated, spawns seven types and resets without touching 
   const g=createMovementScene(engine),idle={x:0,z:0,sprint:false,jump:false,dash:false};
   assert.equal(g.swarmActive,false);
   g.toggleSwarm();g.update(1/60,idle);g.render(1,1/60);
-  assert.equal(g.swarmActive,true);assert.equal(g.swarmCount,7);
+  assert.equal(g.swarmActive,true);assert.ok(g.swarmCount>=50 && g.swarmCount<=75);
   assert.equal(g.gates.stage,'sealed');
   g.toggleSwarm();assert.equal(g.swarmCount,0);
-  g.toggleSwarm();g.update(1/60,idle);
+  g.fullHorde();assert.equal(g.swarmCount,200)
+  assert.deepEqual({x:g.movement.position.x,z:g.movement.position.z},{x:48,z:-62})
+  g.update(1/60,idle);g.render(1,1/60);
+  assert.equal(g.swarmDrawn,200)
+  assert.equal(g.gates.stage,'sealed');
   g.update(1/60,{...idle,reset:true});assert.equal(g.swarmActive,false);
   assert.equal(g.gates.stage,'sealed');g.scene.dispose();
  }finally{engine.dispose();await host.close();}

@@ -273,7 +273,10 @@ export function woodland(scene:Scene,world:ReturnType<typeof grove>){
       const meadow=altitude>7.8+patch*.46?0x65685b:altitude>5+patch*.6?0x68713f:patch>1?0x668443:patch<-.9?0x42663a:0x55753e;
       const path=rut?0x816343:dist>1.28?0x78633e:0x96774e;
       const col=bank?0x504f42:road?path:meadow;
-      const k=(.88+rand()*.14)*(rand()<.025?1.18:1);
+      const grain=rand(),fleck=rand();
+      // Deliberate material-scale pixel patches rather than smooth plastic colour.
+      const weather=road?(rut?.94:1+.035*Math.sin(x*9+z*3)):bank?.97:1+.035*Math.sin(x*4.3+z*6.7);
+      const k=(.88+grain*.14)*(fleck<.025?1.18:1)*weather;
       pixels.set([(col>>16)*k,((col>>8)&255)*k,(col&255)*k,255],(j*160+i)*4);
     }
     // Bake contact shadows into the terrain, including trees across chunk seams.
@@ -286,7 +289,10 @@ export function woodland(scene:Scene,world:ReturnType<typeof grove>){
           const u=(i-cx)/(8*r),v=(j-cz)/(8*r),dist=u*u+v*v+.55*u*v;
           if(dist>1)continue;
           const k=(j*160+i)*4;
-          pixels[k]=pixels[k]!*.56;pixels[k+1]=pixels[k+1]!*.68;pixels[k+2]=pixels[k+2]!*.91;
+          const falloff=1-dist*dist;
+          pixels[k]=pixels[k]!*(1-.48*falloff);
+          pixels[k+1]=pixels[k+1]!*(1-.38*falloff);
+          pixels[k+2]=pixels[k+2]!*(1-.19*falloff);
         }
     }
     mat.diffuseTexture=RawTexture.CreateRGBATexture(pixels,160,160,scene,false,false,Texture.NEAREST_SAMPLINGMODE);

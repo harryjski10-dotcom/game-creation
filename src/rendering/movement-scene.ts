@@ -45,17 +45,17 @@ export function createMovementScene(engine: Engine) {
   camera.minZ=.1;camera.maxZ=105;camera.fov=.88;
   scene.activeCamera=camera;
   const ambient=new HemisphericLight('sky',new Vector3(0,1,0),scene);
-  ambient.intensity=.61;ambient.diffuse=new Color3(.82,.91,1);ambient.groundColor=new Color3(.16,.17,.24);
+  ambient.intensity=.66;ambient.diffuse=new Color3(.82,.91,1);ambient.groundColor=new Color3(.16,.17,.24);
   const sun=new DirectionalLight('sun',new Vector3(-.55,-1,.45),scene);
-  sun.position.set(15,26,-13);sun.intensity=.89;sun.diffuse=Color3.FromHexString('#FFE0B0');
+  sun.position.set(15,26,-13);sun.intensity=.86;sun.diffuse=Color3.FromHexString('#FFE0B0');
   const shadow=new ShadowGenerator(512,sun);
   shadow.usePoissonSampling=true;
   shadow.bias=.002;shadow.normalBias=.045;
   const world=grove(), forest=woodland(scene,world);
   scene.fogMode=Scene.FOGMODE_LINEAR;
-  scene.fogStart=24;scene.fogEnd=46;
-  scene.fogColor=new Color3(.32,.45,.51);
-  scene.clearColor=new Color4(.32,.45,.51,1);
+  scene.fogStart=26;scene.fogEnd=50;
+  scene.fogColor=new Color3(.30,.40,.45);
+  scene.clearColor=new Color4(.30,.40,.45,1);
   forest.refresh(SPAWN.x,SPAWN.z);
   const rig=createIronclad(scene);
   const player=rig.root;
@@ -67,11 +67,15 @@ export function createMovementScene(engine: Engine) {
   let swarm:Swarm|undefined;
   let swarmView:ReturnType<typeof createSwarmView>|undefined;
   function clearSwarm(){swarm?.clear();swarm=undefined;swarmView?.clear();}
+  function startSwarm(count:number){
+    swarm=new Swarm(world.floor,world.props,inland,randomStream(314159));
+    swarmView??=createSwarmView(scene);
+    swarm.seedNear(movement.position,count,5,count>100?17:15);
+  }
   function toggleSwarm(){
     if(swarm){clearSwarm();return;}
     if(gates.inside||gates.stage!=='sealed')return;
-    swarm=new Swarm(world.floor,world.props,inland,randomStream(314159));
-    swarmView??=createSwarmView(scene);
+    startSwarm(60);
   }
   let movement=valley;
   const offset=()=>gates.inside?arenaX:0;
@@ -106,7 +110,16 @@ export function createMovementScene(engine: Engine) {
   };
   snap();
   return {
-    scene,gates,get movement(){return movement;},toggleSwarm,get swarmCount(){return swarm?.actors.length??0;},get swarmActive(){return !!swarm;},
+    scene,gates,get movement(){return movement;},toggleSwarm,
+    fullHorde(){ // Explicit review control: relocate to the existing open combat clearing.
+      if(gates.inside||gates.stage!=='sealed')return;
+      relocate(valley,-62);
+      movement.position.x=48;movement.position.y=world.floor(48,-62);movement.previous={...movement.position};
+      collisionX=Infinity;refreshColliders();snap();
+      startSwarm(200);
+    },
+    get swarmDrawn(){return swarmView?.drawn??0;},
+    get swarmCount(){return swarm?.actors.length??0;},get swarmActive(){return !!swarm;},
     preview(){
       if(gates.stage==='sealed'){
         if(Math.hypot(movement.position.x,movement.position.z-north)>14)relocate(valley,north-7);

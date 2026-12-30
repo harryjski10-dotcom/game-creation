@@ -76,6 +76,7 @@ export class GameRuntime {
     if(event.target===this.selector)return;
     if(event.code==='KeyG' && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey)this.content.preview();
     if(event.code==='KeyH' && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey) this.content.toggleSwarm();
+    if(event.code==='KeyJ' && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey) this.content.fullHorde();
     if(event.code==='KeyC' && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey) this.content.toggleView();
   };
 

@@ -35,3 +35,19 @@ test('wall blocks direct attack; route eventually works around finite obstructio
  for(let i=0;i<600;i++){s.step(1/60,{x:4,z:0},false);const a=s.actors[0];assert.ok(s.free(a.motion.x,a.motion.z,a.radius))}
  assert.ok(s.actors[0].motion.x>1.4,JSON.stringify(s.actors[0]))
 })
+
+test('full preview is a connected, diverse crowd; offscreen travel replenishes a bounded pool',()=>{
+ const world=grove(),s=new Swarm(world.floor,world.props,inland,randomStream(314159))
+ const initial={x:48,z:-62}
+ assert.equal(s.seedNear(initial,200,5,17),200)
+ assert.equal(new Set(s.actors.map(a=>a.motion.kind)).size,7)
+ assert.ok(s.actors.filter(a=>a.motion.kind==='Hollowling').length>70)
+ for(const a of s.actors)assert.ok(s.free(a.motion.x,a.motion.z,a.radius))
+ const ids=new Set(s.actors.map(a=>a.id))
+ const moved={x:-41,z:44}
+ for(let i=0;i<900;i++)s.step(1/60,moved)
+ assert.ok(s.actors.length<=200 && s.actors.length>150)
+ assert.ok(s.actors.every(a=>!ids.has(a.id)))
+ assert.equal(new Set(s.actors.map(a=>a.id)).size,s.actors.length)
+ assert.ok(s.actors.every(a=>s.free(a.motion.x,a.motion.z,a.radius)))
+})

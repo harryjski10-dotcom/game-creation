@@ -2,10 +2,11 @@ import {EnemyMotion,profiles} from './enemy-behavior'
 import type {Box} from './course'
 export type Kind=keyof typeof profiles
 export const roster=Object.keys(profiles) as Kind[]
-const radii:Record<Kind,number>={Hollowling:.31,Barkbound:.78,Thornstalker:.35,Ruinboar:.58,Blightwisp:.29,Sporekeeper:.48,Duskfang:.36}
+const radii:Record<Kind,number>={Hollowling:.31,Barkbound:.82,Thornstalker:.35,Ruinboar:.70,Blightwisp:.29,Sporekeeper:.53,Duskfang:.36}
 export const SWARM_LIMIT=200
 type Point={x:number,z:number}
-type Actor={id:number,motion:EnemyMotion,previous:Point,y:number,radius:number,blocked:boolean}
+type Actor={id:number,motion:EnemyMotion,previous:Point,previousYaw:number,y:number,radius:number,blocked:boolean}
+const crowdMix:Kind[]=[...roster,'Hollowling','Hollowling','Hollowling','Hollowling','Hollowling','Hollowling','Duskfang','Hollowling','Thornstalker','Ruinboar','Hollowling','Duskfang','Sporekeeper','Hollowling']
 const size=2
 const key=(x:number,z:number)=>Math.floor(x/size)+','+Math.floor(z/size)
 const clamp=(v:number,a:number,b:number)=>Math.max(a,Math.min(b,v))
@@ -24,6 +25,7 @@ export class Swarm {
   }
  }
  clear(){this.actors.length=0;this.cells.clear();this.distances.clear();this.serial=0;this.spawnWait=0;this.flowWait=0}
+ groundY(x:number,z:number){return this.floor(x,z)}
  free(x:number,z:number,r:number,fromY?:number){
   if(!this.land(x,z))return false
   const y=this.floor(x,z)
@@ -72,23 +74,51 @@ export class Swarm {
   const radius=radii[kind]
   if(this.actors.length>=Math.min(SWARM_LIMIT,this.max)||!this.free(x,z,radius))return false
   if(this.actors.some(a=>Math.hypot(a.motion.x-x,a.motion.z-z)<a.radius+radius+.2))return false
-  const id=this.serial++;this.actors.push({id,motion:new EnemyMotion(kind,x,z,id%2?1:-1),previous:{x,z},radius,y:this.floor(x,z),blocked:false})
+  const id=this.serial++;this.actors.push({id,motion:new EnemyMotion(kind,x,z,id%2?1:-1),previous:{x,z},previousYaw:0,radius,y:this.floor(x,z),blocked:false})
   return true
+ }
+ /** Spawn into the connected land near the player; return actual accepted count. */
+ seedNear(target:Point,count:number,minRadius=7,maxRadius=18){
+  this.rebuild(target);this.flowWait=.6
+  return this.fillNear(target,count,minRadius,maxRadius)
+ }
+ private fillNear(target:Point,count:number,minRadius:number,maxRadius:number){
+  const start=this.actors.length,limit=Math.min(this.max,SWARM_LIMIT)
+  for(let i=0;i<count&&this.actors.length<limit;i++)for(let n=0;n<36;n++){
+   const angle=this.rng()*Math.PI*2,r=Math.sqrt(minRadius**2+this.rng()*(maxRadius**2-minRadius**2))
+   const x=target.x+r*Math.sin(angle),z=target.z+r*Math.cos(angle)
+   if(!this.distances.has(key(x,z)))continue
+   if(this.spawn(crowdMix[this.serial%crowdMix.length]!,x,z)){
+    const a=this.actors[this.actors.length-1]!
+    a.motion.yaw=a.previousYaw=Math.atan2(target.x-x,target.z-z)
+    break
+   }
+  }
+  return this.actors.length-start
  }
  step(dt:number,target:Point,fill=true){
   this.flowWait-=dt
   if(this.flowWait<=0){this.rebuild(target);this.flowWait=.6}
   this.spawnWait-=dt
-  if(fill&&this.spawnWait<=0&&this.actors.length<this.max){
-   const count=this.actors.length===0?7:Math.min(5,1+Math.floor(this.actors.length/25))
-   for(let i=0;i<count;i++)for(let attempt=0;attempt<16;attempt++){
-    const angle=this.rng()*Math.PI*2,r=10+11*this.rng()
-    if(this.spawn(roster[(this.serial)%roster.length]!,target.x+r*Math.sin(angle),target.z+r*Math.cos(angle)))break
+  if(fill&&this.spawnWait<=0){
+   // Ordinary hordes stay with a travelling player. Only recycle far-offscreen
+   // entities, never remove a visible foe because a nearer spawn is desired.
+   let recycled=0
+   for(let i=this.actors.length-1;i>=0&&recycled<12;i--){
+    const a=this.actors[i]!
+    if(Math.hypot(a.motion.x-target.x,a.motion.z-target.z)>43){this.actors.splice(i,1);recycled++}
    }
-   this.spawnWait=.65
+   if(this.actors.length<this.max){
+    const count=this.actors.length===0?7:Math.min(12,7+Math.floor(this.actors.length/24))
+    this.fillNear(target,count,12,22)
+   }
+   this.spawnWait=.45
   }
   this.cells.clear()
-  for(const a of this.actors){a.previous={x:a.motion.x,z:a.motion.z};const k=key(a.motion.x,a.motion.z),list=this.cells.get(k)??[];list.push(a);this.cells.set(k,list)}
+  for(const a of this.actors){
+   a.previous.x=a.motion.x;a.previous.z=a.motion.z;a.previousYaw=a.motion.yaw
+   const k=key(a.motion.x,a.motion.z),list=this.cells.get(k)??[];list.push(a);this.cells.set(k,list)
+  }
   for(const a of this.actors){
    const m=a.motion,x=m.x,z=m.z
    const route=this.waypoint(a,target)
@@ -102,18 +132,51 @@ export class Swarm {
    const ix=Math.floor(x/size),iz=Math.floor(z/size)
    for(let i=ix-1;i<=ix+1;i++)for(let j=iz-1;j<=iz+1;j++)for(const b of this.cells.get(i+','+j)??[]){
     if(b===a)continue
-    const vx=x-b.previous.x,vz=z-b.previous.z,d=Math.hypot(vx,vz),want=a.radius+b.radius+.12
-    if(d<want){const t=(want-d)/want*dt*2.9,ang=(a.id-b.id)*1.618;dx+=(d>.001?vx/d:Math.sin(ang))*t;dz+=(d>.001?vz/d:Math.cos(ang))*t}
+    const vx=x-b.previous.x,vz=z-b.previous.z,d=Math.hypot(vx,vz),want=a.radius+b.radius+.16
+    if(d<want){const t=(want-d)/want*dt*5.2,ang=(a.id-b.id)*1.618;dx+=(d>.001?vx/d:Math.sin(ang))*t;dz+=(d>.001?vz/d:Math.cos(ang))*t}
    }
-   const px=x-target.x,pz=z-target.z,pd=Math.hypot(px,pz),minimum=a.radius+.45
-   if(pd<minimum&&pd>.001){dx+=px/pd*dt*3;dz+=pz/pd*dt*3}
+   const px=x-target.x,pz=z-target.z,pd=Math.hypot(px,pz),minimum=a.radius+.59
+   if(pd<minimum&&pd>.001){dx+=px/pd*dt*6;dz+=pz/pd*dt*6}
    const maxStep=(m.phase==='attack'?12:profiles[m.kind].speed+2)*dt,len=Math.hypot(dx,dz)
    if(len>maxStep){dx*=maxStep/len;dz*=maxStep/len}
+   // Remove motion that would push deeper into already occupied personal space.
+   for(let i=ix-1;i<=ix+1;i++)for(let j=iz-1;j<=iz+1;j++)for(const b of this.cells.get(i+','+j)??[]){
+    if(a===b)continue
+    const vx=x-b.previous.x,vz=z-b.previous.z,d=Math.hypot(vx,vz)
+    if(d<.0001||d>a.radius+b.radius+.05)continue
+    const ux=vx/d,uz=vz/d,along=dx*ux+dz*uz
+    if(along<0){dx-=along*ux;dz-=along*uz}
+   }
    m.x=x;m.z=z
    if(this.free(x+dx,z,a.radius,a.y))m.x+=dx
    if(this.free(m.x,z+dz,a.radius,a.y))m.z+=dz
    a.blocked=Math.hypot(m.x-x,m.z-z)<.005&&len>.025
    a.y=this.floor(m.x,m.z)
+   // Match walk cycles to actual travel instead of walking through an obstruction.
+   if(m.phase==='approach')m.walk=Math.min(m.walk,Math.hypot(m.x-x,m.z-z)/(dt*profiles[m.kind].speed||1))
   }
+  for(let pass=0;pass<2;pass++){
+   this.cells.clear()
+   for(const a of this.actors){const k=key(a.motion.x,a.motion.z),list=this.cells.get(k)??[];list.push(a);this.cells.set(k,list)}
+   for(const a of this.actors){
+    const m=a.motion,ix=Math.floor(m.x/size),iz=Math.floor(m.z/size)
+    for(let i=ix-1;i<=ix+1;i++)for(let j=iz-1;j<=iz+1;j++)for(const b of this.cells.get(i+','+j)??[]){
+     if(b.id<=a.id)continue
+     const ox=m.x-b.motion.x,oz=m.z-b.motion.z,d=Math.hypot(ox,oz),need=a.radius+b.radius+.025
+     if(d>=need)continue
+     const angle=(a.id-b.id)*2.39996,ux=d>.0001?ox/d:Math.cos(angle),uz=d>.0001?oz/d:Math.sin(angle)
+     const shift=Math.min(.075,(need-d)*.5)
+     const ax=m.x+ux*shift,az=m.z+uz*shift,bx=b.motion.x-ux*shift,bz=b.motion.z-uz*shift
+     if(this.free(ax,az,a.radius,a.y)){m.x=ax;m.z=az}
+     if(this.free(bx,bz,b.radius,b.y)){b.motion.x=bx;b.motion.z=bz}
+    }
+    const dx=m.x-target.x,dz=m.z-target.z,d=Math.hypot(dx,dz),need=a.radius+.59
+    if(d<need&&d>.0001){
+     const shift=Math.min(.12,need-d),x=m.x+dx/d*shift,z=m.z+dz/d*shift
+     if(this.free(x,z,a.radius,a.y)){m.x=x;m.z=z}
+    }
+   }
+  }
+  for(const a of this.actors)a.y=this.floor(a.motion.x,a.motion.z)
  }
 }
