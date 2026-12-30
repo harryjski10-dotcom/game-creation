@@ -1,0 +1,163 @@
+/* Phase 12.5: original dark steel, antique brass and readable in-game information. */
+#run-level,#upgrade-caption{display:none}
+.campaign-ui{--gold:#d8b578;--ink:#111821;--frame:#94784f;--paper:#f7e9c8;--panel:linear-gradient(155deg,#29313bdd,#111720f2 65%);--rim:0 0 0 2px #0d121acf,inset 0 0 0 2px #0e141c,inset 0 0 0 3px #ad895549,0 4px 16px #0009;--margin:clamp(10px,1.6vw,23px)}
+#app.campaign-ui .hud{position:absolute;inset:0;padding:0;background:none;z-index:4;pointer-events:none}
+#app.campaign-ui .hud h1,#app.campaign-ui #status,#app.campaign-ui #mastery,#app.campaign-ui .graphics,#app.campaign-ui .combat-actions,#app.campaign-ui .notice .keys,#app.campaign-ui .notice .lab-keys{display:none}
+#app.campaign-ui #rank{position:absolute;top:var(--margin);left:var(--margin);right:var(--margin);width:auto;margin:0;color:var(--paper);font-size:12px;gap:5px}
+.campaign-ui .rank-line{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:.5rem;text-shadow:0 2px 3px #000,0 0 8px #000}
+#app.campaign-ui #run-level,#app.campaign-ui #upgrade-caption{display:block}
+.campaign-ui #run-level{font:600 16px Georgia,serif;color:#ffdda0;letter-spacing:.035em}
+.campaign-ui #xp-caption{font-size:11px;color:#fff1cf;font-variant-numeric:tabular-nums;font-weight:500}
+.campaign-ui #upgrade-caption{text-align:right;font-size:11px;color:#e8cf9a}
+#app.campaign-ui #xp{height:10px;appearance:none;border:1px solid #c29d62;background:#11151b;box-shadow:0 0 0 2px #0b1117,0 2px 5px #0009;clip-path:polygon(0 50%,5px 0,calc(100% - 5px) 0,100% 50%,calc(100% - 5px) 100%,5px 100%)}
+.campaign-ui #xp::-webkit-progress-bar{background:#20252c}
+.campaign-ui #xp::-webkit-progress-value{background:linear-gradient(#ffe4a0,#c59443 48%,#a57739 52%,#e5b968)}
+.campaign-ui #xp::-moz-progress-bar{background:linear-gradient(#ffe4a0,#c59443 48%,#a57739 52%,#e5b968)}
+#app.campaign-ui #loot-gain{top:calc(100% + 9px);left:0;max-width:38vw;font-size:12px;border-color:#d9ad5b}
+#app.campaign-ui .metrics{position:absolute;right:var(--margin);top:calc(var(--margin) + 35px);margin:0;background:var(--panel);border:1px solid var(--frame);box-shadow:var(--rim);padding:8px 15px}
+#app.campaign-ui .metrics>span:not(#purse){display:none}
+#app.campaign-ui #purse{display:flex;align-items:center;gap:9px;color:#d7c2a0;font-size:11px}
+#app.campaign-ui #purse strong{font-size:14px;color:#ffe0a0}
+#app.campaign-ui #objective{position:absolute;top:calc(var(--margin) + 38px);left:50%;width:min(390px,43vw);max-width:none;z-index:5;border:0;border-radius:0;padding:9px 20px 11px;background:linear-gradient(90deg,transparent,#101720ef 14%,#101720ef 86%,transparent);box-shadow:none;color:var(--paper);line-height:1.3;white-space:normal;display:grid;gap:3px;text-shadow:0 2px 3px #000}
+.campaign-ui #objective::before{content:'';position:absolute;top:0;left:12%;right:12%;height:1px;background:linear-gradient(90deg,transparent,#c3a16b,transparent)}
+.campaign-ui #objective::after{content:'';position:absolute;bottom:0;left:12%;right:12%;height:1px;background:linear-gradient(90deg,transparent,#c3a16b,transparent)}
+.campaign-ui #objective strong{font:600 clamp(15px,2vw,21px) Georgia,serif;letter-spacing:.045em;color:#ffe4af}
+.campaign-ui #objective span{font-size:12px;font-variant-numeric:tabular-nums}
+.campaign-ui #objective small{font-size:11px;color:#d7bb84;font-weight:500}
+.campaign-ui #objective :is(span,small):empty{display:none}
+#app.campaign-ui #vitals{position:absolute;left:50%;bottom:var(--margin);transform:translateX(-50%);width:min(34vw,430px);padding:9px 14px 12px;background:var(--panel);border:1px solid var(--frame);box-shadow:var(--rim)}
+#app.campaign-ui .health-row{margin:0;max-width:none;align-items:center;font:600 12px Georgia;color:#efd6aa;letter-spacing:.1em}
+#app.campaign-ui #health-value{font:600 12px system-ui;letter-spacing:0;color:#fff1d4}
+#app.campaign-ui #health{width:100%;max-width:none;height:14px;margin-top:5px;border:1px solid #ba9361;background:#211b21;box-shadow:0 0 0 2px #100f15,inset 0 1px 0 #120a0e}
+.campaign-ui #health::-webkit-progress-bar,.campaign-ui #encounter-hp::-webkit-progress-bar{background:#251d26}
+.campaign-ui #health::-webkit-progress-value,.campaign-ui #encounter-hp::-webkit-progress-value{background:linear-gradient(#e68165 0%,#ad3d37 45%,#822a32 52%,#b94643 100%)}
+.campaign-ui #health::-moz-progress-bar,.campaign-ui #encounter-hp::-moz-progress-bar{background:linear-gradient(#e68165,#ad3d37 45%,#822a32 52%,#b94643)}
+.campaign-ui .vital-actions{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+#app.campaign-ui #shieldquake{pointer-events:auto;cursor:pointer;padding:4px 8px;gap:6px;border:1px solid #88734d;background:#171f2b;color:var(--paper);font:600 11px system-ui}
+#app.campaign-ui #shieldquake:disabled{opacity:.6;cursor:default}
+#app.campaign-ui #shieldquake span{display:flex;align-items:center;gap:6px}
+#app.campaign-ui #shield-state{font-size:10px;color:#e1bb72}
+.campaign-ui kbd{border-radius:1px;background:#101621;border:1px solid #998359;color:#f8e4bd;padding:2px 5px;font-size:10px}
+.campaign-ui .guard-meter{font-size:10px;text-align:right;color:#d7c8ae}
+.campaign-ui .guard-meter strong{color:#f5d48e;white-space:nowrap}
+#app.campaign-ui #encounter-hud{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(var(--margin) + 106px);width:min(42vw,580px);padding:8px 14px 10px;z-index:4;pointer-events:none;background:var(--panel);border:1px solid #aa8754;box-shadow:var(--rim)}
+.campaign-ui .boss-heading{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center}
+.campaign-ui .boss-heading strong{font:600 clamp(13px,1.65vw,19px) Georgia;color:#ffde9f;line-height:1.2}
+.campaign-ui .boss-heading span,.campaign-ui .boss-heading b{font-size:11px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.campaign-ui .boss-heading span{color:#e3c28c}
+#app.campaign-ui #encounter-hp{position:static;transform:none;width:100%;height:13px;margin:7px 0 3px;border:1px solid #c39c65;appearance:none;background:#251d26;display:block;box-shadow:0 0 0 2px #10131a}
+#app.campaign-ui #encounter-move{display:block;font-size:11px;text-align:center;color:#f3d9b1}
+#app.campaign-ui #ability-build{position:absolute;left:var(--margin);right:auto;top:auto;bottom:var(--margin);width:min(25vw,300px);max-height:42vh;overflow:auto;padding:8px 10px;color:#ffe8b5;background:var(--panel);border:1px solid var(--frame);box-shadow:var(--rim);scrollbar-width:thin;scrollbar-color:#ad8a54 #111721;z-index:5;font-size:12px}
+#app.campaign-ui #ability-build summary{font:600 14px Georgia,serif;letter-spacing:.04em;color:#f2d39a;cursor:pointer;padding:3px 0 5px}
+#app.campaign-ui #ability-build .ability-row{display:grid;grid-template-columns:26px minmax(0,1fr) auto;align-items:center;gap:8px;border-top:1px solid #bba07128;padding:5px 0;margin:0;line-height:1.16}
+#app.campaign-ui #ability-build .sigil{width:26px;height:26px;border:1px solid #9a8253;padding:3px;background:#141c27;filter:drop-shadow(0 2px 0 #04070b)}
+#app.campaign-ui #ability-build .ability-row small{font-size:10px;margin:2px 0 0;color:#c7c8c4}
+#app.campaign-ui #ability-build .ability-row b{font-size:10px}
+#app.campaign-ui #hud-shortcuts{position:absolute;right:var(--margin);bottom:var(--margin);width:min(22vw,220px);display:grid;gap:5px;z-index:5}
+.campaign-ui #hud-shortcuts button,.campaign-ui #hud-shortcuts>span{font:600 12px system-ui;color:var(--paper);padding:7px 10px;text-align:left;background:var(--panel);border:1px solid var(--frame);box-shadow:0 0 0 2px #10151b}
+.campaign-ui #hud-shortcuts button{cursor:pointer}
+.campaign-ui #hud-shortcuts button:hover,.campaign-ui #shieldquake:hover{border-color:#e6c47e;background:#303c45}
+.campaign-ui #hud-shortcuts b{font-weight:400;color:#e6c185}
+#app.campaign-ui .notice{bottom:calc(var(--margin) + 116px);left:auto;right:var(--margin);max-width:22vw;background:none;padding:0;border:0;text-align:right}
+#app.campaign-ui .notice #place{display:block;color:#f5e4ba;font:600 12px Georgia;text-shadow:0 2px 3px black,0 0 5px black}
+#app.campaign-ui #station-prompt,#app.campaign-ui #chest-prompt{bottom:calc(var(--margin) + 115px);z-index:6;max-width:42vw;white-space:normal}
+#app.campaign-ui:has(#encounter-hud:not([hidden])) :is(#station-prompt,#chest-prompt){bottom:calc(var(--margin) + 195px)}
+#app.campaign-ui #explore-toast{top:calc(var(--margin) + 135px)}
+#app.campaign-ui .character-health{font-size:11px;color:#fff0d5}
+#app.campaign-ui .character-health progress{width:48px;height:5px;border-radius:0}
+#app.campaign-ui .character-health progress::-webkit-progress-value{background:#d85e50}
+#app.campaign-ui .character-health progress::-moz-progress-bar{background:#d85e50}
+#app.campaign-ui.cinematic-active :is(.hud,#ability-build,#hud-shortcuts,.notice,#station-prompt,#chest-prompt){visibility:hidden}
+#app.campaign-ui :is(button,summary):focus-visible,.hud-dialog :is(button,select):focus-visible,.dev-hub a:focus-visible{outline:2px solid #ffe5a5;outline-offset:3px}
+#app.campaign-ui .defeat{z-index:15}
+.hud-dialog{width:min(92vw,850px);max-height:90dvh;overflow:auto;padding:clamp(15px,2.5vw,27px);color:#f8e7c2;background:radial-gradient(ellipse at top,#2b3643,#111822 75%);border:1px solid #c4a16d;box-shadow:0 0 0 4px #0d131a,0 0 0 5px #755c3c,0 18px 80px #000d;scrollbar-color:#a98b56 #121922}
+.hud-dialog::backdrop{background:#080d16c7;backdrop-filter:blur(2px)}
+.hud-dialog header{display:grid;grid-template-columns:1fr auto;align-items:center;gap:5px 15px;border-bottom:1px solid #a58a5b55;padding-bottom:15px;margin-bottom:14px}
+.hud-dialog header small{grid-column:1/-1;color:#d8b57e;font:600 11px system-ui;letter-spacing:.18em}
+.hud-dialog h2,.hud-dialog h3{font-family:Georgia,serif;color:#ffe1a6;font-weight:400;margin:0}
+.hud-dialog h2{font-size:clamp(24px,4vw,36px)}
+.hud-dialog h3{font-size:18px;margin:10px 0;border-bottom:1px solid #a58a5b40;padding-bottom:7px}
+.hud-dialog button,.hud-dialog select{background:#222d3a;color:#f8e7c2;border:1px solid #a98c58;padding:8px 12px;font:inherit;cursor:pointer}
+.hud-dialog button:hover{background:#35404b;border-color:#f3cf87}
+.hud-dialog footer{display:flex;justify-content:flex-end;gap:9px;margin-top:18px}
+.pause-grid{display:grid;grid-template-columns:1fr 1.2fr;gap:23px}
+.pause-stat{display:flex;gap:10px;justify-content:space-between;font-size:13px;padding:5px 0;border-bottom:1px solid #bbb8a712}
+.pause-stat strong{color:#ffdda0;font-variant-numeric:tabular-nums;text-align:right}
+.pause-ability{display:flex;gap:9px;align-items:center;border-bottom:1px solid #a58a5b33;padding:7px 0}
+.pause-ability .sigil{width:30px;height:30px;flex:none}
+.pause-ability strong{font:600 14px Georgia;color:#f7deb0}
+.pause-ability small{display:block;font-size:11px;color:#c5cdd2;margin-top:3px}
+.pause-settings{margin-top:12px;font-size:13px}
+.pause-settings label{display:inline-flex;align-items:center;gap:8px;margin-right:12px}
+.pause-settings p{color:#c6ced2;font-size:12px;line-height:1.6}
+#realm-map{width:min(92vw,620px)}
+#realm-map canvas{width:min(100%,53vh);height:auto;aspect-ratio:1;display:block;margin:auto;border:1px solid #ad9160;image-rendering:pixelated}
+.map-legend{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 13px;font-size:11px;color:#e8d8b7;margin-top:14px;text-transform:capitalize}
+.map-legend span::before{content:'';display:inline-block;width:7px;height:7px;transform:rotate(45deg);background:var(--marker);margin-right:7px}
+#title-screen .dev-entry{font-size:13px;color:#d5bb8a;padding:8px 12px;margin-top:14px;border-top:1px solid #a98c5855}
+#app.dev-hub{overflow:auto;background:radial-gradient(ellipse at 75% 5%,#34414a,#111821 65%);min-height:100%;color:#f6e7c7}
+.dev-shell{max-width:1000px;margin:auto;padding:clamp(20px,5vw,55px)}
+.dev-shell header a,#back-to-lab{color:#e8c98b;text-decoration:none}
+.dev-shell header small{display:block;margin:24px 0 8px;letter-spacing:.2em;color:#c2a477}
+.dev-shell h1{font-size:clamp(32px,5vw,54px);letter-spacing:.025em;color:#ffe3ab}
+.dev-shell header p{color:#c5ced3;margin-bottom:27px}
+.dev-shell section{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(250px,100%),1fr));gap:14px}
+.dev-shell section a{display:grid;gap:12px;align-content:start;text-decoration:none;color:#f6e7c7;background:linear-gradient(155deg,#283440,#141d28);border:1px solid #967b52;padding:20px;box-shadow:inset 0 0 0 3px #141b24}
+.dev-shell section a:hover{background:#35404a;border-color:#e2be7c}
+.dev-shell section strong{font:600 21px Georgia;color:#ffdfa5}
+.dev-shell section span{font-size:13px;line-height:1.5;color:#c5cdd3}
+.dev-shell section b{font-size:12px;color:#e4c28b}
+#back-to-lab{position:absolute;z-index:8;right:12px;top:8px;font:600 11px system-ui;background:#111821e8;padding:5px 8px;border:1px solid #a58a5b}
+@media(max-width:800px){#app.campaign-ui #vitals{width:40vw;padding:8px 9px}#app.campaign-ui #encounter-hud{width:43vw;padding:6px 9px}.campaign-ui .boss-heading{grid-template-columns:1fr auto;gap:3px 8px}.campaign-ui .boss-heading b{grid-column:2}.campaign-ui .vital-actions{gap:3px}.campaign-ui #shieldquake span small{display:none}#app.campaign-ui #ability-build{width:26vw;padding:6px}.campaign-ui #hud-shortcuts{width:20vw}.campaign-ui #hud-shortcuts b{display:none}}
+@media(max-width:600px){
+ #app.campaign-ui #rank{gap:3px}.campaign-ui #run-level{font-size:13px}.campaign-ui #upgrade-caption,.campaign-ui #xp-caption{font-size:9px}
+ #app.campaign-ui #objective{width:64vw;left:42%;top:calc(var(--margin) + 33px);padding:7px}.campaign-ui #objective span,.campaign-ui #objective small{font-size:10px}
+ #app.campaign-ui .metrics{top:calc(var(--margin) + 35px);padding:7px 8px}#app.campaign-ui #purse{font-size:0;gap:0}
+ #app.campaign-ui #vitals{width:57vw;left:var(--margin);transform:none}
+ #app.campaign-ui #encounter-hud{left:var(--margin);transform:none;width:57vw;bottom:calc(var(--margin) + 98px)}
+ #app.campaign-ui #ability-build{width:34vw;left:auto;right:var(--margin);bottom:calc(var(--margin) + 91px);max-height:29vh}
+ #app.campaign-ui #ability-build .ability-row{grid-template-columns:20px minmax(0,1fr);gap:4px;font-size:10px}
+ #app.campaign-ui #ability-build .ability-row b{grid-column:2;font-size:9px}
+ #app.campaign-ui #ability-build .sigil{width:20px;height:20px}
+ #app.campaign-ui #hud-shortcuts{width:34vw;gap:3px}#app.campaign-ui #hud-shortcuts>span{display:none}
+ #app.campaign-ui .notice{display:none}
+ #app.campaign-ui .guard-meter{font-size:9px}
+ #app.campaign-ui #chest-prompt,#app.campaign-ui #station-prompt{bottom:calc(var(--margin) + 200px);left:32%;max-width:58vw;font-size:11px;padding:.55rem}
+ #app.campaign-ui:has(#encounter-hud:not([hidden])) :is(#station-prompt,#chest-prompt){bottom:calc(var(--margin) + 200px)}
+ .pause-grid{grid-template-columns:1fr;gap:10px}
+}
+@media(max-height:480px){#app.campaign-ui #ability-build{max-height:29vh}#app.campaign-ui #objective{padding:4px 7px}#app.campaign-ui #vitals{padding:5px 8px}#app.campaign-ui #encounter-hud{bottom:calc(var(--margin) + 79px)}.campaign-ui .vital-actions{margin-bottom:4px}.campaign-ui .notice{display:none}}
+@media(prefers-reduced-motion:no-preference){.hud-dialog[open]{animation:hud-enter .15s ease-out}@keyframes hud-enter{from{opacity:.4;transform:translateY(5px)}to{opacity:1;transform:none}}}
+#hud-dev-controls{position:absolute;right:var(--margin);top:calc(var(--margin) + 82px);z-index:6;display:grid;gap:5px;padding:9px;width:min(21vw,190px);background:var(--panel);border:1px solid var(--frame);box-shadow:var(--rim);font-size:11px;color:#eee2c8}
+#hud-dev-controls>strong{font:600 15px Georgia;color:#ffe1a6}
+#hud-dev-controls>small{color:#dbba88}
+#hud-dev-controls label{display:flex;align-items:center;justify-content:space-between;gap:3px}
+#hud-dev-controls button,#hud-dev-controls select{background:#222d3a;color:#f8e7c2;border:1px solid #a98c58;padding:5px;font:inherit;cursor:pointer}
+#hud-dev-controls :is(button,select):hover{border-color:#e6c47e}
+.hud-trial #back-to-lab{top:auto;right:var(--margin);bottom:calc(var(--margin) + 146px)}
+.hud-trial.cinematic-active #hud-dev-controls{visibility:hidden}
+@media(max-width:600px){#hud-dev-controls{width:34vw;top:calc(var(--margin) + 74px);padding:5px}.hud-trial #back-to-lab{display:none}}
+/* The approved concept uses narrow framed strips, restrained gold edging and generous screen space. */
+@media(min-width:801px){
+ #app.campaign-ui #rank{right:calc(var(--margin) + 180px);display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:23px auto;gap:4px 12px;padding:4px 12px;background:var(--panel);border:1px solid var(--frame);box-shadow:var(--rim)}
+ .campaign-ui .rank-line{display:contents}
+ #app.campaign-ui #run-level{grid-column:1;grid-row:1;white-space:nowrap;font:600 clamp(13px,1.4vw,19px) Georgia}
+ #app.campaign-ui #xp{grid-column:2;grid-row:1;align-self:center;height:13px}
+ #app.campaign-ui #xp-caption{grid-column:3;grid-row:1;white-space:nowrap;align-self:center;font:600 12px Georgia}
+ #app.campaign-ui #upgrade-caption{grid-column:1/-1;grid-row:2;text-align:right;font-size:10px;color:#e1c18d}
+ #app.campaign-ui .metrics{top:var(--margin);right:calc(var(--margin) + 75px);width:94px;height:34px;justify-content:center;padding:7px 9px}
+ #app.campaign-ui #purse{font-size:0;gap:0}
+ #app.campaign-ui #pause-run{position:fixed;top:var(--margin);right:var(--margin);width:65px;height:34px;text-align:center;padding:4px;font-size:0}
+ #app.campaign-ui #pause-run kbd{font:600 14px Georgia;background:none;border:0;text-transform:uppercase;padding:0}
+ #app.campaign-ui #objective{top:calc(var(--margin) + 63px);width:min(42vw,510px);border:1px solid #ad8c58;box-shadow:var(--rim);background:var(--panel);padding:9px 16px}
+ #app.campaign-ui #encounter-hud{width:min(49vw,680px)}
+ #app.campaign-ui #vitals{width:min(38vw,500px)}
+ #app.campaign-ui #hud-shortcuts{width:auto;grid-auto-flow:column;align-items:center}
+ #app.campaign-ui .notice{bottom:calc(var(--margin) + 49px);max-width:22vw}
+ #app.campaign-ui #ability-build{font-size:13px}
+ .hud-trial #back-to-lab{bottom:calc(var(--margin) + 69px)}
+}
+#app.campaign-ui :is(#objective,#vitals,#encounter-hud,#ability-build,.metrics){background-image:linear-gradient(145deg,#2b343edd,#121820f5 68%),repeating-linear-gradient(120deg,#e7d6aa16 0 1px,transparent 1px 4px);border-color:#b09160}
+#app.campaign-ui #objective strong{text-transform:uppercase;letter-spacing:.055em}
+#app.campaign-ui #health,#app.campaign-ui #encounter-hp{height:15px}
+#app.campaign-ui #ability-build summary{text-transform:uppercase;letter-spacing:.07em}

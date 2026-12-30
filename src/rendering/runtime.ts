@@ -1,3 +1,4 @@
+import {showEnemyMarker} from '../ui/hud-state'
 import {campaignMenu} from '../ui/campaign'
 import {abilityLab} from '../ui/ability-lab'
 import {movementMenu} from '../ui/movement-menu';
@@ -20,6 +21,7 @@ type Hooks = { status: (message: string) => void; error: (message: string) => vo
 
 export class GameRuntime {
   private readonly campaign?:ReturnType<typeof campaignMenu>
+  private readonly hudTrial=new URLSearchParams(location.search).get('test')==='hud'
   private readonly bossTrial=location.hash==='#bosses'||new URLSearchParams(location.search).get('test')==='bosses'
   private readonly bosses?:ReturnType<typeof bossMenu>
   private readonly practice=location.hash==='#abilities'||new URLSearchParams(location.search).get('test')==='abilities'
@@ -71,7 +73,7 @@ export class GameRuntime {
     const engine = new Engine(canvas, false, { preserveDrawingBuffer: false, stencil: true });
     this.engine = engine;
     try {
-      this.content = createMovementScene(engine,this.lab,this.bossTrial);
+      this.content = createMovementScene(engine,this.lab,this.bossTrial,this.hudTrial);
       const query=new URLSearchParams(location.search),name=query.get('kit')??'Ironclad';
       if(!this.lab&&(this.practice||this.chests||['combat','progression'].includes(query.get('test')??''))&&Object.prototype.hasOwnProperty.call(presets,name)){
         const kit=kitFor(name as Preset);
@@ -89,8 +91,8 @@ export class GameRuntime {
     this.input = new KeyboardInput();
     const resume=()=>{this.input.clear();this.clock.reset();this.lastFrame=null;this.focusGame()}
     this.levels=levelMenu(this.content.combat,()=>this.input.clear(),resume,this.chestAction,this.practice||this.explorationTrial||this.bossTrial||this.chests||this.lab||new URLSearchParams(location.search).has('test'))
-    if(!this.lab&&!this.bossTrial&&!this.practice&&!this.chests&&!this.explorationTrial&&!new URLSearchParams(location.search).has('test'))
-      this.campaign=campaignMenu(this.content,resume)
+    if(this.hudTrial||(!this.lab&&!this.bossTrial&&!this.practice&&!this.chests&&!this.explorationTrial&&!new URLSearchParams(location.search).has('test')))
+      this.campaign=campaignMenu(this.content,resume,()=>this.input.clear(),this.hudTrial)
     if(!this.lab&&!this.bossTrial)this.exploration=explorationMenu(this.content,()=>this.input.clear(),resume,this.explorationTrial,this.practice||this.explorationTrial||this.bossTrial||this.chests||this.lab||new URLSearchParams(location.search).has('test'))
     if(this.practice&&!this.lab){
       this.workshop=abilityLab(this.content.combat,()=>this.input.clear(),resume)
@@ -191,6 +193,7 @@ export class GameRuntime {
       const viewport=cam.viewport.toGlobal(canvas.clientWidth,canvas.clientHeight),matrix=this.content.scene.getTransformMatrix()
       for(const m of this.content.healthMarkers(alpha)){
         if(count>=this.tags.length)break
+        if(this.campaign&&!showEnemyMarker(m))continue
         this.projectPoint.set(m.x,m.y,m.z)
         const point=Vector3.Project(this.projectPoint,Matrix.IdentityReadOnly,matrix,viewport)
         if(point.z<0||point.z>1||point.x<35||point.x>canvas.clientWidth-35||point.y<28||point.y>canvas.clientHeight-20)continue
@@ -252,11 +255,16 @@ export class GameRuntime {
     if(event.code==='Escape'&&this.content.cinematic.active){this.content.skipCinematic();this.input.clear();this.focusGame();return}
     if(this.content.cinematic.active||this.content.combat.paused||this.workshop?.active||this.exploration?.active)return;
     if(this.lab&&event.code!=='KeyC')return;
-    if(event.code==='KeyR' &&this.content.combat.defeated&&!event.repeat&&!event.ctrlKey&&!event.metaKey&&!event.altKey){this.exploreMap();return;}
+    if(event.code==='KeyR' &&this.content.combat.defeated&&!event.repeat&&!event.ctrlKey&&!event.metaKey&&!event.altKey){if(this.campaign)this.begin();else this.exploreMap();return;}
     if(event.target===this.selector)return;
+    if(this.campaign&&!event.repeat&&!event.ctrlKey&&!event.metaKey&&!event.altKey){
+      if(event.code==='Escape'){event.preventDefault();this.campaign.pauseRun();return}
+      if(event.code==='Tab'){event.preventDefault();this.campaign.showMap();return}
+    }
     if(event.code==='KeyB'&&!event.repeat&&!event.ctrlKey&&!event.altKey&&!event.metaKey){
       this.content.scanInteractions();if(this.content.exploration.nearby&&this.exploration)this.exploration.open();else this.chestAction();return
     }
+    if(this.campaign&&event.code==='KeyR'&&!event.repeat&&!event.ctrlKey&&!event.metaKey&&!event.altKey){this.begin();return}
     if(this.campaign&&['KeyG','KeyH','KeyJ'].includes(event.code)){
       if(event.code==='KeyH'&&!event.repeat)this.begin()
       return

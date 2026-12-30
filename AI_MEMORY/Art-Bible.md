@@ -9,3 +9,12 @@ Applies to playable characters, enemies, minibosses and bosses. Pixel presentati
 - Inspect matched turnarounds, gameplay and close-ups, then continuous action and transitions. Compare vertex cost, draws and frame times. Track source and licences. Tests alone cannot approve art.
 
 See [visual specification](Visual-Overhaul.md) and [index](INDEX.md).
+
+
+## Approved Phase 12.5 concept direction
+The owner specifically likes the look and models of the original UI concepts. Keep these references for Phase 13, not as replacement in-game textures or a claim that the current render matches them:
+[Wave gameplay](references/hud-wave-concept.jpg) · [Sentinel encounter](references/hud-boss-concept.jpg) · [Character menu](references/character-menu-concept.jpg).
+- Eldergrove: warm sun through layered green-gold foliage; ancient mossy stone arches, broken columns, subdued burgundy banners, ferns, wildflowers, grass and clear worn trails. Strong readable value/colour separation of foliage, stone, terrain and actors. Serious medieval fantasy with crisp dimensional pixel textures, not darkness for its own sake. Retain Eldergrove geography and gameplay collision.
+- Ironclad: readable armoured knight silhouette, compact athletic proportions, layered cool silver-blue armour with dark joints, red plume/cloth and garnet heater shield, original heraldry, distinct sword. Preserve canonical kit; reference proportions and material readability, not exact new geometry. Goblins: lean and recognisable, visible silhouette and simple weapons; wolves: distinct low quadruped silhouette. Sentinel: enormous grounded ancient oak with irregular stone armour, rooted feet, long arms and restrained amber rune/eye accents.
+- HUD: dark forged-steel panel surfaces, aged brass bevels, warm ivory text, amber XP and deep red health with bright contrast. Let the art remain visible through reserved screen space. Use original sigils; no imported game UI or assets.
+- These are aspirational original concept renderings. Model production, environmental art, movement/attack animation, lighting, effects and sound remain deferred to the approved Phase 13 scope. Compare future actual in-engine screenshots at gameplay camera against these references.

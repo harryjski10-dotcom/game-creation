@@ -1,5 +1,5 @@
 # Phase 12.5 — Major UI overhaul
-Status: owner selections recorded, planning only; no code authorised by the selections alone. 30 December 2026.
+Status: HUD implementation authorised by owner on 30 December 2026; first HUD increment implemented and automatically verified. Remaining menu/character/upgrade/chest/results/settings redesign and Phase 13 are not yet authorised by this HUD instruction.
 
 ## Scope and references
 Phase 12 is the verified playable baseline (120/120 automated tests, deployed privately). Implement this UI pass before Phase 13 graphics, models, animations, VFX and audio. Preserve Eldergrove, Ironclad, run upgrades every third level, permanent character mastery, existing abilities and shrine/chest economy, wave and boss mechanics, movement and camera modes. Do not implement future realms, forms, abilities or Phase 13 assets in this pass. Use original ASHWROUGHT graphics and layouts: Megabonk is the functional reference for run progression and build visibility; Elden Ring is the secondary reference for readable boss health and serious fantasy presentation. No copied assets or near-identical proprietary interfaces.
@@ -53,3 +53,18 @@ For every future playable release, provide two clearly labelled destinations for
 2. Main menu, character preview, settings, upgrade/chest cards, map, encyclopedia and results. Bind every interaction to the actual existing systems. Test keyboard, pointer and conflict-free Esc/Tab/1–3 controls; prevent unintended combat input while menus open. Preserve save compatibility and pixel rendering.
 3. Unified developer lab entry point, isolate all persistence and verify ordinary/boss spawn, phase review, ability, wave, camera and teleport controls end-to-end.
 4. Regression suite, type-check, production build, browser visual checks if available (desktop and narrow viewport, boss HUD, crowded waves, menus, reduced motion). Compare against Phase 12 baseline and record limitations. Publish separately labelled normal and dev links from matching source. Owner playtests before Phase 13.
+
+## Approved visual reference (30 December 2026)
+Owner liked the concept images and explicitly authorised HUD coding. Preserve the same atmosphere and model design direction for the future graphics/model phase, without treating concept art as shipped assets.
+- [Wave HUD concept](references/hud-wave-concept.jpg)
+- [Boss HUD concept](references/hud-boss-concept.jpg)
+- [Character menu concept](references/character-menu-concept.jpg)
+Original generated mock-ups, downscaled reference copies stored in the Mind Bank; full-size originals were presented to the owner. Concept values, text and positions are illustrative, not gameplay balance changes. See [Art Bible](Art-Bible.md).
+
+## First HUD increment
+- Live HUD uses antique brass-framed dark steel panels, gold run XP, vermilion health, a top-centre wave quota/remaining/countdown with completion, bottom-centre HP and boss bar, bottom-left original ability sigils and names/real cooldown state. Permanent character mastery moved into menus. Ordinary health tags only appear for living damaged enemies. Existing combat simulation, wave timings and progression unchanged.
+- Pause (Esc) freezes simulation and exposes real build, run stats and ranks, separate permanent character stats, graphics quality and camera cycling. Tab map freezes gameplay and renders actual Eldergrove terrain, trails, river, landmarks and consumed sites; separate boss arena map. Secret locations are not explicitly marked. All normal save-and-leave behaviour preserved; input cleared at transitions.
+- Unified Development Lab links existing workshops plus live HUD sandbox (select any wave 1–40, spawn Sentinel or Beast instantly, invincibility). HUD sandbox uses a separate in-memory journal; gameplay and rune mastery writes are disabled in practice. Boss workshop also has direct Beast spawn. Not all future debug controls described above have been built.
+- No Phase 13 geometry, textures, graphics, sound or animations changed; concept art is a reference, not an in-engine screenshot. Remaining full menu, character grid, chest animation, results, encyclopedia and complete settings work belongs to later authorised UI increments.
+
+Verification: TypeScript and Vite production build pass (existing bundle-size warning); 123/123 regression tests pass. Live WebGL browser QA unavailable: local Chromium executable wrapper lacks its binary. Reference screenshots are concept art, not live-game evidence. Owner review required.

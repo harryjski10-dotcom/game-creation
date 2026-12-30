@@ -249,3 +249,27 @@ test('all exploration landmarks and secrets have safe trial approaches; forging 
   g.scene.dispose()
  }finally{engine.dispose();await host.close()}
 })
+
+test('HUD sandbox selects real campaign waves and bosses without touching campaign storage',async()=>{
+ const host=await createServer({server:{middlewareMode:true,hmr:false},appType:'custom'})
+ const engine=new NullEngine()
+ const previous=Object.getOwnPropertyDescriptor(globalThis,'localStorage')
+ let reads=0,writes=0
+ Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem(){reads++;return null},setItem(){writes++}}})
+ try{
+  const {createMovementScene}=await host.ssrLoadModule('/src/rendering/movement-scene.ts')
+  const g=createMovementScene(engine,false,false,true)
+  assert.ok(g.devWave(7));assert.equal(g.round.wave,7);assert.equal(g.round.phase,'first')
+  assert.equal(g.round.total,10);assert.ok(g.swarmActive);assert.ok(g.mapState().position)
+  assert.ok(g.devWave(40));assert.equal(g.round.phase,'second');assert.equal(g.round.completed,39)
+  assert.equal(g.devWave(41),false)
+  assert.ok(g.devBoss('sentinel'));assert.equal(g.boss.kind,'sentinel');assert.equal(g.round.completed,20)
+  assert.ok(g.devBoss('beast'));assert.equal(g.boss.kind,'beast');assert.equal(g.round.completed,40);assert.ok(g.mapState().arena)
+  g.skipCinematic();g.combat.run.mastery=100;g.checkpoint(true)
+  assert.equal(g.saves.profile.mastery,100);assert.equal(reads,0);assert.equal(writes,0)
+  g.scene.dispose()
+ }finally{
+  if(previous)Object.defineProperty(globalThis,'localStorage',previous);else delete globalThis.localStorage
+  engine.dispose();await host.close()
+ }
+})

@@ -11,6 +11,7 @@ export function levelMenu(c:Combat,clear:()=>void,resume:()=>void,open:()=>void,
  run.mastery=practice?0:save.value
  const meter=document.querySelector<HTMLProgressElement>('#xp')!
  const caption=document.querySelector('#xp-caption')!,mastery=document.querySelector('#mastery')!
+ const runLevel=document.querySelector('#run-level')!,upgradeCaption=document.querySelector('#upgrade-caption')!
  const build=document.createElement('details'),prompt=document.createElement('button')
  build.id='ability-build';build.open=true;prompt.id='chest-prompt';prompt.type='button';prompt.onclick=open
  prompt.innerHTML=icon('chest')+'<kbd>B</kbd> Open chest · Free'
@@ -73,7 +74,7 @@ export function levelMenu(c:Combat,clear:()=>void,resume:()=>void,open:()=>void,
   const key=[...c.magic.owned,...c.magic.forged,c.swordDamage,c.shieldDamage,run.ranks.power,run.ranks.haste,run.ranks.shield].join(',')
   if(count!==c.magic.owned.size||key!==signature){
    signature=key
-   count=c.magic.owned.size;build.hidden=practice&&!count&&!c.magic.forged.size
+   count=c.magic.owned.size;build.hidden=practice&&!document.querySelector('#app.campaign-ui')&&!count&&!c.magic.forged.size
    build.innerHTML='<summary>Abilities · '+(count+2)+(c.magic.forged.size?' · Runes '+c.magic.forged.size:'')+'</summary>'+
     '<p class="ability-row">'+icon('power')+'<span>Bastion Blade <small>Auto / F · Rank '+(run.ranks.power+1)+'</small></span><b>'+c.swordDamage+' dmg</b></p>'+
     '<p class="ability-row">'+icon('shield')+'<span>Shieldquake <small>Q · '+c.shieldDamage+' dmg</small></span><b id="ability-shield-status">Ready</b></p>'
@@ -82,7 +83,7 @@ export function levelMenu(c:Combat,clear:()=>void,resume:()=>void,open:()=>void,
     row.className='ability-row';row.style.color=colours[tier];row.innerHTML=icon(id)+'<span>'+name+'<small>Automatic</small></span><b data-ability="'+id+'"></b>'
     row.title=tiers[tier]+' · '+desc;build.append(row)
    }
-   for(const id of c.magic.forged){const r=recipes[id],row=document.createElement('p');row.style.color='#ffcf83';row.innerHTML=icon(r.requires[0]!)+' '+r.name;row.title=r.description;build.append(row)}
+   for(const id of c.magic.forged){const r=recipes[id],row=document.createElement('p');row.className='ability-row';row.style.color='#ffcf83';row.innerHTML=icon(r.requires[0]!)+'<span>'+r.name+'<small>Forged rune</small></span><b>Active</b>';row.title=r.description;build.append(row)}
   }
   const shield=build.querySelector('#ability-shield-status')
   if(shield)shield.textContent=c.cooldown>0?c.cooldown.toFixed(1)+'s':'Ready'
@@ -109,7 +110,7 @@ export function levelMenu(c:Combat,clear:()=>void,resume:()=>void,open:()=>void,
   if(!practice&&run.mastery>save.value){save.add(run.mastery-save.value);run.mastery=save.value}
   const next='Run level '+run.level+' · '+run.xp+' / '+run.target+' run XP · Upgrade at '+run.nextBlessing
   if(previous!==next+run.mastery){
-   previous=next+run.mastery;meter.max=run.target;meter.value=run.xp;caption.textContent=next
+   previous=next+run.mastery;meter.max=run.target;meter.value=run.xp;caption.textContent=document.querySelector('#app.campaign-ui')?run.xp+' / '+run.target+' XP':next;runLevel.textContent='Run level '+run.level;upgradeCaption.textContent='Upgrade at level '+run.nextBlessing
    mastery.textContent=practice?'Practice · '+run.earned+' XP earned · Not saved':
     'Ironclad Lv '+run.masteryLevel+' · '+run.mastery+' lifetime XP (permanent)'+(save.failed?'  ·  Save unavailable':'')
   }

@@ -56,7 +56,7 @@ export function obstructsCamera(a: Position, b: Position, box: Box): boolean {
   return hi>.01 && lo<.99;
 }
 
-export function createMovementScene(engine: Engine,lab=false,bossTrial=false) {
+export function createMovementScene(engine: Engine,lab=false,bossTrial=false,sandbox=false) {
   const scene=new Scene(engine);
   scene.ambientColor=new Color3(.38,.38,.38);
   skyProbe(scene);
@@ -207,7 +207,8 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false) {
   let round:Round|undefined
   const peaceTargets=new Swarm(world.floor,world.props,inland)
   let spawnWait=0
-  const saves=journal(()=>localStorage)
+  let sandboxSave:string|null=null
+  const saves=journal(()=>sandbox?{getItem:()=>sandboxSave,setItem:(_key:string,value:string)=>{sandboxSave=value}}:localStorage)
   let stamp='',nextSave=0
   function checkpoint(force=false){
     if(!round)return
@@ -268,12 +269,24 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false) {
   if(lab)goTo(station);else snap();
   return {
     campaign,suspend,checkpoint,saves,get round(){return round},
+    devWave(wave:number){
+      if(!sandbox||!Number.isInteger(wave)||wave<1||wave>40)return false
+      campaign(false);round!.phase=wave<=20?'first':'second';round!.ticks=(wave-1)*900;clearSwarm();populate();checkpoint(true);return true
+    },
+    devBoss(kind:'sentinel'|'beast'){
+      if(!sandbox)return false
+      campaign(false);clearSwarm()
+      if(kind==='sentinel'){round!.phase='sentinel';round!.ticks=18000;midway()}
+      else{round!.phase='beast';round!.ticks=36000;gates.stage='arena';relocate(arena,-22);startBoss('beast',campaignBossHP.beast)}
+      checkpoint(true);return true
+    },
+    mapState(){return {position:{...movement.position},arena:gates.inside,floor:world.floor,opened:combat.magic.opened,used:exploration.used,crystals,boss}},
     healthMarkers(alpha:number){
-      const p=movement.sample(alpha),markers=[{name:'Ironclad',x:p.x+offset(),y:p.y+2.48,z:p.z,hp:combat.hp,max:combat.maxHP,player:true}]
+      const p=movement.sample(alpha),markers=[{name:'Ironclad',x:p.x+offset(),y:p.y+2.48,z:p.z,hp:combat.hp,max:combat.maxHP,player:true,boss:false}]
       const heights={Hollowling:1.75,Duskfang:1.78,Barkbound:2.7,Thornstalker:2.15,Blightwisp:1.95,Ruinboar:1.6,Sporekeeper:2.55}
-      if(boss&&!boss.finished)markers.push({name:boss.kind==='sentinel'?'Rootbound Sentinel':'Forest Beast',x:boss.p.x+offset(),y:boss.p.y+(boss.kind==='beast'?6.5:4.5),z:boss.p.z,hp:boss.hp,max:boss.maxHp,player:false})
+      if(boss&&!boss.finished)markers.push({name:boss.kind==='sentinel'?'Rootbound Sentinel':'Forest Beast',x:boss.p.x+offset(),y:boss.p.y+(boss.kind==='beast'?6.5:4.5),z:boss.p.z,hp:boss.hp,max:boss.maxHp,player:false,boss:true})
       const nearby=(swarm?.actors??[]).filter(a=>a.hp>0&&Math.hypot(a.motion.x-p.x,a.motion.z-p.z)<27).sort((a,b)=>Math.hypot(a.motion.x-p.x,a.motion.z-p.z)-Math.hypot(b.motion.x-p.x,b.motion.z-p.z)).slice(0,36)
-      for(const a of nearby)markers.push({name:a.motion.kind,x:a.previous.x+(a.motion.x-a.previous.x)*alpha+offset(),y:a.y+heights[a.motion.kind],z:a.previous.z+(a.motion.z-a.previous.z)*alpha,hp:a.hp,max:a.maxHp,player:false})
+      for(const a of nearby)markers.push({name:a.motion.kind,x:a.previous.x+(a.motion.x-a.previous.x)*alpha+offset(),y:a.y+heights[a.motion.kind],z:a.previous.z+(a.motion.z-a.previous.z)*alpha,hp:a.hp,max:a.maxHp,player:false,boss:false})
       return markers
     },
     goTo,selectPreset(name:Preset){if(lab)valley.setKit(kitFor(name))},
@@ -283,6 +296,10 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false) {
       gates.reset();clearBoss();relocate(valley,-72);valley.position={x:48,y:world.floor(48,-72),z:-72};valley.previous={...valley.position};collisionX=Infinity;snap()
       combat.baseHP=trialHP;combat.hp=combat.maxHP;combat.clearThreats()
       startBoss('sentinel',hp);swarm=new Swarm(world.floor,world.props,inland,randomStream(314159),2);swarmView??=createSwarmView(scene)
+    },
+    startBeast(hp=1000,playerHP=300){
+      if(!bossTrial)return
+      clearSwarm();clearBoss();gates.reset();gates.stage='arena';relocate(arena,-22);trialHP=playerHP;combat.baseHP=playerHP;combat.hp=combat.maxHP;combat.clearThreats();startBoss('beast',hp)
     },
     visitBossGate(hp=1000,playerHP=300){
       if(!bossTrial)return
