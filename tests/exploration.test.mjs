@@ -15,7 +15,7 @@ test('station range, height, line of sight, inactive area and stale station leas
  go(0,()=>false);assert.equal(e.nearby,undefined)
  go(0,()=>true,3);assert.equal(e.nearby,undefined)
  go(0,()=>true,0,false);assert.equal(e.nearby,undefined)
- go(4);assert.equal(e.nearby,undefined)
+ go(4);assert.equal(e.nearby.id,'shrine:1');go(4.6);assert.equal(e.nearby,undefined)
  go(0);assert.equal(e.nearby.id,'shrine:1')
  go(10);assert.equal(e.act(c,'shrine:1','blessing'),false)
  c.run.choices=['life','power','speed'];go(10);assert.equal(e.nearby,undefined)

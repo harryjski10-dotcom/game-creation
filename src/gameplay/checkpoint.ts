@@ -5,11 +5,11 @@ import {upgrades} from './progression'
 import {ids} from './relics'
 import {recipes} from './runes'
 
-export function snapshot(c:Combat,e:Exploration,r:Round,p:{x:number,z:number},crystals:Set<number>,boss?:{hp:number,phase:number}){
+export function snapshot(c:Combat,e:Exploration,r:Round,p:{x:number,z:number},crystals:Set<number>,boss?:{hp:number,phase:number,maxHp?:number}){
  const {level,xp,coins,earned,ranks,choices,drops}=c.run
  const {owned,opened,offers,forged}=c.magic
  const {hp,kills,dealt,elapsed,cooldown,guard,style,path}=c
- return {boss:boss?{hp:Math.max(1,boss.hp),phase:boss.phase}:null,phase:r.phase,ticks:r.ticks,waveDefeated:r.defeated,breakTicks:r.breakTicks,x:p.x,z:p.z,crystals:[...crystals],
+ return {boss:boss?{hp:Math.max(1,boss.hp),phase:boss.phase,maxHp:boss.maxHp}:null,phase:r.phase,ticks:r.ticks,waveDefeated:r.defeated,breakTicks:r.breakTicks,x:p.x,z:p.z,crystals:[...crystals],
   combat:{hp,kills,dealt,elapsed,cooldown,guard,style,path},
   run:{level,xp,coins,earned,ranks,choices,drops},
   owned:[...owned],opened:[...opened],offers,forged:[...forged],
@@ -21,7 +21,7 @@ const coord=(n:number)=>Number.isFinite(n)&&Math.abs(n)<=300
 function valid(s:Save){
  const a=s.run,b=s.combat
  const range={first:[0,17999],sentinel:[18000,18000],rest:[18000,18719],second:[18000,35999],gate:[36000,36000],beast:[36000,36000],exit:[36000,36000]}[s.phase]
- return (!s.boss||(count(s.boss.hp)&&s.boss.hp>0&&s.boss.hp<=1000&&[1,2,3].includes(s.boss.phase)))&&
+ return (!s.boss||(count(s.boss.hp)&&s.boss.hp>0&&s.boss.hp<=3000&&(s.boss.maxHp===undefined||(count(s.boss.maxHp)&&s.boss.maxHp>=s.boss.hp&&s.boss.maxHp<=3000))&&[1,2,3].includes(s.boss.phase)))&&
  Object.keys(a).length===7&&Object.keys(b).length===8&&Object.keys(a.ranks).length===Object.keys(upgrades).length&&
  range&&(s.waveDefeated===undefined||(count(s.waveDefeated)&&s.waveDefeated<waveQuota(Math.min(40,Math.floor(s.ticks/900)+1))))&&(s.breakTicks===undefined||(count(s.breakTicks)&&s.breakTicks<=WAVE_BREAK))&&count(s.ticks)&&s.ticks>=range[0]!&&s.ticks<=range[1]!&&coord(s.x)&&coord(s.z)&&
  [a.level,a.xp,a.coins,a.earned,b.guard,b.kills,b.dealt].every(count)&&a.level>=1&&
@@ -29,7 +29,7 @@ function valid(s:Save){
  ['balanced','blade','ward'].includes(b.style)&&['none','fortress','warlord'].includes(b.path)&&
  Object.keys(upgrades).every(k=>count(a.ranks[k as keyof typeof upgrades]))&&
  [a.choices,s.offers,s.owned,s.opened,s.forged,s.used,s.secrets,s.crystals].every(v=>Array.isArray(v)&&new Set<unknown>(v).size===v.length)&&
- [0,3].includes(a.choices.length)&&[0,3].includes(s.offers.length)&&
+ [0,3].includes(a.choices.length)&&s.offers.length<=3&&
  a.choices.every(k=>Object.hasOwn(upgrades,k))&&s.owned.every(k=>ids.includes(k))&&
  s.offers.every(k=>ids.includes(k)&&!s.owned.includes(k))&&s.forged.every(k=>Object.hasOwn(recipes,k))&&
  s.opened.every(count)&&s.crystals.every(count)&&[...s.used,...s.secrets].every(k=>typeof k==='string')&&

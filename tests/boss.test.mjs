@@ -166,3 +166,21 @@ test('Beast charge and leap finish braced for the recovery opening',async()=>{
   }
  }finally{engine.dispose()}
 })
+
+test('campaign boss rotations exercise every existing move and phase two starts with its own attacks',()=>{
+ for(const kind of ['sentinel','beast']){
+  const b=new Boss(kind,p,kind==='sentinel'?950:1800,true),player={x:0,y:0,z:3}
+  const seen=new Set()
+  for(let phase=1;phase<=b.phases;phase++){
+   if(phase>1){b.damage(1e6);assert.equal(b.phase,phase);assert.equal(b.move,'transform')}
+   const first=[]
+   for(let n=0;n<60*55;n++){
+    b.step(1/60,player,ground,()=>{})
+    if(b.data){seen.add(b.move);if(first.at(-1)!==b.move)first.push(b.move)}
+   }
+   if(phase===2)assert.equal(first[0],kind==='sentinel'?'leap':'resonance')
+   if(phase===3)assert.equal(first[0],'ascend')
+  }
+  assert.deepEqual([...seen].sort(),moveList(kind).sort())
+ }
+})

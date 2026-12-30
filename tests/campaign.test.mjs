@@ -58,19 +58,19 @@ test('normal campaign, suspended checkpoint, Sentinel, rest, gate, Beast and fir
   // Real first-wave play: allow foes to approach the automatic blade, using shield as available.
   for(let n=0;n<2400&&g.round.completed===0;n++)g.update(1/60,{x:0,z:0,jump:false,dash:false,sprint:false,ability:true})
   assert.equal(g.round.completed,1);assert.equal(c.kills,4);assert.ok(c.hp>100)
-  assert.equal(c.magic.offers.length,3);c.choose(0);assert.ok(c.magic.owned.has('universal.fireball'))
+  assert.equal(c.magic.offers.length,0);assert.equal(c.run.interval,3);assert.equal(c.run.level,1)
   assert.ok(g.round.breakTicks>0);g.checkpoint(true);const pause=g.round.breakTicks
-  g.suspend();g.campaign(true);assert.equal(g.round.completed,1);assert.equal(g.round.breakTicks,pause);assert.ok(c.magic.owned.has('universal.fireball'))
+  g.suspend();g.campaign(true);assert.equal(g.round.completed,1);assert.equal(g.round.breakTicks,pause);assert.equal(c.magic.owned.size,0)
   tick(pause+5);assert.equal(g.round.wave,2)
   c.invincible=true;g.round.ticks=17999;g.round.breakTicks=0;g.round.defeated=g.round.total;tick(1)
-  assert.equal(g.swarmCount,0);assert.equal(g.boss.kind,'sentinel')
+  assert.equal(g.swarmCount,0);assert.equal(g.boss.kind,'sentinel');assert.equal(g.boss.maxHp,950)
   tick(260);g.boss.damage(50);const hp=g.boss.hp;g.suspend();g.campaign(true);assert.equal(g.boss.hp,hp);c.invincible=true;tick(260)
   for(let i=0;i<2;i++){g.boss.damage(1e6);tick(240)}
   assert.equal(g.round.phase,'rest');assert.ok(c.run.coins>=32);tick(720)
   assert.equal(g.round.phase,'second');assert.ok(g.swarmActive)
   g.round.ticks=35999;g.round.breakTicks=0;g.round.defeated=g.round.total;tick(200);assert.equal(g.gates.stage,'open')
   g.movement.position={x:0,y:0,z:north-.2};tick(40,1)
-  assert.equal(g.boss.kind,'beast');tick(260)
+  assert.equal(g.boss.kind,'beast');assert.equal(g.boss.maxHp,1800);tick(260)
   for(let i=0;i<3;i++){g.boss.damage(1e6);tick(240)}
   tick(200);assert.equal(g.gates.stage,'exit')
   g.movement.position={x:0,y:0,z:exitZ-.2};tick(40,1)

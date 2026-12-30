@@ -23,7 +23,7 @@ export function levelMenu(c:Combat,clear:()=>void,resume:()=>void,open:()=>void,
  let count=-1
  const dialog=document.createElement('dialog')
  dialog.id='level-up';dialog.setAttribute('aria-labelledby','reward-title')
- dialog.innerHTML='<small>IRONCLAD &nbsp; ◆ &nbsp; RUN LEVEL</small><h2 id="reward-title"></h2><p>Choose one blessing for this run</p><div></div><footer>Paused &nbsp; · &nbsp; Press 1, 2 or 3 to choose</footer>'
+ dialog.innerHTML='<small>ELDERGROVE &nbsp; ◆ &nbsp; RUN LEVEL</small><h2 id="reward-title"></h2><p>Choose one blessing for this run</p><div></div><footer>Paused &nbsp; · &nbsp; Press 1, 2 or 3 to choose</footer>'
  document.body.append(dialog)
  const cards=dialog.querySelector('div')!
  dialog.oncancel=e=>e.preventDefault()
@@ -37,9 +37,9 @@ export function levelMenu(c:Combat,clear:()=>void,resume:()=>void,open:()=>void,
   clear()
   const chest=c.magic.offers.length>0
   dialog.dataset.gift=chest?'chest':'level'
-  dialog.querySelector('small')!.textContent=chest?'ELDERGROVE   ◆   ABILITY REWARD':'IRONCLAD   ◆   MILESTONE'
-  dialog.querySelector('h2')!.textContent=chest?'Choose an ability':'Level '+run.level
-  dialog.querySelector('p')!.textContent=chest?'Pick one gift. Its effect is automatic for this run.':'Choose a blessing for this run. Your next choice is at level '+run.nextBlessing+'.'
+  dialog.querySelector('small')!.textContent=chest?'ELDERGROVE   ◆   ABILITY REWARD':'ELDERGROVE   ◆   RUN UPGRADE'
+  dialog.querySelector('h2')!.textContent=chest?'Choose an ability':'Run level '+run.level
+  dialog.querySelector('p')!.textContent=chest?'Pick one gift. Its effect is automatic for this run.':'Choose a blessing for this run. Your next upgrade is at run level '+run.nextBlessing+'.'
   cards.replaceChildren()
   c.magic.offers.forEach((id,i)=>{
    const [name,tier,,desc]=catalogue[id],b=document.createElement('button')
@@ -57,16 +57,19 @@ export function levelMenu(c:Combat,clear:()=>void,resume:()=>void,open:()=>void,
  }
  dialog.onkeydown=e=>{
   if(e.repeat){e.preventDefault();return}
-  if(['1','2','3'].includes(e.key)){e.preventDefault();choose(Number(e.key)-1)}
+  if(['1','2','3'].includes(e.key)){e.preventDefault();if(Number(e.key)<=cards.children.length)choose(Number(e.key)-1)}
   if(['ArrowRight','ArrowLeft'].includes(e.key)){
    e.preventDefault()
    const i=Array.from(cards.children).findIndex(b=>b===document.activeElement)
-   ;(cards.children[(i+(e.key==='ArrowRight'?1:2))%3] as HTMLButtonElement).focus()
+   const n=cards.children.length
+   if(n)(cards.children[(i+(e.key==='ArrowRight'?1:n-1))%n] as HTMLButtonElement).focus()
   }
  }
  let previous=''
  return {dispose(){toast.remove();dialog.remove();prompt.remove();build.remove()},update(){
   prompt.hidden=c.magic.nearby<0||c.paused||c.defeated
+  prompt.disabled=c.magic.available===0
+  if(prompt.dataset.full!==String(prompt.disabled)){prompt.dataset.full=String(prompt.disabled);prompt.innerHTML=icon('chest')+(prompt.disabled?'All abilities collected':'<kbd>B</kbd> Open chest · Free')}
   const key=[...c.magic.owned,...c.magic.forged,c.swordDamage,c.shieldDamage,run.ranks.power,run.ranks.haste,run.ranks.shield].join(',')
   if(count!==c.magic.owned.size||key!==signature){
    signature=key
@@ -76,7 +79,7 @@ export function levelMenu(c:Combat,clear:()=>void,resume:()=>void,open:()=>void,
     '<p class="ability-row">'+icon('shield')+'<span>Shieldquake <small>Q · '+c.shieldDamage+' dmg</small></span><b id="ability-shield-status">Ready</b></p>'
    for(const id of c.magic.owned){
     const [name,tier,,desc]=catalogue[id],row=document.createElement('p')
-    row.className='ability-row';row.style.color=colours[tier];row.innerHTML=icon(id)+'<span>'+name+'<small>Automatic</small></span><b data-ability=+id+></b>'
+    row.className='ability-row';row.style.color=colours[tier];row.innerHTML=icon(id)+'<span>'+name+'<small>Automatic</small></span><b data-ability="'+id+'"></b>'
     row.title=tiers[tier]+' · '+desc;build.append(row)
    }
    for(const id of c.magic.forged){const r=recipes[id],row=document.createElement('p');row.style.color='#ffcf83';row.innerHTML=icon(r.requires[0]!)+' '+r.name;row.title=r.description;build.append(row)}
@@ -104,11 +107,11 @@ export function levelMenu(c:Combat,clear:()=>void,resume:()=>void,open:()=>void,
   previousEarned=run.earned;previousCoins=run.coins
   toast.hidden=performance.now()>=until
   if(!practice&&run.mastery>save.value){save.add(run.mastery-save.value);run.mastery=save.value}
-  const next='Lv '+run.level+'   ·   '+run.xp+' / '+run.target+' XP   ·   Gift at Lv '+run.nextBlessing
+  const next='Run level '+run.level+' · '+run.xp+' / '+run.target+' run XP · Upgrade at '+run.nextBlessing
   if(previous!==next+run.mastery){
    previous=next+run.mastery;meter.max=run.target;meter.value=run.xp;caption.textContent=next
    mastery.textContent=practice?'Practice · '+run.earned+' XP earned · Not saved':
-    'Mastery '+run.masteryLevel+'  ·  '+run.mastery+' XP'+(save.failed?'  ·  Save unavailable':'')
+    'Ironclad Lv '+run.masteryLevel+' · '+run.mastery+' lifetime XP (permanent)'+(save.failed?'  ·  Save unavailable':'')
   }
   if(c.paused&&!dialog.open)show()
  }}

@@ -21,3 +21,10 @@ test('stratified draws favour common rewards while keeping mythic accessible',()
  }
  assert.ok(counts[0]>counts[3]&&counts[3]>counts[5]&&counts[5]>0)
 })
+
+test('chests with fewer than three unowned powers offer all remaining powers and cannot reopen',()=>{
+ const t=new Treasure();for(const id of ids.slice(0,-2))t.owned.add(id)
+ t.nearby=20;t.open(()=>.5);assert.equal(t.offers.length,2);t.choose(0)
+ t.nearby=21;t.open(()=>.5);assert.equal(t.offers.length,1);t.choose(0)
+ t.nearby=22;t.open(()=>.5);assert.equal(t.offers.length,0);assert.equal(t.available,0)
+})

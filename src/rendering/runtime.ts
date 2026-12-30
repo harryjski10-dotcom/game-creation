@@ -165,6 +165,7 @@ export class GameRuntime {
           if(visible)this.locator.style.transform='translate3d('+Math.round(point.x)+'px,'+Math.round(point.y)+'px,0) translate(-50%,-50%) rotate(45deg)';
         }else this.locator.hidden=true;
       }
+      const cameraLabel=document.querySelector('#camera-label');if(cameraLabel&&cameraLabel.textContent!==this.content.cameraMode)cameraLabel.textContent=this.content.cameraMode;
       this.combatHud();this.healthTags(alpha);this.levels.update();this.exploration?.update();this.bosses?.update();
       if(this.dash) this.dash.textContent = m.cooldown>0 ? m.cooldown.toFixed(1)+'s' : 'Ready';
     } catch (error) {
@@ -228,7 +229,7 @@ export class GameRuntime {
     if(this.startRun){this.startRun.textContent=this.campaign?(this.content.round?'Save & leave':'Main menu'):this.content.swarmActive?'End survival':'Start survival';}
     if(this.defeat&&this.defeat.hidden===c.defeated){
       this.defeat.hidden=!c.defeated;
-      if(c.defeated){this.input.clear();if(this.score)this.score.textContent=c.kills+' defeated · '+time+' survived · Level '+c.run.level+' · '+c.run.coins+' coins · +'+c.run.earned+((this.practice||this.explorationTrial||this.bossTrial||this.chests||this.lab||new URLSearchParams(location.search).has('test'))?' practice XP':' mastery XP');this.retry?.focus();}
+      if(c.defeated){this.input.clear();if(this.score)this.score.textContent=c.kills+' defeated · '+time+' survived · Run level '+c.run.level+' · '+c.run.coins+' coins · +'+c.run.earned+((this.practice||this.explorationTrial||this.bossTrial||this.chests||this.lab||new URLSearchParams(location.search).has('test'))?' practice XP':' run XP · Ironclad Lv '+c.run.masteryLevel);this.retry?.focus();}
     }
     const cam=this.content.scene.activeCamera,canvas=this.engine.getRenderingCanvas();
     let n=0;
@@ -254,7 +255,7 @@ export class GameRuntime {
     if(event.code==='KeyR' &&this.content.combat.defeated&&!event.repeat&&!event.ctrlKey&&!event.metaKey&&!event.altKey){this.exploreMap();return;}
     if(event.target===this.selector)return;
     if(event.code==='KeyB'&&!event.repeat&&!event.ctrlKey&&!event.altKey&&!event.metaKey){
-      if(this.exploration?.available)this.exploration.open();else this.chestAction();return
+      this.content.scanInteractions();if(this.content.exploration.nearby&&this.exploration)this.exploration.open();else this.chestAction();return
     }
     if(this.campaign&&['KeyG','KeyH','KeyJ'].includes(event.code)){
       if(event.code==='KeyH'&&!event.repeat)this.begin()
@@ -263,7 +264,7 @@ export class GameRuntime {
     if(event.code==='KeyG' && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey)this.content.preview();
     if(event.code==='KeyH' && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey) this.content.toggleSwarm();
     if(event.code==='KeyJ' && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey) this.content.fullHorde();
-    if(event.code==='KeyC' && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey) this.content.toggleView();
+    if(event.code==='KeyC' && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey) {this.content.toggleView();const label=document.querySelector('#camera-label');if(label)label.textContent=this.content.cameraMode;}
   };
 
   private readonly resize = (): void => {

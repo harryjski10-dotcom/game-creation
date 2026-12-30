@@ -31,13 +31,15 @@ export class Treasure{
  opened=new Set<number>()
  offers:Relic[]=[]
  nearby=-1
+ get available(){return ids.filter(id=>!this.owned.has(id)||this.borrowed.has(id)).length}
  reset(){this.borrowed.clear();this.owned.clear();this.opened.clear();this.offers=[];this.nearby=-1}
  open(random=Math.random){
   if(this.nearby<0||this.opened.has(this.nearby)||this.offers.length)return
   const pool=ids.filter(id=>!this.owned.has(id)||this.borrowed.has(id))
-  if(pool.length<3)return
+  if(!pool.length)return
+  const count=Math.min(3,pool.length)
   const weight=(id:Relic)=>weights[catalogue[id][1]]!
-  while(this.offers.length<3){
+  while(this.offers.length<count){
    let draw=random()*pool.reduce((sum,id)=>sum+weight(id),0)
    const index=pool.findIndex(id=>(draw-=weight(id))<0)
    this.offers.push(pool.splice(index,1)[0]!)

@@ -1,3 +1,4 @@
+import {gaitStep,legPose} from './ironclad-gait'
 import {CreateRibbon} from '@babylonjs/core/Meshes/Builders/ribbonBuilder';
 import type { Scene } from '@babylonjs/core/scene';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
@@ -127,9 +128,10 @@ export function createIronclad(scene:Scene) {
     oval(knee,'joint',black,0,0,0,.188,.19,.19);
     oval(knee,'poleyn',edge,0,0,.081,.205,.184,.142);
     shell(knee,'greave',iron,0,0,0,[[-.412,.07,.081],[-.345,.066,.078],[-.184,.094,.112,-.014],[-.105,.099,.111],[-.065,.085,.096]]);
-    oval(knee,'ankle',trim,0,-.377,0,.166,.098,.194);
-    oval(knee,'sabatons',trim,0,-.415,.055,.20,.149,.351);
-    oval(knee,'toe',iron,0,-.421,.158,.196,.128,.219);
+    const ankle=joint('ankle hinge',knee,0,-.415)
+    oval(ankle,'ankle',trim,0,.038,0,.166,.098,.194);
+    oval(ankle,'sabatons',trim,0,0,.055,.20,.149,.351);
+    oval(ankle,'toe',iron,0,-.006,.158,.196,.128,.219);
     const arm=joint('shoulder',body,s*.342,.466);
     oval(arm,'sleeve',black,0,-.137,0,.184,.41,.197);
     shell(arm,'rerebrace',iron,0,0,0,[[-.29,.087,.091],[-.11,.105,.112],[0,.088,.101]]);
@@ -163,7 +165,7 @@ export function createIronclad(scene:Scene) {
       plate(shield,'dawn star',brass,[[-.31,.001,.139],[-.035,.044,.158],[.045,.17,.158,.045],[.081,.045,.159],[.223,.001,.16]])
       oval(shield,'boss',edge,0,.04,.167,.104,.104,.067);
     }
-    return {leg,knee,arm,elbow,s};
+    return {leg,knee,ankle,arm,elbow,s};
   });
   let cut=0,lastSwing=-1
   let board:TransformNode|undefined,lean=0,tuck=0,hover=0;
@@ -230,13 +232,13 @@ export function createIronclad(scene:Scene) {
       return boot
     })
   }
-  let time=0,phase=0,run=0,dodge=0,air=0,land=0,ground=true;
+  let time=0,phase=0,gait=0,pace=0,run=0,dodge=0,air=0,land=0,ground=true;
   return {root,
     trails(m:Movement,reduced:boolean){
       for(const w of wakes)w.update(!reduced&&!!w.anchor.isEnabled()&&m.grounded&&Math.hypot(m.velocity.x,m.velocity.z)>2&&!m.rolling)
     },
     update(m:Movement,dt:number,reset=false,combat?:Combat){
-      if(reset){time=phase=run=dodge=air=land=0;ground=true;}
+      if(reset){time=phase=gait=pace=run=dodge=air=land=0;ground=true;}
       const speed=Math.hypot(m.velocity.x,m.velocity.z);
       time+=dt;
       const blend=1-Math.exp(-19*dt);
@@ -244,6 +246,10 @@ export function createIronclad(scene:Scene) {
       ground=m.grounded;
       land=Math.max(0,land-dt*5);
       run+=(Math.min(1,speed/8)-run)*blend;
+      const moved=Math.min(.5,Math.hypot(m.position.x-m.previous.x,m.position.z-m.previous.z))
+      const sprint=Math.max(0,Math.min(1,(speed-5.4)/2.6))
+      pace+=(Math.min(1,speed/2.2)-pace)*(1-Math.exp(-12*dt))
+      if(m.grounded&&speed>.12&&m.dashRemaining<=0)gait=(gait+moved/(2.65+.65*sprint))%1
       air+=(Number(!ground)-air)*blend;
       dodge+=(Number(m.dashRemaining>0)-dodge)*blend;
       phase+=Math.min(speed,8)*dt*2.35*(1-air)*(1-dodge);
@@ -253,21 +259,25 @@ export function createIronclad(scene:Scene) {
       for(const boot of skates)boot.setEnabled(skating)
       if(riding&&!board)board=deck();
       board?.setEnabled(riding);
-      const stride=run*(1-air)*(1-dodge)*(riding||skating?0:1);
+      const stride=pace*(1-air)*(1-dodge)*(riding||skating?0:1);
       const breath=Math.sin(time*2.7);
-      hips.position.y=.91+.044*stride*Math.abs(Math.sin(phase))-.102*land-.12*dodge;
-      body.rotation.x=.045+.22*run+.52*dodge+.22*land+.022*breath;
-      body.rotation.y=.105*stride*Math.sin(phase);
+      hips.position.y=.91-stride*(.078+.014*sprint)+.021*stride*Math.cos(gait*4*Math.PI)-.102*land-.12*dodge;
+      body.rotation.x=.04+.10*run+.12*sprint+.52*dodge+.22*land+.015*breath;
+      body.rotation.y=.075*stride*Math.sin(gait*2*Math.PI);
       head.rotation.x=-body.rotation.x*.62;
       plume.rotation.x=-.13*run+.04*Math.sin(time*6);
       plume.rotation.y=.09*Math.sin(time*4)+.18*air;
-      for(const {leg,knee,arm,elbow,s} of limbs){
-        const swing=s*Math.sin(phase)*stride;
-        leg.rotation.x=.84*swing-air*(.48+s*.38)-.39*land+s*.67*dodge;
-        knee.rotation.x=.12+Math.max(0,s*Math.cos(phase))*stride*.91+.68*air+.73*land+.63*dodge;
-        arm.rotation.x=-.61*swing-.13+.25*dodge+s*.29*air;
-        arm.rotation.z=s*(.12+.17*air+.085*run);
-        elbow.rotation.x=-.36-.39*run-.28*air;
+      for(const {leg,knee,ankle,arm,elbow,s} of limbs){
+        const step=gaitStep(gait+(s===1?.5:0),sprint)
+        const pose=legPose(hips.position.y-.075-step.lift*stride,step.z*stride)
+        const weight=stride
+        leg.rotation.x=pose.hip*weight-air*(.48+s*.38)-.39*land+s*.67*dodge
+        knee.rotation.x=.12*(1-weight)+pose.knee*weight+.68*air+.73*land+.63*dodge
+        ankle.rotation.x=pose.ankle*weight
+        const swing=step.z*stride/.35
+        arm.rotation.x=.34*swing-.13+.25*dodge+s*.29*air-(s<0?.08*run:0)
+        arm.rotation.z=s*(.12+.17*air+.065*run)
+        elbow.rotation.x=-.36-.25*run-.28*air
       }
       if(tr&&flags){
         if(reset)lean=tuck=hover=frost=wallLean=flight=drive=0

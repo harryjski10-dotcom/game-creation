@@ -29,11 +29,11 @@ export class Exploration{
  scan(pos:Point,c:Combat,clear:(a:Point,b:Point,site:Point)=>boolean,active:boolean){
   this.nearby=undefined
   if(!active||c.paused||c.defeated)return
-  let best=3.8
+  let best=4.5
   const eye={...pos,y:pos.y+1.2}
   for(const station of this.stations){
    const d=Math.hypot(pos.x-station.x,pos.z-station.z)
-   if(d>=best||Math.abs(pos.y-station.y)>2.3||!clear(eye,{...station,y:station.y+1.2},station))continue
+   if(d>=best||Math.abs(pos.y-station.y)>2.4||!clear(eye,{...station,y:station.y+1.2},station))continue
    best=d;this.nearby=station
   }
   for(const secret of this.secrets){

@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {Progression,rewards} from '../src/gameplay/progression.ts'
+import {Progression,rewards,campaignBlessingInterval} from '../src/gameplay/progression.ts'
 import {masteryCounter} from '../src/gameplay/mastery.ts'
 const here={x:0,y:0,z:0},open=()=>true
 test('pickups obey distance, elevation and cover, then credit both tracks once',()=>{
@@ -38,12 +38,12 @@ test('a single 800 XP haul retains every crossed milestone and the remainder',()
  p.choose(0);assert.equal(p.level,10);assert.ok(p.paused)
  p.choose(0);assert.deepEqual([p.level,p.xp,p.mastery,p.coins,p.paused],[10,35,800,80,false])
 })
-test('dense drops merge without losing currency or XP, Insight affects both tracks',()=>{
+test('dense drops merge without losing currency or XP, Insight boosts only run XP',()=>{
  const p=new Progression();p.ranks.wisdom=1
  for(let n=0;n<50;n++)for(const kind of Object.keys(rewards))p.drop(kind,0,0,0)
  assert.equal(p.drops.length,256)
  p.collect(here,open)
- assert.deepEqual([p.coins,p.mastery,p.earned],[550,5700,5700])
+ assert.deepEqual([p.coins,p.mastery,p.earned],[550,4750,5700])
 })
 test('mastery survives reload, rejects invalid saves and warns on storage denial',()=>{
  const s=new Map(),store=()=>({getItem:k=>s.get(k),setItem:(k,v)=>s.set(k,v)})
@@ -59,4 +59,15 @@ test('coin balance accepts valid future purchases and rejects overspending and i
  for(const invalid of [-1,NaN,Infinity,1.5,3])assert.ok(!p.spendCoins(invalid))
  assert.equal(p.coins,2);assert.ok(p.spendCoins(1));assert.equal(p.coins,1)
  p.reset();assert.equal(p.coins,0)
+})
+
+test('campaign run upgrades at 3, 6, 9; character XP stays separate and survives reset',()=>{
+ const p=new Progression(()=>0);p.interval=campaignBlessingInterval;p.ranks.wisdom=1
+ const earned=[]
+ for(let i=0;i<50;i++){
+  p.drop('Sporekeeper',0,0,0);p.collect(here,open)
+  if(p.paused){earned.push(p.level);p.choose(0)}
+ }
+ assert.deepEqual(earned,[3,6,9,12]);assert.equal(p.mastery,1000);assert.equal(p.earned,1200)
+ const permanent=p.masteryLevel;p.reset();assert.equal(p.level,1);assert.equal(p.masteryLevel,permanent)
 })

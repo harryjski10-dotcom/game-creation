@@ -105,7 +105,8 @@ export function explorationMenu(game:Game,clear:()=>void,resume:()=>void,trial=f
   prompt.hidden=!s||c.magic.nearby>=0||c.paused||c.defeated||dialog.open
   if(s){
    const name={forge:'Forge runes',shrine:'Visit shrine',fountain:'Healing spring',merchant:'Trade'}[s.kind]
-   const text='B '+name+' · '+s.name
+   const exhausted=exp.options(c,s).every(item=>!!item.disabled)
+   const text='B '+name+' · '+s.name+(exhausted?' · View status':'')
    if(prompt.textContent!==text)prompt.textContent=text
   }
   if(revision!==exp.messageRevision){revision=exp.messageRevision;toast.textContent=exp.message;until=performance.now()+3000}

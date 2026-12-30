@@ -1,5 +1,6 @@
 import {journal,snapshot,restore} from '../gameplay/checkpoint'
 import {Round} from '../gameplay/round'
+import {campaignBlessingInterval} from '../gameplay/progression'
 import {pickupView} from './drops'
 import {magicView} from './magic-view'
 import {sites,discoveries,placeName} from '../gameplay/eldergrove'
@@ -9,7 +10,7 @@ import {drawCourse} from './lab-course'
 import {kitFor,course,bank,stations,type Preset} from '../gameplay/movement-lab'
 import { Gates, arenaRadius, arenaX, north, exitZ } from '../gameplay/gates';
 import { gateways } from './gates';
-import {Boss,crystalSites} from '../gameplay/boss'
+import {Boss,crystalSites,campaignBossHP} from '../gameplay/boss'
 import {bossView} from './boss-view'
 import {BossCinematic} from '../gameplay/boss-cinematic'
 import type { Engine } from '@babylonjs/core/Engines/engine';
@@ -97,7 +98,7 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false) {
   let bossHP=1000,trialHP=300
   let miniWon=false,miniSpawnWait=0
   function startBoss(kind:'sentinel'|'beast',hp:number){
-    boss=new Boss(kind,kind==='sentinel'?{x:48,y:world.floor(48,-62),z:-62}:{x:0,y:0,z:3},hp)
+    boss=new Boss(kind,kind==='sentinel'?{x:48,y:world.floor(48,-62),z:-62}:{x:0,y:0,z:3},hp,!!round)
     boss.yaw=Math.PI // Both entrances face the southern approach.
     miniSpawnWait=0
     cinematic.start(kind,{...boss.p,x:boss.p.x+(kind==='beast'?arenaX:0)},reducedFX)
@@ -114,21 +115,35 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false) {
   let swarm:Swarm|undefined;
   let swarmView:ReturnType<typeof createSwarmView>|undefined;
   function clearSwarm(){swarm?.clear();swarm=undefined;swarmView?.clear();combat.clearThreats();}
+  const interactionRange=4.5
+  function interactionClear(a:Position,b:Position,site:{x:number,z:number}){
+    // Ignore the interacted object's own collision body (including tall shrines).
+    return !nearby.some(box=>!(Math.abs(box.x-site.x)<.01&&Math.abs(box.z-site.z)<.01)&&obstructsCamera(a,b,box))
+  }
   function findChest(){
     const pos=movement.position,magic=combat.magic
     magic.nearby=-1
-    if(lab||gates.inside||combat.defeated||combat.paused)return
-    magic.nearby=chests.findIndex((chest,i)=>{
-      if(magic.opened.has(i)||Math.abs(chest.y-pos.y)>2.3||Math.hypot(chest.x-pos.x,chest.z-pos.z)>3.8)return false
-      // Trace toward the lid, above the chest's own collider.
-      const a={...pos,y:pos.y+1.2},b={...chest,y:chest.y+1.35}
-      return swarm?swarm.lineClear(a,b):!nearby.some(box=>obstructsCamera(a,b,box))
+    if(lab||gates.inside||combat.defeated||combat.paused||cinematic.active)return
+    refreshColliders()
+    let best=interactionRange
+    chests.forEach((chest,i)=>{
+      const d=Math.hypot(chest.x-pos.x,chest.z-pos.z)
+      if(magic.opened.has(i)||Math.abs(chest.y-pos.y)>2.4||d>best)return
+      if(interactionClear({...pos,y:pos.y+1.2},{...chest,y:chest.y+1.05},chest)){best=d;magic.nearby=i}
     })
   }
   function scanExploration(){
     if(!gates.inside)refreshColliders()
-    exploration.scan(movement.position,combat,(a,b,site)=>!nearby.some(box=>
-      !(box.x===site.x&&box.z===site.z)&&obstructsCamera(a,b,box)),!lab&&!gates.inside&&gates.stage==='sealed')
+    exploration.scan(movement.position,combat,interactionClear,!lab&&!gates.inside&&!cinematic.active&&(gates.stage==='sealed'||gates.stage==='open'))
+  }
+  function scanInteractions(){
+    findChest();scanExploration()
+    const i=combat.magic.nearby,station=exploration.nearby
+    if(i<0||!station)return
+    const chest=chests[i]!,p=movement.position
+    const chestDistance=Math.hypot(chest.x-p.x,chest.z-p.z),stationDistance=Math.hypot(station.x-p.x,station.z-p.z)
+    if(combat.magic.available===0||stationDistance<chestDistance){combat.magic.nearby=-1}
+    else exploration.nearby=undefined
   }
   function startSwarm(count:number,keepExploration=false){
     clearSwarm();if(!keepExploration)resetRun();stress=count>=100;
@@ -147,7 +162,7 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false) {
   const offset=()=>gates.inside?arenaX:0;
   function relocate(m:Movement,z:number){
     clearSwarm();combat.magic.clearTransient();movement=m;m.reset();m.position.z=z;m.previous={...m.position};
-    closeView=false;collisionX=Infinity;snap();
+    collisionX=Infinity;snap();
   }
   let collisionX=Infinity,collisionZ=Infinity;
   function refreshColliders(){
@@ -158,21 +173,28 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false) {
   }
   refreshColliders();
   const follow=new Vector3(SPAWN.x,SPAWN.y+.8,SPAWN.z);
-  let closeView=false;
+  type CameraMode='Normal'|'Close'|'Tactical'
+  const cameraModes:CameraMode[]=['Normal','Close','Tactical']
+  let cameraMode:CameraMode='Normal'
+  let back=15.8,height=13.9,heading=0;
   let yaw=0;
   // Preserve the elevated main angle. Close view trails the rendered facing,
   // leaving movement and gate directions in their original world coordinates.
-  const placeCamera=(gateScale:number)=>{
-    const back=(closeView?11.2:15.8)*gateScale;
-    const heading=closeView?yaw:0;
-    camera.position.copyFrom(follow).addInPlaceFromFloats(
-      -Math.sin(heading)*back,(closeView?8.45:13.9)*gateScale,-Math.cos(heading)*back);
-    camera.setTarget(follow);
+  const placeCamera=(gateScale:number,dt=0,snap=false)=>{
+    const close=cameraMode==='Close',wide=cameraMode==='Tactical'
+    const desiredBack=(close?11.2:wide?29:15.8)*gateScale
+    const desiredHeight=(close?8.45:wide?39:13.9)*gateScale
+    const desiredHeading=close?yaw:0
+    const f=snap||reducedFX?1:1-Math.exp(-12*Math.max(0,Math.min(dt,.1)))
+    back+=(desiredBack-back)*f;height+=(desiredHeight-height)*f
+    heading+=Math.atan2(Math.sin(desiredHeading-heading),Math.cos(desiredHeading-heading))*f
+    camera.position.copyFrom(follow).addInPlaceFromFloats(-Math.sin(heading)*back,height,-Math.cos(heading)*back)
+    camera.setTarget(follow)
   };
   const snap=()=>{
     follow.set(movement.position.x+offset(),movement.position.y+.8,movement.position.z);
     yaw=combatYaw=movement.facing;
-    placeCamera(1);
+    placeCamera(1,0,true);
   };
   let station:keyof typeof stations='Wall lane'
   function goTo(name:keyof typeof stations){
@@ -190,7 +212,7 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false) {
   function checkpoint(force=false){
     if(!round)return
     const done=gates.stage==='complete'
-    const marker=[round.phase,round.ticks-(round.phase==='rest'?round.ticks%900:0),round.defeated,combat.run.mastery,combat.run.coins,combat.run.choices.join(),combat.magic.offers.join(),combat.magic.forged.size,exploration.used.size,exploration.secretsFound.size,combat.path].join('|')
+    const marker=[round.phase,round.ticks-(round.phase==='rest'?round.ticks%900:0),round.defeated,combat.run.mastery,combat.run.coins,combat.run.choices.join(),combat.magic.owned.size,combat.magic.opened.size,combat.magic.offers.join(),combat.magic.forged.size,exploration.used.size,exploration.secretsFound.size,combat.path].join('|')
     if(!force&&!done&&!combat.defeated&&stamp===marker&&performance.now()<nextSave)return
     stamp=marker;nextSave=performance.now()+5000
     saves.write(combat.run.mastery,done||combat.defeated?null:snapshot(combat,exploration,round,movement.position,crystals,boss),done)
@@ -208,14 +230,14 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false) {
     relocate(valley,-72)
     valley.position={x:48,y:world.floor(48,-72),z:-72}
     valley.previous={...valley.position};snap()
-    startBoss('sentinel',500)
+    startBoss('sentinel',campaignBossHP.sentinel)
   }
   function campaign(resume:boolean,style:Combat['style']='balanced'){
     const saved=resume?saves.profile.active:null
     if(resume&&!saved)return
     resetRun();gates.reset();relocate(valley,SPAWN.z)
     round=new Round()
-    combat.run.interval=2
+    combat.run.interval=campaignBlessingInterval
     combat.style=style
     if(saved){
       restore(saved,combat,exploration,round)
@@ -223,7 +245,7 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false) {
       if(round.phase==='beast'||round.phase==='exit'){
         gates.stage='arena';relocate(arena,-22)
         if(round.phase==='exit')gates.victorious()
-        else startBoss('beast',1000)
+        else startBoss('beast',campaignBossHP.beast)
       }else if(round.phase==='sentinel')midway()
       else{
         valley.position={x:saved.x,y:world.floor(saved.x,saved.z),z:saved.z}
@@ -232,8 +254,8 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false) {
       }
     }
     if(saved?.boss&&boss){
-      boss.phase=saved.boss.phase
-      boss.actor.hp=Math.min(boss.maxHp,saved.boss.hp)
+      const priorMax=saved.boss.maxHp??(boss.kind==='sentinel'?500:1000)
+      boss.restorePhase(saved.boss.phase,saved.boss.hp*boss.maxHp/priorMax)
     }
     if(round.phase==='first'||round.phase==='second')populate()
     checkpoint(true)
@@ -279,12 +301,12 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false) {
       }
       startSwarm(18);findChest();scanExploration()
     },
-    openChest(){if(combat.paused)return;findChest();combat.magic.open()},
-    scanExploration,
+    openChest(){if(combat.paused)return;findChest();combat.magic.open();if(combat.magic.nearby>=0&&!combat.magic.available)exploration.notify('All universal abilities already collected')},
+    scanExploration,scanInteractions,
     useStation(stationId:string,action:string){scanExploration();return exploration.act(combat,stationId,action)},
     // Explicit opt-in exploration lab: no resources or teleporters in normal runs.
     visitTrial(id:string){
-      const station=exploration.stations.find(s=>s.id===id)??exploration.secrets.find(s=>s.id===id)
+      const station=exploration.stations.find(s=>s.id===id)??exploration.secrets.find(s=>s.id===id)??(id.startsWith('chest:')?chests[Number(id.split(':')[1])]:undefined)
       if(!station||lab||combat.paused||combat.defeated)return false
       const candidates=Array.from({length:12},(_,i)=>({x:station.x+Math.sin(i*Math.PI/6)*2.7,z:station.z-Math.cos(i*Math.PI/6)*2.7}))
       const approach=candidates.find(p=>{
@@ -337,10 +359,11 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false) {
         gates.victorious();
       }
     },
-    toggleView(){closeView=!closeView;},
+    get cameraMode(){return cameraMode},
+    toggleView(){cameraMode=cameraModes[(cameraModes.indexOf(cameraMode)+1)%cameraModes.length]!;},
     update(dt:number,input:Intent){
       if(lab){
-        if(input.reset)goTo(station)
+        if(input.reset){cameraMode='Normal';goTo(station)}
         else {refreshColliders();movement.update(dt,input)}
         if(input.reset)resetRun()
         else combat.step(dt,movement,{...input,attack:false,ability:false})
@@ -348,8 +371,8 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false) {
         return
       }
       if(combat.paused&&!input.reset)return;
-      if(input.reset&&round){suspend();return}
-      if(input.reset){gates.reset();resetRun();relocate(valley,SPAWN.z);}
+      if(input.reset&&round){cameraMode='Normal';suspend();return}
+      if(input.reset){cameraMode='Normal';gates.reset();resetRun();relocate(valley,SPAWN.z);}
       if(combat.defeated)return;
       if(cinematic.active){
         // Gate and emergence animations advance, but the player cannot be hurt or move during a shot.
@@ -375,7 +398,7 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false) {
         else pos.z=line+(movement.previous.z<=line?-1.25:1.25);
       }
       gates.step(dt,pos.x,movement.previous.z,pos.z);
-      if(!inside&&gates.inside){relocate(arena,-22);if(round){round.phase='beast';startBoss('beast',1000)}else if(bossTrial){combat.baseHP=trialHP;combat.hp=combat.maxHP;crystals.clear();startBoss('beast',bossHP)}}
+      if(!inside&&gates.inside){relocate(arena,-22);if(round){round.phase='beast';startBoss('beast',campaignBossHP.beast)}else if(bossTrial){combat.baseHP=trialHP;combat.hp=combat.maxHP;crystals.clear();startBoss('beast',bossHP)}}
 
       const killsBefore=combat.kills
       const fighting=round?.fighting
@@ -407,7 +430,7 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false) {
         swarm?.step(dt,pos,!round,true,combat.elapsed,stress);
         combat.step(dt,movement,input,swarm??(round?(gates.inside?bossTargets:peaceTargets):undefined));
       }
-      findChest();scanExploration()
+      scanInteractions()
       if((swarm||round)&&!combat.defeated){
         const targets=swarm??(gates.inside?bossTargets:peaceTargets)
         combat.run.collect(pos,(a,b)=>targets.lineClear(a,b),magic.owned.has('universal.magnet')?3:0)
@@ -418,8 +441,6 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false) {
         if(round.completed>completed){
           combat.hp=Math.min(combat.maxHP,combat.hp+10)
           combat.projectiles.length=combat.hazards.length=0
-          if(round.completed===1&&magic.owned.size===0&&!magic.offers.length)
-            magic.offers=['universal.fireball','universal.bolt','universal.blade']
         }
         if(before!==round.phase){
           if(round.phase==='sentinel')midway()
@@ -441,18 +462,20 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false) {
       combatYaw+=Math.atan2(Math.sin(attackYaw-combatYaw),Math.cos(attackYaw-combatYaw))*blend;
       player.rotation.y=combatYaw;
       // Frame both participants without losing player readability at long range.
-      const b=boss&&!boss.finished?boss:undefined;
+      const b=boss&&!boss.finished?boss:undefined,closeView=cameraMode==='Close',wideView=cameraMode==='Tactical';
       const dx=b?b.p.x+offset()-p.x:0,dz=b?b.p.z-p.z:0,span=Math.hypot(dx,dz),share=b&&!closeView?Math.min(.29,9/Math.max(1,span)):0;
       follow.x+=(p.x+dx*share-follow.x)*blend;follow.y+=(p.y+(b&&!closeView?(b.kind==='beast'?2.6:1.8):.8)-follow.y)*blend;follow.z+=(p.z+dz*share-follow.z)*blend;
       const gateDistance=Math.hypot(p.x-offset(),p.z-(gates.inside?exitZ:north));
       const zoom=1+.29*Math.min(1,Math.max(0,(18-gateDistance)/10));
-      const bossScale=b?(closeView?1.23:b.kind==='beast'?2.05+Math.min(.3,span*.009):1.55):1;
-      placeCamera(bossScale*zoom*(lab?1+Math.min(.12,Math.hypot(movement.velocity.x,movement.velocity.z)*.007):1));
-      camera.maxZ=gates.inside?160:105;
+      const bossScale=b?(wideView?1.12:closeView?1.23:b.kind==='beast'?2.05+Math.min(.3,span*.009):1.55):1;
+      placeCamera(bossScale*zoom*(lab?1+Math.min(.12,Math.hypot(movement.velocity.x,movement.velocity.z)*.007):1),dt);
+      camera.maxZ=wideView?175:gates.inside?160:105;
       const shot=cinematic.sample;
       camera.fov=shot?.blend ? .88+(shot.fov-.88)*shot.blend : .88
       if(shot){camera.position.copyFrom(Vector3.Lerp(camera.position,Vector3.FromArray([shot.position.x,shot.position.y,shot.position.z]),shot.blend));camera.setTarget(Vector3.Lerp(follow,new Vector3(shot.target.x,shot.target.y,shot.target.z),shot.blend))}
       drawGates(gates,boss?.phase??1,crystals,reducedFX,boss?.time??0)
+      if(wideView){scene.fogStart=66;scene.fogEnd=112}
+      else {scene.fogStart=27;scene.fogEnd=54}
       if(gates.inside){
         // Keep the combatants in front of the haze as the director pulls out.
         const depth=Math.max(0,camera.position.y-12)
@@ -463,10 +486,10 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false) {
         const opacity=obstructsCamera(camera.position,{x:p.x,y:p.y+1.1,z:p.z},b)?.14:1;
         m.visibility+=(opacity-m.visibility)*blend;
       }
-      if(!gates.inside)forest.refresh(p.x,p.z,closeView);
+      if(!gates.inside)forest.refresh(p.x,p.z,closeView||wideView);
       sun.position.set(p.x+15,p.y+26,p.z-13);
       for(const [shape,mesh] of forest.treeMeshes){
-        if(Math.abs(shape.x-p.x)>(closeView?22:12) || Math.abs(shape.z-p.z)>27){mesh.visibility=1;continue;}
+        if(Math.abs(shape.x-p.x)>(wideView?38:closeView?22:12) || Math.abs(shape.z-p.z)>(wideView?43:27)){mesh.visibility=1;continue;}
         const o=(shape.style==='pine'||shape.style==='oak')?{...shape,width:shape.height*.58,depth:shape.height*.58}:shape;
         // Layered roof boards compound opacity. Fade the house and sails together.
         const house=shape.style==='lodge'||shape.style==='mill';

@@ -1,4 +1,5 @@
 export const blessingInterval=5
+export const campaignBlessingInterval=3
 export const rewards={Hollowling:5,Barkbound:15,Thornstalker:10,Ruinboar:15,Blightwisp:20,Sporekeeper:20,Duskfang:10}
 export const upgrades={
  power:['Warborn','+15% attack damage','✦'],
@@ -56,7 +57,7 @@ export class Progression{
    if((d.x-p.x)**2+(d.z-p.z)**2>radius*radius||Math.abs(d.y-p.y)>2.5||
      !clear({x:p.x,y:p.y+.75,z:p.z},{x:d.x,y:d.y+.6,z:d.z}))continue
    const value=Math.round(d.xp*(1+.2*this.ranks.wisdom))
-   this.xp+=value;this.mastery+=value;this.earned+=value;this.coins+=d.coins
+   this.xp+=value;this.mastery+=d.xp;this.earned+=value;this.coins+=d.coins
    this.pool.push(d);this.drops[i]=this.drops.at(-1)!;this.drops.pop()
   }
   this.offer()

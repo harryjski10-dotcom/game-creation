@@ -53,12 +53,13 @@ test('Ironclad animates independently of collision and switches between elevated
      const main=camera.position.clone();
      game.render(1,1/60,0,Math.PI/2);assert.ok(camera.position.z>start.z-4);assert.deepEqual(game.movement.position,start);step();
      assert.ok(start.z-main.z>13.4 && main.y-start.y>12);
-     game.toggleView();step();
+     game.toggleView();for(let i=0;i<9;i++)game.render(1,.1);
      assert.ok(camera.position.z<start.z && start.z-camera.position.z<13.4);
      assert.ok(camera.position.y<main.y && camera.position.y>start.y+6);
      assert.ok(Math.abs(camera.position.x-start.x)<.001);
      assert.deepEqual(game.movement.position,start);
-     game.toggleView();step();assert.ok(camera.position.equalsWithEpsilon(main,.001));
+     game.toggleView();for(let i=0;i<9;i++)game.render(1,.1);assert.equal(game.cameraMode,'Tactical');assert.ok(camera.position.y>main.y+20);assert.ok(camera.position.z<main.z-10);assert.ok(game.scene.fogEnd>=100)
+     game.toggleView();for(let i=0;i<10;i++)game.render(1,.1);assert.ok(camera.position.equalsWithEpsilon(main,.01));assert.equal(game.cameraMode,'Normal')
      game.toggleView();
      for(let i=0;i<50;i++)step({x:1});
      assert.ok(camera.position.x<game.movement.position.x-9);
@@ -180,10 +181,10 @@ test('chest playtest starts in range, freezes the swarm and grants a free run-on
   const {createMovementScene}=await host.ssrLoadModule('/src/rendering/movement-scene.ts')
   const g=createMovementScene(engine),i={x:0,z:0,jump:false,dash:false,sprint:false},c=g.combat
   g.startRun(true);g.update(1/60,i);g.render(1,1/60)
-  assert.equal(c.magic.nearby,0);g.openChest();assert.equal(c.magic.offers.length,3)
+  assert.equal(c.magic.nearby,0);const coins=c.run.coins;g.openChest();assert.equal(c.magic.offers.length,3);assert.equal(c.run.coins,coins)
   const t=c.elapsed;g.update(1/60,i);assert.equal(c.elapsed,t)
   c.choose(0);g.update(1/60,i);assert.ok(c.elapsed>t);assert.equal(c.magic.owned.size,1)
-  assert.equal(c.run.coins,0);g.openChest();assert.ok(!c.paused)
+  g.openChest();assert.ok(!c.paused)
   const {ids}=await host.ssrLoadModule('/src/gameplay/relics.ts')
   for(const id of ids)c.magic.owned.add(id)
   for(let k=0;k<20;k++){g.update(1/60,i);if(k%5===0)g.render(1,1/60)}
