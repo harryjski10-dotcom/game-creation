@@ -15,7 +15,8 @@ try{
  const film=fixture==='traveller'?16:fixture.startsWith('intro-')?Number(fixture.slice(6)):undefined
  const turntable=fixture==='traveller'
  if(film===undefined&&!g.visualFixture(fixture))throw Error('Unknown fixture '+fixture)
- g.setVisualMode(textured?'Retro':'Smooth',film===undefined)
+ const mode=process.argv[5]??(textured?'Retro':'Smooth')
+ g.setVisualMode(mode,film===undefined)
  const views={}
  if(film!==undefined){
   if(!g.devIntro())throw Error('Cannot start storyboard')
@@ -30,7 +31,7 @@ try{
     const r=a+offset;views[name]={position:[p.x+3.3*Math.sin(r),p.y+1.05,p.z+3.3*Math.cos(r)],target:[p.x,p.y+.93,p.z],fov:.66}
    }
   }
- }else for(const mode of ['Tactical','Close']){
+ }else for(const mode of ['Normal','Tactical','Close']){
   g.setCameraMode(mode);if(mode==='Close'&&['lodge','interior'].includes(fixture))g.orbitCamera(Math.PI/.005,0);for(let i=0;i<24;i++)g.render(1,1/60)
   const c=g.scene.activeCamera
   views[mode]={position:c.position.asArray(),target:c.getTarget().asArray(),fov:c.fov}
@@ -39,19 +40,19 @@ try{
  const groups={},textures={},origin=g.cinematic.sample?.target??g.movement.position
  for(const m of g.scene.meshes){
   if(turntable&&!m.name.startsWith('Traveller · '))continue
-  if(!m.isEnabled()||!m.isVisible||m.visibility<.15||m.name.startsWith('Ambient bird')||m.name.includes('atmosphere')||m.name.includes('scattering sky')||m.name.includes('ripple')||m.name.startsWith('player')||m.name.includes('glint'))continue
+  if(!m.isEnabled()||!m.isVisible||m.visibility<.15||m.name.startsWith('Ambient bird')||m.name.includes('atmosphere')||m.name.includes('atmospheric accents')||m.name.includes('scattering sky')||m.name.includes('ripple')||m.name.startsWith('player')||m.name.includes('glint'))continue
   const p=m.getVerticesData('position'),idx=m.getIndices(),color=m.getVerticesData('color')
   if(!p?.length||!idx?.length)continue
   const mat=m.material,world=m.computeWorldMatrix(true),centre=m.getBoundingInfo().boundingSphere.centerWorld
   if(m.name!=='Blackwater reach'&&m.name!=='Eldergrove distant ridgeline'&&Math.hypot(centre.x-origin.x,centre.z-origin.z)>55)continue
-  const type=m.name==='meadow'?'terrain':m.name==='Blackwater reach'?'river':mat?.name?.includes('steel')||mat?.name==='silver'||mat?.name==='gunmetal'?'metal':m.name.includes('bird')?'bird':'general'
+  const type=m.name.includes('leaf sprays')||m.name.includes('needle sprays')?'foliage':m.name==='meadow'?'terrain':m.name==='Blackwater reach'?'river':mat?.name?.includes('steel')||mat?.name==='silver'||mat?.name==='gunmetal'?'metal':m.name.includes('bird')?'bird':'general'
   // When requested, export the actual generated albedo atlas / terrain chunk,
   // not a substitute pattern, plus the mesh's own UVs. Offline lighting is still approximate.
   const uv=m.getVerticesData('uv'),texture=mat?.albedoTexture??mat?.diffuseTexture,raw=texture?.getInternalTexture()?._bufferView
   const key=textured&&uv&&raw instanceof Uint8Array&&raw.length===texture.getSize().width*texture.getSize().height*4?'texture-'+texture.uniqueId:type
   if(key!==type&&!textures[key]){
    const {width,height}=texture.getSize();writeFileSync(dest+'/'+key+'.rgba',raw)
-   textures[key]={width,height,filename:key+'.png'}
+   textures[key]={width,height,filename:key+'.png',alpha:type==='foliage'}
   }
   const data=groups[key]??={position:[],indices:[],colour:[],uv:[],type},offset=data.position.length/3
   const base=mat?.albedoColor??mat?.diffuseColor??{r:.42,g:.47,b:.43}

@@ -4,7 +4,7 @@ Read only relevant notes. Start with [handover](../HANDOVER.md). Wiki names corr
 - [[Roadmap]] [Roadmap](Roadmap.md)
 - [[Stage-11]] [Eldergrove campaign and checkpoints](Stage-11.md)
 - [[Stage-12]] [Menus and live preview](Stage-12.md)
-- [[Art-Direction-Overhaul]] [Phase 13 specification, latest Wayfarer/water checkpoint, model register and verification](Art-Direction-Overhaul.md)
+- [[Art-Direction-Overhaul]] [Phase 13 specification, latest geometry and enemy outline checkpoint, model register and verification](Art-Direction-Overhaul.md)
 - [[Stage-12.5-UI]] [Approved UI references, HUD, main/character menus, rewards, results, settings and developer lab](Stage-12.5-UI.md)
 - [[Gameplay]] [Gameplay](Gameplay.md)
 - [[Bosses]] [Bosses](Bosses.md)

@@ -9,6 +9,7 @@ import { Vector3 as V } from '@babylonjs/core/Maths/math.vector'
 import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture'
 import { Texture } from '@babylonjs/core/Materials/Textures/texture'
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial'
+import {registerSilhouette} from './outlines'
 import { atlasUV, craftedSurface, surfaceForColor, linear, fastCrowdSurface } from './surfaces'
 
 export const kinds=['Hollowling','Barkbound','Thornstalker','Ruinboar','Blightwisp','Sporekeeper','Duskfang'] as const
@@ -69,7 +70,7 @@ class Part {
     this.f.push(k-N-2,k-1,k,k-N-2,k,k-N-1)
   }
   // Elliptical shell rings, relative height, radii, optional centre shift.
-  shell(col:number,x:number,y:number,z:number,rings:[number,number,number,number?,number?][],N=10){
+  shell(col:number,x:number,y:number,z:number,rings:[number,number,number,number?,number?][],N=12){
     rings.forEach(([dy,rx,rz,dx=0,dz=0],j)=>{
       const a=rings[Math.max(0,j-1)]!,b=rings[Math.min(rings.length-1,j+1)]!
       for(let i=0;i<=N;i++){
@@ -80,8 +81,8 @@ class Part {
       }
     })
   }
-  ball(col:number,x:number,y:number,z:number,w:number,h:number,d:number,N=8){
-    this.shell(col,x,y,z,[[-h,0,0],[-h*.54,w*.84,d*.84],[0,w,d],[h*.64,w*.78,d*.78],[h,0,0]],N)
+  ball(col:number,x:number,y:number,z:number,w:number,h:number,d:number,N=10){
+    this.shell(col,x,y,z,[[-h,0,0],[-h*.78,w*.60,d*.60],[-h*.40,w*.91,d*.91],[0,w,d],[h*.44,w*.90,d*.90],[h*.78,w*.57,d*.57],[h,0,0]],N)
   }
   // Folded plates with an offset ridge and tapered lower edge.
   plate(col:number,x:number,y:number,z:number,w:number,h:number,d:number,lean=0){
@@ -154,13 +155,13 @@ function sculpt(k:Kind){
     body.shell(hide,0,0,0,[[.26,.24,.17],[.44,.16,.13],[.61,.23,.17],[.66,.13,.11]])
     body.rod(0x352733,[0,.37,0],[0,.45,0],.22,.21,10)
     body.ball(gold,0,.41,.21,.06,.055,.022)
-    body.plate(green,0,.805,.061,.298,.214,.243)
-    body.plate(0x728638,0,.687,.226,.186,.123,.142)
+    body.shell(green,0,.805,.061,[[-.178,.091,.095,.0,.026],[-.125,.158,.145,.0,.018],[-.043,.237,.205],[.071,.234,.218],[.144,.198,.185],[.195,.111,.12],[.213,.026,.038]],16)
+    body.shell(0x728638,0,.687,.178,[[-.088,.078,.067],[ -.049,.131,.103],[.036,.168,.114],[.097,.141,.092]],12)
     body.rod(green,[0,.827,.313],[0,.713,.425],.058,.016,4)
     body.ball(ink,0,.679,.349,.158,.025,.034)
     for(const s of sides){
-      body.rod(green,[s*.234,.81,.07],[s*.56,1.01,-.08],.135,0)
-      body.rod(0xbd7644,[s*.275,.83,.158],[s*.49,.964,.004],.069,0)
+      body.rod(green,[s*.211,.81,.07],[s*.475,1.01,-.08],.10,0)
+      body.rod(0xbd7644,[s*.23,.83,.133],[s*.421,.964,.004],.049,0)
       body.rod(ivory,[s*.12,.65,.368],[s*.14,.735,.382],.027,0)
       const leg=limb('leg'+s,s*.115,.32,0)
       leg.rod(green,[s*.115,.34,0],[s*.17,.095,0],.086,.065)
@@ -180,17 +181,17 @@ function sculpt(k:Kind){
         a.rod(0x92543a,[.38,.41,.271],[.493,.668,.465],.035,0)
       }
     }
-    eyes(.137,.839,.293,.105,0xffdf42)
+    eyes(.113,.835,.269,.068,0xe4c66a)
     body.rod(green,[0,.85,.31],[0,.754,.415],.065,.032)
-    body.shell(iron,0,.88,.035,[[0,.337,.29],[.062,.321,.28],[.196,.174,.183,.041,-.02],[.302,0,0,.112,-.059]],8)
+    body.shell(iron,0,.88,.035,[[0,.259,.236],[.062,.255,.225],[.134,.223,.198],[.196,.152,.151,.028,-.02],[.282,0,0,.082,-.059]],16)
     body.rod(edge,[0,.912,.335],[.108,1.18,-.011],.026,.012,4)
     for(const s of sides){
       body.plate(iron,s*.243,.816,.142,.079,.126,.084,-s*.026)
       body.rod(hide,[s*.16,.553,.128],[s*.052,.43,.178],.029,.024)
     }
-    body.rod(0x919da1,[0,.887,.035],[0,.93,.035],.37,.367,12)
+    body.rod(0x919da1,[0,.887,.035],[0,.93,.035],.278,.272,16)
     body.rod(gold,[.084,1.124,0],[.148,1.252,-.058],.062,.012)
-    for(let i=-2;i<=2;i++)body.ball(gold,.144*i,.91,.035+Math.sqrt(.37**2-(.144*i)**2),.021,.021,.021)
+    for(let i=-2;i<=2;i++)body.ball(gold,.105*i,.91,.035+Math.sqrt(.278**2-(.105*i)**2),.013,.013,.013)
   }
   if(k==='Barkbound'){
     const bark=0x814933,moss=0x637f37,glow=0xffaa24
@@ -429,7 +430,7 @@ export function enemyRig(scene:Scene,k:Kind){
     const root=new TransformNode(k+' source',scene),parts:Record<string,Mesh>={}
     root.setEnabled(false)
     for(const [name,p] of Object.entries(sculpt(k))){
-      const mesh=p.mesh(k+' '+name,scene)
+      const mesh=p.mesh(k+' '+name,scene,true);registerSilhouette(scene,mesh,'enemy')
       mesh.parent=root;parts[name]=mesh
     }
     model={root,parts};bank.set(k,model)
@@ -469,7 +470,7 @@ export function limbPose(k:Kind,name:string,t:number,walk:number,wind:number,str
 }
 export function crowdParts(scene:Scene,k:Kind){
   return Object.entries(sculpt(k)).map(([name,part])=>{
-    const mesh=part.mesh(k+' batch '+name,scene,true),pivot=mesh.position.clone()
+    const mesh=part.mesh(k+' batch '+name,scene,true),pivot=mesh.position.clone();registerSilhouette(scene,mesh,'enemy')
     mesh.position.setAll(0);mesh.freezeWorldMatrix()
     return {name,mesh,pivot}
   })

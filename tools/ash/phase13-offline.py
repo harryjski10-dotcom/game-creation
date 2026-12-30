@@ -29,9 +29,12 @@ for name,g in data['groups'].items():
   info=data['textures'][name];layer=mesh.uv_layers.new(name='Game UV')
   texcoords=list(zip(g['uv'][::2],g['uv'][1::2]))
   layer.data.foreach_set('uv',[v for loop in mesh.loops for v in texcoords[loop.vertex_index]])
-  tex=nodes.new('ShaderNodeTexImage');tex.image=bpy.data.images.load(os.path.join(root,info['filename']));tex.interpolation='Closest'
+  tex=nodes.new('ShaderNodeTexImage');tex.image=bpy.data.images.load(os.path.join(root,info['filename']));tex.interpolation='Closest' if 'Retro' in selected_modes else 'Linear'
   multiply=nodes.new('ShaderNodeMixRGB');multiply.blend_type='MULTIPLY';multiply.inputs[0].default_value=1
   links.new(vertex.outputs['Color'],multiply.inputs[1]);links.new(tex.outputs['Color'],multiply.inputs[2]);links.new(multiply.outputs['Color'],principled.inputs['Base Color'])
+  if info.get('alpha'):
+   threshold=nodes.new('ShaderNodeMath');threshold.operation='GREATER_THAN';threshold.inputs[1].default_value=.35
+   links.new(tex.outputs['Alpha'],threshold.inputs[0]);links.new(threshold.outputs[0],principled.inputs['Alpha'])
  else:links.new(vertex.outputs['Color'],principled.inputs['Base Color'])
  principled.inputs['Metallic'].default_value=.68 if kind=='metal' else .07 if kind=='river' else .0
  principled.inputs['Roughness'].default_value=.35 if kind=='metal' else .21 if kind=='river' else .85

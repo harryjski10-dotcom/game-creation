@@ -3,11 +3,11 @@ export const smooth=(a:number,b:number,v:number)=>{const t=Math.max(0,Math.min(1
 const mixRGB=(a:readonly number[],b:readonly number[],t:number)=>a.map((v,i)=>mix(v,b[i]!,t))
 export function terrainColour(x:number,z:number,height:number,pathDistance:number,riverDistance:number){
  const broad=.5+.23*Math.sin(x*.051+z*.083)+.15*Math.cos(z*.125-x*.078)
- const meadow=mixRGB([66,89,52],[102,123,69],broad)
+ const meadow=mixRGB([77,99,52],[119,135,73],broad)
  const stone=smooth(7,18,height)*(.72+.18*Math.sin(x*.21-z*.17))
  const turf=mixRGB(meadow,[109,112,91],stone)
  const dryness=.5+.19*Math.sin(x*.19+z*.16)+.15*Math.cos(z*.24)
- const soil=mixRGB([127,112,81],[155,135,100],dryness)
+ const soil=mixRGB([125,105,77],[159,138,100],dryness)
  const worn=1-smooth(1.05,2.2,pathDistance+.12*Math.sin(x*.8+z*.66))
  const bank=1-smooth(3.55,5.25,riverDistance+.12*Math.sin(x*.4))
  const col=mixRGB(mixRGB(turf,soil,worn),[102,103,83],bank)
@@ -22,9 +22,9 @@ const hash=(x:number,z:number,s=0)=>{
  let n=(Math.imul(x,374761393)+Math.imul(z,668265263)+Math.imul(s+11,1442695041))>>>0
  n=Math.imul(n^(n>>>13),1274126177);return ((n^(n>>>16))>>>0)/4294967295
 }
-export function terrainTexel(x:number,z:number,height:number,pathDistance:number,riverDistance:number,paving=0){
+export function terrainTexel(x:number,z:number,height:number,pathDistance:number,riverDistance:number,paving=0,texels=8){
  const base=terrainColour(x,z,height,pathDistance,riverDistance)
- const u=Math.floor(x*8),v=Math.floor(z*8),gx=Math.floor(u/5),gz=Math.floor(v/5),
+ const u=Math.floor(x*texels),v=Math.floor(z*texels),gx=Math.floor(u/5),gz=Math.floor(v/5),
    i=((u%5)+5)%5,j=((v%5)+5)%5,cell=hash(gx,gz),grain=hash(u,v,3)
  const road=1-smooth(1.1,2.05,pathDistance),bank=1-smooth(4.0,5.0,riverDistance)
  const local=1-smooth(5,12,height)
@@ -34,13 +34,14 @@ export function terrainTexel(x:number,z:number,height:number,pathDistance:number
  const leaf=cell<.078&&((i===2&&j===2)||(i===3&&j===2)||(i===1&&j===3))
  const pebble=cell>.68&&((i===2&&j===2)||(i===3&&j===2)||(i===2&&j===3))
  const stoneRidge=smooth(5,10,height)
- const tint=tuft?(j===3?-12:16):leaf?11:cell>.8?4:cell<.18?-4:0
+ const tint=tuft?(j===3?-15:21):leaf?11:cell>.8?4:cell<.18?-4:0
  const grass=tint*local+(pebble?13:grain*4-2)*stoneRidge
  const rut=-8*Math.exp(-(((pathDistance-.81)/.11)**2))
- const soil=(pebble?21:cell<.13&&i===2&&j>0&&j<4?-12:grain*5-2.5)+rut
+ const soil=(pebble&&((i+Math.floor(cell*10))%3!==1)?17:cell<.13&&i===2&&j>0&&j<4?-9:grain*7-3.5)+rut
  const wet=pebble?18:cell<.38?-6:2
  const mark=mix(mix(grass,soil,road),wet,bank)
- const color=base.map((c,k)=>c+mark*(k===1?1:.78)+(leaf&&road<.2&&bank<.2?(k===0?17:k===2?-3:3):0))
+ const fleck=road<.4&&bank<.45?4*Math.sin(x*22+z*7)*Math.sin(z*19-x*3):0
+ const color=base.map((c,k)=>c+fleck+mark*(k===1?1:.78)+(leaf&&road<.2&&bank<.2?(k===0?17:k===2?-3:3):0))
  if(paving>0){
   // Staggered worn masonry cut into the ground texture, not an obstacle.
   const row=Math.floor(z*2.2),bx=x*1.7+(row%2===0?.5:0),ix=Math.floor(bx)

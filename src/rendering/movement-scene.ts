@@ -31,7 +31,7 @@ import { woodland } from './woodland';
 import { skyProbe,configureSurfaces } from './surfaces';
 import {graphicsProfiles} from './graphics';
 import {cameraZoom,cameraPitch,thirdPersonOffset,safeCamera,cameraRelative} from './camera-motion';
-import '@babylonjs/core/Rendering/outlineRenderer';
+import {registerSilhouette,configureSilhouettes} from './outlines';
 import { createAtmosphere } from './atmosphere';
 import { createScattering } from './scattering';
 import { createGpuAtmosphere } from './gpu-atmosphere';
@@ -40,6 +40,7 @@ import {livingEnvironment} from './living';
 import type { Mode } from './graphics';
 import {Swarm} from '../gameplay/swarm';
 import {createSwarmView} from './swarm-view';
+import {kinds} from './enemies';
 import {Combat} from '../gameplay/combat';
 import {combatView} from './combat-view';
 import { SPAWN } from '../gameplay/course';
@@ -92,7 +93,7 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
   forest.refresh(SPAWN.x,SPAWN.z);
   const rig=createIronclad(scene);
   const player=rig.root;
-  for(const mesh of player.getChildMeshes()){shadow.addShadowCaster(mesh);mesh.renderOutline=['breastplate','sallet','pauldron','cuisses','greave','heater face','blade','swept plume'].includes(mesh.name);mesh.outlineWidth=.018;mesh.outlineColor=new Color3(.10,.11,.13)}
+  for(const mesh of player.getChildMeshes()){shadow.addShadowCaster(mesh);if(['breastplate','sallet','pauldron','cuisses','greave','heater face','blade','swept plume'].includes(mesh.name))registerSilhouette(scene,mesh as import('@babylonjs/core/Meshes/mesh').Mesh,'hero')}
   let visualMode:Mode='Retro';const landscapeCasters=new Set<import('@babylonjs/core/Meshes/mesh').Mesh>();let shadowRefresh=1,shadowX=Infinity,shadowZ=Infinity;
   const nearby:Box[]=[];
   const valley=new Movement(HEAVY,nearby,radius,lab?(x,z)=>Math.max(world.floor(x,z),bank(x,z)):world.floor);
@@ -311,11 +312,22 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
     campaign,suspend,checkpoint,saves,get round(){return round},get result(){return lastResult},
     visualFixture(name:string){
       if(!sandbox)return false
-      const fixtures:Record<string,[number,number]>={bank:[0,-9],hamlet:[-19,-18.5],court:[0,45],eastwatch:[99,30.8],chapel:[0,19],meadow:[-41,35],lodge:[0,-108],interior:[0,-117.8],river:[18,channelForFixture(18)],riverbank:[6,channelForFixture(6)-7]}
+      const fixtures:Record<string,[number,number]>={bank:[0,-9],hamlet:[-19,-18.5],court:[0,45],eastwatch:[99,30.8],chapel:[0,19],meadow:[-41,35],encounter:[-41,35],lodge:[0,-108],interior:[0,-117.8],river:[18,channelForFixture(18)],riverbank:[6,channelForFixture(6)-7]}
       const point=fixtures[name];if(!point)return false
       round=undefined;lastResult=undefined;resetRun();gates.reset();relocate(valley,point[1])
       valley.position={x:point[0],y:world.floor(point[0],point[1]),z:point[1]};valley.previous={...valley.position}
-      collisionX=Infinity;refreshColliders();snap();forest.refresh(point[0],point[1],true);return true
+      collisionX=Infinity;refreshColliders();snap();forest.refresh(point[0],point[1],true)
+      if(name==='encounter'){
+       clearSwarm();swarm=new Swarm(world.floor,world.colliders,inland,randomStream(7812),kinds.length)
+       swarmView??=createSwarmView(scene)
+       for(const [i,kind] of kinds.entries()){
+        for(let j=0;j<12;j++){
+         const x=point[0]+(i-3)*1.7+j*.18,z=point[1]+4.4+Math.abs(i-3)*.53+j*.27
+         if(swarm.spawn(kind,x,z)){const a=swarm.actors[swarm.actors.length-1]!;a.motion.yaw=a.previousYaw=Math.atan2(point[0]-x,point[1]-z);break}
+        }
+       }
+      }
+      return true
     },
     devReward(kind:'upgrade'|'chest'){
       if(!sandbox||!round||combat.paused||combat.defeated||cinematic.active)return false
@@ -427,11 +439,11 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
     setVisualMode(mode:Mode,reduced=false){
       visualMode=mode;shadowRefresh=1;reducedFX=reduced;if(reduced)cinematic.stop();
       const p=graphicsProfiles[mode];sun.intensity=p.sun;ambient.intensity=p.ambient
-      ambient.groundColor=new Color3(mode==='Realistic'?.15:.24,mode==='Realistic'?.18:.25,.25)
+      ambient.groundColor=new Color3(mode==='Realistic'?.22:.27,mode==='Realistic'?.24:.29,.30)
       sun.diffuse=mode==='Realistic'?new Color3(1,.88,.72):new Color3(1,.92,.80)
       shadow.usePoissonSampling=mode!=='Realistic';shadow.usePercentageCloserFiltering=mode==='Realistic'
       if(shadow.getShadowMap()?.getSize().width!==p.shadowSize)shadow.getShadowMap()?.resize(p.shadowSize)
-      for(const mesh of player.getChildMeshes())mesh.outlineWidth=p.outline*.15
+      configureSilhouettes(scene,mode,cameraMode)
       configureSurfaces(scene,mode);scattering.configure(mode);forest.configure(mode,reduced);atmosphere.configure(mode,reduced);effects.configure(reduced);
     },
     get graphicsMode(){return visualMode},
@@ -582,6 +594,7 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
       combatYaw+=Math.atan2(Math.sin(attackYaw-combatYaw),Math.cos(attackYaw-combatYaw))*blend;
       player.rotation.y=combatYaw;
       // Frame both participants without losing player readability at long range.
+      configureSilhouettes(scene,visualMode,cameraMode)
       const b=boss&&!boss.finished?boss:undefined,closeView=cameraMode==='Close',wideView=cameraMode==='Tactical';
       const dx=b?b.p.x+offset()-p.x:0,dz=b?b.p.z-p.z:0,span=Math.hypot(dx,dz),share=b&&!closeView?Math.min(.29,9/Math.max(1,span)):0;
       follow.x+=(p.x+dx*share-follow.x)*blend;follow.y+=(p.y+(b&&!closeView?(b.kind==='beast'?2.6:1.8):.8)-follow.y)*blend;follow.z+=(p.z+dz*share-follow.z)*blend;
@@ -642,10 +655,11 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
         const target=shot?1:blocked?(closeView?.85:house?.34:.42):1;
         mesh.visibility+=(target-mesh.visibility)*blend;
         if(mesh.visibility>.995)mesh.visibility=1;
+        const canopy=forest.canopies.get(mesh);if(canopy)canopy.visibility=mesh.visibility;
       }
       // Bounded nearby shadow casters only, in addition to the characters.
       shadowRefresh+=dt;if(shadowRefresh>.3||Math.hypot(focus.x-shadowX,focus.z-shadowZ)>3){shadowRefresh=0;shadowX=focus.x;shadowZ=focus.z;
-      const nextCasters=new Set([...forest.treeMeshes].filter(([o,m])=>m.isEnabled()&&m.visibility>.8&&Math.hypot(o.x-focus.x,o.z-focus.z)<18).sort((a,b)=>Math.hypot(a[0].x-focus.x,a[0].z-focus.z)-Math.hypot(b[0].x-focus.x,b[0].z-focus.z)).slice(0,graphicsProfiles[visualMode].shadowCasters).map(([,m])=>m))
+      const nextCasters=new Set([...forest.treeMeshes].filter(([o,m])=>m.isEnabled()&&m.visibility>.8&&Math.hypot(o.x-focus.x,o.z-focus.z)<18).sort((a,b)=>Math.hypot(a[0].x-focus.x,a[0].z-focus.z)-Math.hypot(b[0].x-focus.x,b[0].z-focus.z)).slice(0,graphicsProfiles[visualMode].shadowCasters).flatMap(([,m])=>{const c=forest.canopies.get(m);return c?[m,c]:[m]}))
       for(const m of landscapeCasters)if(!nextCasters.has(m)){shadow.removeShadowCaster(m);landscapeCasters.delete(m)}
       for(const m of nextCasters)if(!landscapeCasters.has(m)){shadow.addShadowCaster(m);landscapeCasters.add(m)}}
       if(!gates.inside)forest.animate(dt,combat.magic.opened,reducedFX,focus.x,focus.z,closeView||!!shot);

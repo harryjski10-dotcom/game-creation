@@ -93,7 +93,7 @@ export function detailedSurfacePixels(scale=4){
    const filtered=((1-a)*hard+a*map[(j*base.width+x1)*4+ch]!)*(1-b)+((1-a)*map[(y1*base.width+x0)*4+ch]!+a*map[(y1*base.width+x1)*4+ch]!)*b
    // Keep authored pixel motifs in every mode; smoothly blend only the
    // microstructure in high-res modes. Retro is distinctly crisp.
-   return scale<=2?hard:hard*.68+filtered*.32
+   return scale<=2?hard*.30+filtered*.70:hard*.12+filtered*.88
   }
   // Different coherent, material-specific signals, rather than a universal noise wash.
   // Macro surface markings are present even in the lowest-resolution atlas.
@@ -104,12 +104,16 @@ export function detailedSurfacePixels(scale=4){
    tile===5?Math.sin(u*3.3+Math.sin(v*1.69))*Math.sin(v*2.7-u*.8):
    tile===0||tile===7?Math.sin(u*.8+Math.sin(v*.31))*.45+Math.sin(v*17.5+u*.015)*.55:
    Math.sin(u*4.3+Math.sin(v*.9))*Math.sin(v*6.1+u*.16)
-  const fine=tile===1?.075:tile===4?.060:tile===2?.045:tile===5?.055:.028
+  const grain2=Math.sin(u*13.5+Math.sin(v*3.7)*2.3)*Math.cos(v*11.3+u*1.4)
+  const fine=tile===1?.10:tile===4?.085:tile===2?.060:tile===5?.065:.034
+  // Native detail has a second wavelength between the coarse motifs: no
+  // nearest-upscaled checkerboard on clothing, leather or stone in Smooth.
+  const micro=grain2*(tile===1?.036:tile===4?.042:tile===2?.028:.019)
   const nx=(uv(base.normal,0)/127.5-1)+grain*(tile===1?.14:.07)
   const ny=(uv(base.normal,1)/127.5-1)+Math.cos(v*6.1+u*.13)*.05
   const nz=Math.max(.1,uv(base.normal,2)/127.5-1),len=Math.hypot(nx,ny,nz)
   for(let c=0;c<3;c++){
-   output.albedo[k+c]=byte(uv(base.albedo,c)/255+fine*grain)
+   output.albedo[k+c]=byte(uv(base.albedo,c)/255+fine*grain+micro)
    output.orm[k+c]=byte(uv(base.orm,c)/255+(c===1?grain*.035:0))
   }
   output.normal[k]=byte(.5+.5*nx/len);output.normal[k+1]=byte(.5+.5*ny/len);output.normal[k+2]=byte(.5+.5*nz/len)

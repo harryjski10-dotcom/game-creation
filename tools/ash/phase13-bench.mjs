@@ -31,4 +31,10 @@ try{
  const sample=[]
  for(let i=0;i<40;i++){const start=performance.now();game.update(1/60,input);game.render(1,1/60);sample.push(performance.now()-start)}
  console.log(JSON.stringify({wave:40,actors:game.swarmCount,medianMs:quantile(sample,.5),p95Ms:quantile(sample,.95),...inspect()}))
+ // Reset to a sealed, open fixture before the actual maximum-horde stress test.
+ game.visualFixture('meadow');game.combat.invincible=true;game.setVisualMode(modeFrom('Retro'),false);game.setCameraMode('Tactical');game.fullHorde()
+ for(let i=0;i<15;i++){game.update(1/60,input);game.render(1,1/60)}
+ const horde=[]
+ for(let i=0;i<30;i++){const start=performance.now();game.update(1/60,input);game.render(1,1/60);horde.push(performance.now()-start)}
+ console.log(JSON.stringify({fixture:'full-horde',actors:game.swarmCount,medianMs:quantile(horde,.5),p95Ms:quantile(horde,.95),...inspect()}))
 }finally{game.scene.dispose();engine.dispose();await host.close()}

@@ -113,3 +113,21 @@ test('atmospheric effects cap density and honour retro and reduced motion',()=>{
   assert.equal(reduced.motes,0);assert.equal(reduced.shafts,0)
  }
 })
+
+test('all seven normal and batched enemy rigs have depth-tested mode-aware outlines',async()=>{
+ const {configureSilhouettes,silhouetteWidth}=await host.ssrLoadModule('/src/rendering/outlines.ts')
+ const engine=new NullEngine(),scene=new Scene(engine)
+ try{
+  for(const k of kinds){
+   const native=enemyRig(scene,k),sources=native.root.getChildMeshes().map(m=>m.sourceMesh),batch=crowdParts(scene,k).map(p=>p.mesh)
+   const meshes=[...sources,...batch]
+   assert.ok(meshes.every(m=>m.renderOutline))
+   for(const mode of ['Retro','Smooth','Realistic'])for(const camera of ['Normal','Close','Tactical']){
+    configureSilhouettes(scene,mode,camera)
+    assert.ok(meshes.every(m=>m.outlineWidth===silhouetteWidth(mode,camera,'enemy')))
+   }
+   assert.ok(silhouetteWidth('Retro','Tactical','enemy')>silhouetteWidth('Retro','Close','enemy'))
+   native.root.dispose()
+  }
+ }finally{scene.dispose();engine.dispose()}
+})

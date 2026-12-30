@@ -49,6 +49,8 @@ test('same visual fixture, three modes and orbit do not modify character or prog
  try{
  const game=createMovementScene(engine,false,false,true)
  const sizes=[]
+ assert.ok(game.visualFixture('encounter'));assert.equal(game.swarmCount,7)
+ game.render(1,1/60);assert.ok(game.scene.getMeshByName('Hollowling body').renderOutline)
  assert.ok(game.visualFixture('riverbank'));const water=game.scene.getMeshByName('Blackwater reach');assert.ok(water.material.needAlphaBlending()&&water.material.disableDepthWrite);assert.ok(game.visualFixture('bank'));const start={...game.movement.position}
  for(const mode of ['Retro','Smooth','Realistic']){
   game.setVisualMode(mode,true);game.setCameraMode('Tactical');game.render(1,1/60)
@@ -58,6 +60,9 @@ test('same visual fixture, three modes and orbit do not modify character or prog
   assert.equal(game.scene.getMeshByName('Eldergrove scattering sky').isEnabled(),true)
   assert.equal(game.scene.particleSystems.length,0,'NullEngine has safe CPU fallback')
   const sward=game.scene.getMaterialByName('sward');assert.ok(sward?.albedoTexture&&sward?.metallicTexture)
+  const foliage=game.scene.getMaterialByName('Eldergrove broadleaf sprays')
+  assert.ok(foliage.albedoTexture.hasAlpha&&foliage.needAlphaTesting())
+  assert.equal(foliage.albedoTexture.getSize().width,mode==='Retro'?96:mode==='Smooth'?160:256)
   const wide=game.scene.activeCamera.position.clone()
   game.setCameraMode('Close');game.render(1,1/60)
   const close=game.scene.activeCamera.position.clone();assert.ok(close.y<wide.y-15)
@@ -219,4 +224,19 @@ test('Hollowling navigation pursues across six Blackwater sections in both direc
   for(let i=0;i<700;i++)s.step(1/60,target,false,false)
   assert.ok(Math.hypot(s.actors[0].motion.x-target.x,s.actors[0].motion.z-target.z)<1.1)
  }
+})
+
+test('native foliage sprays are deterministic, have real cutout gaps and distinct species',async()=>{
+ const {foliagePixels,undergrowthDensity}=await load('rendering/foliage-art')
+ for(const size of [96,160,256])for(const pine of [false,true]){
+  const a=foliagePixels(pine,size),b=foliagePixels(pine,size)
+  assert.deepEqual(a,b)
+  let opaque=0;const shades=new Set()
+  for(let i=0;i<a.pixels.length;i+=4)if(a.pixels[i+3]){opaque++;shades.add(a.pixels[i])}
+  assert.ok(opaque>size*size*.12&&opaque<size*size*.82,'cut-out '+pine+' '+size+' '+opaque)
+  assert.ok(shades.size>30)
+  assert.equal(a.pixels[3],0)
+ }
+ assert.notDeepEqual(foliagePixels(true,96).pixels,foliagePixels(false,96).pixels)
+ assert.ok(undergrowthDensity(14,22,3,0)>undergrowthDensity(14,22,3,15))
 })

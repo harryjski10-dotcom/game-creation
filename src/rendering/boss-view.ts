@@ -5,6 +5,8 @@ import {CreateCylinder} from '@babylonjs/core/Meshes/Builders/cylinderBuilder'
 import {CreateTorus} from '@babylonjs/core/Meshes/Builders/torusBuilder'
 import {CreateBox} from '@babylonjs/core/Meshes/Builders/boxBuilder'
 import {CreatePolyhedron} from '@babylonjs/core/Meshes/Builders/polyhedronBuilder'
+import {registerSilhouette} from './outlines'
+import type {Mesh} from '@babylonjs/core/Meshes/mesh'
 import {sentinel} from './sentinel'
 import {beast} from './beast'
 import type {Boss} from '../gameplay/boss'
@@ -29,7 +31,7 @@ export function bossView(scene:Scene,shadow?:ShadowGenerator){
  const dustMat=new StandardMaterial('woodland impact fragments',scene);dustMat.diffuseColor=Color3.FromHexString('#a68755');dustMat.emissiveColor=new Color3(.12,.08,.045)
  const debris=Array.from({length:24},(_,i)=>{const q=CreatePolyhedron('impact fragment '+i,{type:1,size:.22+(i%4)*.07},scene);q.material=dustMat;return q})
  const all=[disk,ring,lane,...vines,contact,...waves,...debris,...roots,...wisps];for(const mesh of all){mesh.setEnabled(false);mesh.isPickable=false}
- for(const model of Object.values(models)){for(const mesh of model.root.getChildMeshes())shadow?.addShadowCaster(mesh);model.root.setEnabled(false)}
+ for(const model of Object.values(models)){for(const mesh of model.root.getChildMeshes()){shadow?.addShadowCaster(mesh);if(!mesh.name.includes('ember')&&!mesh.material?.name?.includes('light'))registerSilhouette(scene,mesh as Mesh,'boss')}model.root.setEnabled(false)}
  return (boss:Boss|undefined,offset:number,player:{x:number,y:number,z:number},reduced=false)=>{
   for(const [kind,model] of Object.entries(models))model.root.setEnabled(boss?.kind===kind)
   for(const mesh of all)mesh.setEnabled(false)
