@@ -1,4 +1,5 @@
 # ASHWROUGHT handover
+Latest update: original Ironclad redesign built and tested. See [model revision](AI_MEMORY/Stage-11.md). Stage 12 authorised. Earlier asset hold superseded.
 
 ## Current checkpoint · Stage 11 review
 

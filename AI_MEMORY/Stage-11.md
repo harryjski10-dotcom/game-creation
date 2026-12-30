@@ -10,3 +10,7 @@ The player approved Stage 10 and deferred broader graphics work. The active scop
 - Provisional balance for review. Midway and main rewards grant 25 and 50 coins respectively plus an existing Barkbound pickup. Blade at mastery 3 and Ward at 5 are alternative modifiers to the existing kit. Fortress at 10 strengthens frontal blocks. Warlord at 20 boosts charged sword damage. Choose one during respite. No new ability catalogue.
 - Strong Knight download required authentication. Existing rig unchanged. Obtain the selected archive and verify its licence before adapting it. No alternate model approved.
 - QA covers fixed ticks, pending rewards, malformed or inaccessible storage, mastery reset boundaries and accelerated Babylon NullEngine traversal with forced boss damage. Verify UI, actual survival balance, hardware performance and new character art separately. Do not advance to Stage 12.
+
+## Ironclad revision · supersedes import requirement
+
+Player authorised a lightweight original interpretation. Reused the native rig, re-cut the blade, bowed the heater shield, added a matching garnet and brass seal, extended the plume, tapered the legs and changed the five swing poses without changing damage timing. No third-party mesh or texture imported. Four-angle software geometry review (68 to 84 meshes, 11,502 to 12,042 vertices), production build, campaign traversal and rig/camera tests passed. No hardware timing or live art approval. Stage 12 authorised.

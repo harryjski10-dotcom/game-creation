@@ -26,8 +26,8 @@ export function createIronclad(scene:Scene) {
     m.directIntensity=1.7;m.environmentIntensity=1.27
     materialTiles.set(m,tile);return m;
   }
-  const iron=paint('tempered steel','#9EACC5','steel'),edge=paint('silver','#CDD7E3','steel'),black=paint('mail','#283044','cloth');
-  const trim=paint('gunmetal','#566783','steel'),red=paint('carmine','#D62B3A','cloth'),wine=paint('crimson shadow','#8F172B','cloth');
+  const iron=paint('tempered steel','#B7C3D2','steel'),edge=paint('silver','#CDD7E3','steel'),black=paint('mail','#283044','cloth');
+  const trim=paint('gunmetal','#39485D','steel'),red=paint('carmine','#D62B3A','cloth'),wine=paint('crimson shadow','#8F172B','cloth');
   for(const m of [iron,edge,trim]){m.emissiveColor=new Color3(.026,.030,.040);m.specularIntensity=.85}
   function chart(mesh:Mesh,mat:PBRMaterial){
     const uv=mesh.getVerticesData('uv');if(!uv)return
@@ -58,6 +58,35 @@ export function createIronclad(scene:Scene) {
     mesh.parent=parent;chart(mesh,m);mesh.position.set(x,y,z);return mesh;
   }
   const root=joint('ironclad'),hips=joint('hips',root,0,.91),body=joint('cuirass',hips);
+  // Each row defines the width and crown of a curved plate. The raised
+  // centre and sloping wings follow the cuirass and the shield grip.
+  function plate(parent:TransformNode,name:string,mat:PBRMaterial,rows:Ring[],side=1){
+    const mesh=new Mesh(name,scene),data=new VertexData()
+    const positions:number[]=[],uvs:number[]=[],indices:number[]=[],normals:number[]=[]
+    rows.forEach(([y,w,z,bow=0],i)=>{
+      for(let j=0;j<=8;j++){
+        const x=j/4-1
+        positions.push(w*x,y,side*(z-bow*x*x))
+        uvs.push(j/8,i/(rows.length-1))
+        const n=i*9+j
+        if(i&&j)indices.push(n-10,n-9,n,n-10,n,n-1)
+      }
+    })
+    if(side>0)indices.reverse()
+    VertexData.ComputeNormals(positions,indices,normals)
+    Object.assign(data,{positions,indices,uvs,normals})
+    data.applyToMesh(mesh);mesh.parent=parent;chart(mesh,mat)
+    return mesh
+  }
+  const brass=paint('antique brass','#D6A052','brass')
+  body.scaling.y=1.09
+  for(const face of [1,-1]){
+    const d=face===1?.028:-.014
+    plate(body,'cuirass chevron',trim,[[.16,.013,.209+d],[.28,.22,.228+d,.064],[.44,.268,.222+d,.109],[.51,.174,.175+d,.032]],face)
+    plate(body,'gilded chevron',brass,[[.19,.005,.239+d],[.31,.197,.241+d,.046],[.34,.202,.24+d,.046]],face)
+    plate(body,'heart of the seal',wine,[[.23,.003,.248+d],[.35,.18,.247+d,.046],[.45,.15,.222+d,.03]],face)
+    plate(body,'seal diamond',brass,[[.267,.002,.257+d],[.368,.058,.26+d],[.46,.002,.233+d]],face)
+  }
   oval(body,'hauberk',black,0,.25,0,.45,.69,.32);
   shell(body,'breastplate',iron,0,0,0,[[.04,.16,.14],[.11,.21,.17],[.32,.285,.223,.025],[.44,.29,.21,.018],[.53,.235,.153],[.57,.13,.11]]);
   for(const y of [.09,.14])shell(body,'fauld',trim,0,y,0,[[0,.225,.194],[.017,.23,.196],[.054,.213,.18]]);
@@ -76,13 +105,13 @@ export function createIronclad(scene:Scene) {
   shell(head,'chin',edge,0,0,.047,[[.008,.10,.135],[.035,.143,.17],[.055,.149,.173]]);
   shell(head,'brow',edge,0,0,.023,[[.213,.183,.218],[.235,.188,.221],[.26,.173,.19],[.30,.153,.165]]);
   oval(head,'comb',edge,0,.304,.02,.044,.20,.364);
-  for(const s of [-1,1])oval(head,'pivot',trim,s*.17,.198,.023,.048,.104,.10);
+  for(const s of [-1,1])oval(head,'pivot',brass,s*.17,.198,.023,.048,.104,.10);
   const plume=joint('plume',head,0,.386,-.04);
   oval(plume,'ferrule',trim,0,.013,0,.108,.112,.106);
   for(const s of [-1,0,1]){
     const path=Array.from({length:25},(_,i)=>{
       const t=i/24;
-      return new Vector3(.46*t+s*.039*Math.sin(t*3),.046+.17*Math.sin(t*5.97)-.108*t+.062*Math.sin(t*9)+s*.023*t,-.85*t);
+      return new Vector3(.28*t+s*.061*Math.sin(t*3),.046+.17*Math.sin(t*5.97)-.108*t+.062*Math.sin(t*9)+s*.023*t,-1.02*t);
     });
     const lock=CreateTube('swept plume',{path,tessellation:10,radiusFunction:i=>.003+(.041+.046*Math.sin(i/24*Math.PI))*Math.pow(1-i/24,.47)},scene);
     lock.parent=plume;chart(lock,s<0?wine:red);
@@ -90,7 +119,7 @@ export function createIronclad(scene:Scene) {
   let weapon:TransformNode|undefined
   const limbs=[-1,1].map(s=>{
     const leg=joint('thigh',hips,s*.129,0);
-    leg.rotation.z=s*.067;
+    leg.scaling.x=.84;leg.rotation.z=s*.067;
     oval(leg,'mail',black,0,-.22,0,.18,.56,.196);
     shell(leg,'cuisses',iron,0,0,0,[[-.39,.085,.094],[-.31,.099,.107],[-.1,.111,.131],[0,.102,.115]]);
     shell(leg,'tasset',edge,0,0,.035,[[-.184,.123,.145],[-.148,.127,.149],[.012,.103,.137]]);
@@ -101,10 +130,13 @@ export function createIronclad(scene:Scene) {
     oval(knee,'ankle',trim,0,-.377,0,.166,.098,.194);
     oval(knee,'sabatons',trim,0,-.415,.055,.20,.149,.351);
     oval(knee,'toe',iron,0,-.421,.158,.196,.128,.219);
-    const arm=joint('shoulder',body,s*.318,.466);
+    const arm=joint('shoulder',body,s*.342,.466);
     oval(arm,'sleeve',black,0,-.137,0,.184,.41,.197);
     shell(arm,'rerebrace',iron,0,0,0,[[-.29,.087,.091],[-.11,.105,.112],[0,.088,.101]]);
-    shell(arm,'pauldron',iron,0,0,0,[[-.091,.153,.181],[-.025,.165,.19],[.062,.146,.164],[.122,.093,.119],[.148,0,0]]);
+    shell(arm,'pauldron',iron,0,0,0,[[-.091,.159,.181],[-.025,.182,.205],[.062,.174,.197],[.118,.144,.172],[.162,.082,.126],[.17,0,0]],12);
+    shell(arm,'mantle',trim,0,0,0,[[-.17,.15,.165],[-.105,.173,.197],[-.072,.171,.2]],12)
+    shell(arm,'gilded lip',brass,0,0,0,[[.045,.182,.207],[.064,.18,.205],[.077,.169,.194]],12)
+    oval(arm,'rivet',brass,s*.174,0,0,.04,.065,.067)
     for(const y of [-.105,-.049])shell(arm,'rim',edge,0,y,0,[[0,.168,.199],[.021,.17,.201],[.035,.157,.185]]);
     const elbow=joint('elbow',arm,0,-.306);
     oval(elbow,'couter',trim,0,0,0,.196,.158,.196);
@@ -115,22 +147,25 @@ export function createIronclad(scene:Scene) {
       blade.rotation.set(.35,1.16,-.35);
       oval(blade,'grip',black,0,0,0,.058,.058,.46);
       oval(blade,'pommel',edge,0,0,-.20,.089,.089,.104);
-      oval(blade,'guard',trim,0,0,.16,.075,.366,.083);
+      oval(blade,'guard',brass,0,0,.16,.075,.366,.083);
       const steel=shell(blade,'blade',edge,0,0,.17,[[0,.038,.072],[.08,.037,.078],[.78,.026,.049],[.96,.0001,.0001]],4);
-      steel.rotation.x=Math.PI/2;
+      steel.scaling.set(.73,1.08,.69);steel.rotation.x=Math.PI/2;
       steel.convertToFlatShadedMesh();
     } else {
       const shield=joint('heater shield',elbow,-.105,-.20,.118);
       shield.rotation.y=-.29;
-      for(const [m,k] of [[edge,1],[trim,.902]] as const){
-        const panel=shell(shield,'escutcheon',m,0,0,(1-k)*.365,[[-.38,0,0],[-.25,.155,.04],[-.12,.223,.05],[.229,.237,.052],[.27,.187,.045],[.30,0,0]]);
-        panel.scaling.setAll(k);
+      shield.scaling.set(1.13,1.1,1)
+      for(const [m,k] of [[edge,1],[trim,.93],[wine,.80]] as const){
+        const panel=plate(shield,'heater face',m,[[-.43,.002,.086],[-.21,.177,.105,.048],[.18,.244,.12,.088],[.272,.216,.115,.076],[.309,.001,.112]])
+        panel.scaling.set(k,k,1);panel.position.z=(1-k)*.16
       }
-      oval(shield,'boss',edge,0,0,.082,.135,.135,.072);
-      oval(shield,'spire',edge,0,0,.085,.033,.459,.03);
+      plate(shield,'backing',trim,[[-.43,.002,-.084],[-.21,.177,-.103,-.048],[.18,.244,-.118,-.088],[.272,.216,-.113,-.076],[.309,.001,-.11]],-1)
+      plate(shield,'dawn star',brass,[[-.31,.001,.139],[-.035,.044,.158],[.045,.17,.158,.045],[.081,.045,.159],[.223,.001,.16]])
+      oval(shield,'boss',edge,0,.04,.167,.104,.104,.067);
     }
     return {leg,knee,arm,elbow,s};
   });
+  let cut=0,lastSwing=-1
   let board:TransformNode|undefined,lean=0,tuck=0,hover=0;
   let skates:TransformNode[]=[]
   let frost=0,wallLean=0,flight=0,drive=0
@@ -270,6 +305,8 @@ export function createIronclad(scene:Scene) {
       }
       if(combat){
         const sword=limbs[1]!,shield=limbs[0]!,t=combat.swingTime,side=combat.swingDirection;
+        if(combat.swinging&&(lastSwing<0||t<lastSwing))cut=(cut+1)%5
+        lastSwing=t
         if(combat.swinging){
           // Twist at the waist and sweep across the body, with a wind-up and a
           // smooth return to locomotion. The arm never detaches from the pauldron.
@@ -281,8 +318,12 @@ export function createIronclad(scene:Scene) {
           sword.arm.rotation.z+=(.6*a-.96*sweep*side)*recover;
           sword.arm.rotation.y=side*(.76*a-1.54*sweep)*recover;
           sword.elbow.rotation.x+=(-.35*a+.28*sweep)*recover;
+          const arc=[.22,-.39,.55,-.17,.04][cut]!
+          sword.arm.rotation.x+=arc*(a-1.55*sweep)*recover
+          sword.elbow.rotation.z=arc*Math.sin(Math.PI*sweep)*recover
+          body.rotation.x+=Math.abs(arc)*.28*sweep*recover
           shield.arm.rotation.x-=.3*recover;
-        }else sword.arm.rotation.y=0;
+        }else {sword.arm.rotation.y=0;sword.elbow.rotation.z=0}
         if(combat.shieldPose>0){
           const brace=Math.sin(Math.PI*Math.min(1,combat.shieldPose/.4));
           shield.arm.rotation.x-=1.35*brace;shield.elbow.rotation.x-=.72*brace;

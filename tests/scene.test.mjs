@@ -45,6 +45,9 @@ test('Ironclad animates independently of collision and switches between elevated
      assert.ok(game.scene.getTransformNodeByName('heater shield'));
      assert.equal(game.scene.getTransformNodeByName('mantle'),null);
      assert.equal(game.scene.meshes.filter(m=>m.name==='visor flute').length,7);
+     for(const [name,sign] of [['heater face',1],['backing',-1],['dawn star',1]]){
+       const mesh=game.scene.getMeshByName(name);assert.ok(mesh.getVerticesData('normal')[14]*sign>0,name)
+     }
      assert.equal(game.scene.meshes.filter(m=>m.name==='swept plume').length,3);
      const start={...game.movement.position};
      const main=camera.position.clone();
