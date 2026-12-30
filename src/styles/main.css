@@ -95,3 +95,19 @@ kbd { font-family: inherit; font-size: .75rem; padding: .2rem .35rem; border-rad
 #sliders input {width:38%;margin-left:auto}
 #sliders output {min-width:2rem;text-align:right}
 @media(max-width:700px){.lab-panel{right:.5rem;top:3.5rem;width:43vw;font-size:.78rem}.lab .notice{max-width:48vw}.lab h1{font-size:1rem}#mechanics{grid-template-columns:1fr}.lab-panel>label,.lab-panel header,.lab-buttons,#sliders label{flex-wrap:wrap}.lab-panel select{max-width:100%}}
+#rank{display:none;width:min(17rem,68vw);font-size:.8rem;margin-top:.55rem;color:#a8f0d9}
+.in-combat #rank{display:grid;gap:.2rem}
+#xp{width:100%;height:.55rem;accent-color:#54d9af}
+#mastery{color:#f1d19d;font-size:.73rem}
+#level-up{width:min(94vw,46rem);background:linear-gradient(155deg,#1a302c,#101819 70%);border:1px solid #ab8651;outline:1px solid #ad956363;outline-offset:-6px;padding:clamp(1rem,3vw,2rem);color:#fff1d6;text-align:center;box-shadow:0 18px 80px #000a}
+#level-up::backdrop{background:#06100ed9}
+#level-up small,#level-up footer{color:#dfbe85;font-size:.76rem;letter-spacing:.12em}
+#level-up h2{font:2.6rem Georgia,serif;margin:.35rem 0}
+#level-up p{margin:.3rem 0 1.3rem;color:#cfdbd3}
+#level-up div{display:grid;grid-template-columns:repeat(3,1fr);gap:.75rem;margin-bottom:1.3rem}
+#level-up button{display:grid;grid-template-rows:4rem auto 1fr auto;gap:.65rem;align-items:center;background:linear-gradient(#244039,#12211f);border:1px solid #7d8462;color:inherit;cursor:pointer;font:inherit;padding:1rem}
+#level-up button:is(:hover,:focus-visible){outline:2px solid #f8cd7f;outline-offset:2px;background:#294c42}
+#level-up em{font:2.7rem Georgia;color:#8df5ce;text-shadow:0 0 20px #4ae3b584}
+#level-up strong{font:1.4rem Georgia;color:#ffde9d}
+#level-up span{font-size:.85rem;min-height:2.6rem}
+@media(max-width:600px),(max-height:480px){#level-up div{grid-template-columns:1fr}#level-up button{grid-template:1fr 1fr / 3rem 1fr auto;padding:.5rem;text-align:left;gap:.25rem}#level-up em{grid-row:1/3;font-size:1.9rem}#level-up span{grid-area:2/2/3/4;min-height:0}}

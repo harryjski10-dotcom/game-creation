@@ -1,3 +1,4 @@
+import {pickupView} from './drops'
 import {drawCourse} from './lab-course'
 import {kitFor,course,bank,stations,type Preset} from '../gameplay/movement-lab'
 import { Gates, arenaRadius, arenaX, north, exitZ } from '../gameplay/gates';
@@ -75,6 +76,7 @@ export function createMovementScene(engine: Engine,lab=false) {
   const arena=new Movement(HEAVY,[],arenaRadius);
   arena.setKit(kitFor('Ironclad'));let reducedFX=false;
   const gates=new Gates(), drawGates=gateways(scene);
+  const drawDrops=pickupView(scene);
   const combat=new Combat(),effects=combatView(scene);
   let stress=false,combatYaw=0;
   let swarm:Swarm|undefined;
@@ -173,11 +175,12 @@ export function createMovementScene(engine: Engine,lab=false) {
         rig.update(movement,dt,input.reset)
         return
       }
+      if(combat.run.paused&&!input.reset)return;
       if(input.reset){gates.reset();combat.reset();relocate(valley,SPAWN.z);}
       if(combat.defeated)return;
       if(!gates.inside)refreshColliders();
       if(gates.stage==='complete')return;
-      movement.update(dt,input);
+      movement.update(dt,input,1+.08*combat.run.ranks.speed);
       const pos=movement.position;
       if(gates.inside){
         const distance=Math.hypot(pos.x,pos.z);
@@ -195,6 +198,7 @@ export function createMovementScene(engine: Engine,lab=false) {
       if(gates.stage!=='sealed'&&swarm)clearSwarm();
       swarm?.step(dt,pos,true,true,combat.elapsed,stress);
       combat.step(dt,movement,input,swarm);
+      if(swarm&&!combat.defeated)combat.run.collect(pos,(a,b)=>swarm!.lineClear(a,b));
       rig.update(movement,dt,input.reset,combat);
       if(input.reset) snap();
     },
@@ -232,6 +236,7 @@ export function createMovementScene(engine: Engine,lab=false) {
       if(!gates.inside)forest.animate(dt);
       if(swarm)swarmView?.render(swarm,alpha,dt,p.x,p.z);
       atmosphere.render(p.x,p.z,dt,swarm?.actors.length??fixtureCrowd,gates.inside);
+      drawDrops(combat.run,!!swarm,reducedFX?0:combat.elapsed);
       effects.render(combat,gates.inside?()=>0:world.floor,offset());
       rig.trails(movement,reducedFX);scene.render();
     },

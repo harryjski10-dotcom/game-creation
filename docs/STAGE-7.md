@@ -1,0 +1,11 @@
+# Stage 7 — XP and progression playtest
+
+Review build. The player redirected development to Stage 7. Further Stage 6.75 combat animation, feedback and audio work remains deferred. Await approval before Stage 8.
+
+Open the private build with ?test=progression to start survival as Ironclad. Walk near a fallen enemy's turquoise shard and gold coin. Pickups require line of sight, ground proximity and 3.5 m reach. The two items travel together as a single reward. The pooled display merges excess drops into the nearest bundle after 256. Collection awards run XP, Ironclad mastery XP and run coins. Equal XP goes to each track. Mastery also accrues in the combat and full horde playtests on this origin.
+
+Provisional tuning follows the master enemy table with Duskfang at 10 XP. Each bundle gives one coin per 10 base XP rounded up. Level 2 costs 25 XP and each following threshold costs 15 more. Overflow queues further choices. The simulation pauses for three distinct upgrades. Click, use 1–3, or use arrows and Enter. Eight stackable options affect damage, maximum and current HP, speed, collection range, sword rate, XP gain, Shieldquake recharge and regeneration. All modifiers reset on restarting survival. Merchants and universal abilities remain future work.
+
+Mastery starts at 1 and costs 100 times current level per level to 30. Raw XP continues accumulating. The small v1 Ironclad counter saves as ashwrought.v1.ironclad.mastery in localStorage on collection. A failed or malformed store shows a warning and uses memory without overwriting unreadable data. Use one tab and the same browser and origin. Clearing site data can erase it. Stage 11 should import this counter into versioned IndexedDB before any cleanup. Checkpoints, loadouts, mastery unlocks and Ascensions remain planned.
+
+Verification uses npm run typecheck, npm run build and node --test --test-concurrency=1 tests/*.test.mjs. Babylon NullEngine covers pickups, pause, resume and restart. A standalone scan of 200 out-of-range bundles over 3,600 ticks took 22.34 ms total in this workspace, excluding rendering and obstacle rays. The production bundle still triggers the Vite size warning. Chromium's launcher lacked its executable. Live WebGL, browser save/reload, keyboard focus, visual clarity, balance and hardware FPS still require playtesting.

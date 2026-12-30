@@ -63,7 +63,7 @@ export class Movement {
     this.velocity.x+=x*(1-this.profile.knockbackResistance);
     this.velocity.z+=z*(1-this.profile.knockbackResistance);
   }
-  update(dt:number, input:Intent) {
+  update(dt:number, input:Intent, speedFactor=1) {
     if (input.reset) {this.reset();return;}
     this.previous={...this.position};
     const move = norm(input.x,input.z);
@@ -90,7 +90,7 @@ export class Movement {
       this.facing=Math.atan2(this.dashDirection.x,this.dashDirection.z);
       this.dashRemaining=Math.max(0,this.dashRemaining-dt);
     } else {
-      const target = input.sprint && f?.sprint!==false ? this.profile.sprintSpeed : this.profile.speed;
+      const target = speedFactor*(input.sprint && f?.sprint!==false ? this.profile.sprintSpeed : this.profile.speed);
       const rate=(tr?.steer(this,dt,moving)??1)*(moving?this.profile.acceleration:this.profile.braking)*(this.grounded?1:this.profile.airControl);
       // Limit the length of the acceleration vector, not each diagonal axis.
       const dx=move.x*target-this.velocity.x, dz=move.z*target-this.velocity.z;

@@ -114,10 +114,19 @@ test('swarm preview is isolated, spawns seven types and resets without touching 
   assert.deepEqual({x:g.movement.position.x,z:g.movement.position.z},{x:48,z:-62})
   g.update(1/60,idle);g.render(1,1/60);
   assert.equal(g.swarmDrawn,200)
-  for(let i=0;i<1800&&!g.combat.defeated;i++)g.update(1/60,{...idle,ability:i===110})
+  for(let i=0;i<1800&&!g.combat.defeated;i++){if(g.combat.run.paused)g.combat.choose(0);g.update(1/60,{...idle,ability:i===110})}
   assert.ok(g.combat.kills>0);assert.equal(g.combat.defeated,true)
   const t=g.combat.elapsed;g.update(1/60,idle);assert.equal(g.combat.elapsed,t)
   g.startRun();g.update(1/60,idle);g.render(1,1/60)
+  const run=g.combat.run
+  run.drop("Duskfang",g.movement.position.x+6,g.movement.position.y,g.movement.position.z)
+  g.render(1,1/60);assert.ok(g.scene.getMeshByName("shard")?.isEnabled());assert.ok(g.scene.getMeshByName("mark")?.isEnabled())
+  for(let i=0;i<5;i++)run.drop('Hollowling',g.movement.position.x,g.movement.position.y,g.movement.position.z)
+  g.update(1/60,idle);assert.ok(run.paused)
+  const frozen=g.combat.elapsed,mastery=run.mastery
+  g.update(1/60,{...idle,z:1});assert.equal(g.combat.elapsed,frozen)
+  g.combat.choose(1);g.update(1/60,idle);assert.ok(g.combat.elapsed>frozen)
+  g.startRun();assert.equal(run.level,1);assert.equal(run.mastery,mastery)
   assert.equal(g.combat.hp,160);assert.equal(g.combat.kills,0);assert.equal(g.swarmCount,18)
   assert.equal(g.combat.projectiles.length+g.combat.hazards.length,0)
   assert.equal(g.gates.stage,'sealed');

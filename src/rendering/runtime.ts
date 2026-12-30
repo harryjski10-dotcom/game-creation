@@ -10,11 +10,12 @@ import {kitFor,presets,type Preset} from '../gameplay/movement-lab'
 import {flags,type Mechanics} from '../gameplay/traversal'
 import { createMovementScene } from './movement-scene';
 import { KeyboardInput } from '../gameplay/input';
-import { MAX_HP } from '../gameplay/combat-data';
+import {levelMenu} from '../ui/level';
 
 type Hooks = { status: (message: string) => void; error: (message: string) => void };
 
 export class GameRuntime {
+  private readonly levels:ReturnType<typeof levelMenu>;
   private readonly lab=location.hash==='#movement'||new URLSearchParams(location.search).get('test')==='movement';
   private removeMenu?:()=>void;
   private readonly engine: Engine;
@@ -58,7 +59,7 @@ export class GameRuntime {
     try {
       this.content = createMovementScene(engine,this.lab);
       const query=new URLSearchParams(location.search),name=query.get('kit')??'Ironclad';
-      if(!this.lab&&query.get('test')==='combat'&&Object.prototype.hasOwnProperty.call(presets,name)){
+      if(!this.lab&&['combat','progression'].includes(query.get('test')??'')&&Object.prototype.hasOwnProperty.call(presets,name)){
         const kit=kitFor(name as Preset);
         const moves=query.get('moves')?.split(',');
         if(moves)for(const k of Object.keys(flags) as (keyof Mechanics)[])kit.features[k]=moves.includes(k);
@@ -71,6 +72,9 @@ export class GameRuntime {
       throw error;
     }
     this.input = new KeyboardInput();
+    this.levels=levelMenu(this.content.combat,()=>this.input.clear(),()=>{
+      this.clock.reset();this.lastFrame=null;this.focusGame()
+    });
     this.app?.classList.toggle('lab',this.lab);
     if(this.lab)this.removeMenu=movementMenu(this.content,canvas);
     for(let i=0;i<16;i++){
@@ -103,6 +107,7 @@ export class GameRuntime {
     const dt = this.lastFrame === null ? 0 : (now - this.lastFrame) / 1000;
     this.lastFrame = now;
     try {
+      if(this.content.combat.run.paused)return;
       const { alpha } = this.clock.advance(dt, (step) => this.content.update(step, this.input.sample()));
       this.content.render(alpha, dt);
       const m=this.content.movement;
@@ -124,7 +129,7 @@ export class GameRuntime {
           if(visible)this.locator.style.transform='translate3d('+Math.round(point.x)+'px,'+Math.round(point.y)+'px,0) translate(-50%,-50%) rotate(45deg)';
         }else this.locator.hidden=true;
       }
-      this.combatHud();
+      this.combatHud();this.levels.update();
       if(this.dash) this.dash.textContent = m.cooldown>0 ? m.cooldown.toFixed(1)+'s' : 'Ready';
     } catch (error) {
       this.dispose();
@@ -141,8 +146,8 @@ export class GameRuntime {
   private combatHud(){
     const c=this.content.combat,seconds=Math.floor(c.elapsed),time=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
     this.app?.classList.toggle('in-combat',this.content.swarmActive);
-    if(this.hp)this.hp.value=c.hp;
-    if(this.hpValue)this.hpValue.textContent=c.hp+' / '+MAX_HP;
+    if(this.hp){this.hp.max=c.maxHP;this.hp.value=c.hp;}
+    if(this.hpValue)this.hpValue.textContent=c.hp+' / '+c.maxHP;
     if(this.kills)this.kills.textContent=String(c.kills);
     if(this.survival)this.survival.textContent=time;
     if(this.guard)this.guard.textContent=c.guard===3?'Charged':c.guard+' / 3';
@@ -151,7 +156,7 @@ export class GameRuntime {
     if(this.startRun){this.startRun.textContent=this.content.swarmActive?'End survival':'Start survival';}
     if(this.defeat&&this.defeat.hidden===c.defeated){
       this.defeat.hidden=!c.defeated;
-      if(c.defeated){this.input.clear();if(this.score)this.score.textContent=c.kills+' defeated · '+time+' survived';this.retry?.focus();}
+      if(c.defeated){this.input.clear();if(this.score)this.score.textContent=c.kills+' defeated · '+time+' survived · Level '+c.run.level+' · +'+c.run.earned+' mastery XP';this.retry?.focus();}
     }
     const cam=this.content.scene.activeCamera,canvas=this.engine.getRenderingCanvas();
     let n=0;
@@ -170,6 +175,7 @@ export class GameRuntime {
     for(;n<this.numbers.length;n++)this.numbers[n]!.hidden=true;
   }
   private readonly view = (event: KeyboardEvent): void => {
+    if(this.content.combat.run.paused)return;
     if(this.lab&&event.code!=='KeyC')return;
     if(event.code==='KeyR' &&this.content.combat.defeated&&!event.repeat&&!event.ctrlKey&&!event.metaKey&&!event.altKey){this.exploreMap();return;}
     if(event.target===this.selector)return;
@@ -245,7 +251,7 @@ export class GameRuntime {
     window.removeEventListener('pointerup',this.releaseAttack);
     window.removeEventListener('pointercancel',this.releaseAttack);
     this.numbers.forEach(n=>n.remove());
-    this.removeMenu?.();this.input.dispose();
+    this.levels.dispose();this.removeMenu?.();this.input.dispose();
     this.content.scene.dispose();
     this.engine.dispose();
   }

@@ -1,3 +1,4 @@
+import {Progression} from './progression'
 import type {Intent,Movement} from './movement'
 import type {Actor,Swarm} from './swarm'
 import {ENEMY_STATS,MAX_HP,MAX_PROJECTILES,MAX_HAZARDS,MAX_EFFECTS,SHIELD_COOLDOWN,BLADE_RANGE,BLADE_HIT,BLADE_END} from './combat-data'
@@ -15,6 +16,10 @@ function swept(a:Point,b:Point,p:Point,r:number){
 }
 /** Fixed-tick combat. No render objects, DOM or timers are used by simulation. */
 export class Combat {
+ readonly run=new Progression()
+ private healing=0
+ get maxHP(){return MAX_HP+30*this.run.ranks.life}
+ choose(index:number){if(this.run.choose(index)==='life')this.hp+=30}
  hp=MAX_HP; kills=0; dealt=0; elapsed=0
  cooldown=0; guard=0; hurt=0; shieldPose=0
  swingTime=-1; swingYaw=0; swingDirection=1; swingCharged=false
@@ -24,7 +29,7 @@ export class Combat {
  get defeated(){return this.hp<=0}
  get swinging(){return this.swingTime>=0}
  get swingProgress(){return this.swinging?Math.min(1,this.swingTime/BLADE_END):0}
- reset(){this.hp=MAX_HP;this.kills=this.dealt=this.elapsed=this.cooldown=this.guard=this.hurt=this.shieldPose=0;this.swingTime=-1;this.swingYaw=0;this.swingDirection=1;this.swingCharged=false;this.clearThreats()}
+ reset(){this.run.reset();this.healing=0;this.hp=MAX_HP;this.kills=this.dealt=this.elapsed=this.cooldown=this.guard=this.hurt=this.shieldPose=0;this.swingTime=-1;this.swingYaw=0;this.swingDirection=1;this.swingCharged=false;this.clearThreats()}
  clearThreats(){this.projectiles.length=this.hazards.length=this.effects.length=0}
  private effect(kind:EffectKind,p:Point,radius:number,total:number,yaw=0,amount=0){
   if(this.effects.length>=MAX_EFFECTS){
@@ -37,12 +42,12 @@ export class Combat {
  }
  private hit(a:Actor,amount:number,knock:number,from:Point,interrupt=false){
   if(a.hp<=0)return
-  const damage=Math.min(a.hp,amount);a.hp-=damage;this.dealt+=damage;a.flash=.16
+  const damage=Math.min(a.hp,Math.round(amount*(1+.15*this.run.ranks.power)));a.hp-=damage;this.dealt+=damage;a.flash=.16
   const x=a.motion.x-from.x,z=a.motion.z-from.z,d=Math.hypot(x,z)||1
   a.knockX+=x/d*knock;a.knockZ+=z/d*knock
   if(interrupt&&a.hp>0)a.motion.interrupt()
   this.effect(a.hp<=0?'defeat':'hit',actorPoint(a,1.2),a.radius,.46,0,damage)
-  if(a.hp<=0){this.kills++;a.motion.interrupt();this.effect('defeat',actorPoint(a,.12),a.radius*1.6,.38)}
+  if(a.hp<=0){this.kills++;this.run.drop(a.motion.kind,a.motion.x,a.y,a.motion.z);a.motion.interrupt();this.effect('defeat',actorPoint(a,.12),a.radius*1.6,.38)}
   // Visibility and collision were already checked by the attack. Removal is
   // deferred until all targets have been evaluated.
  }
@@ -85,7 +90,7 @@ export class Combat {
   if(hits&&this.swingCharged)this.guard=0
  }
  private shield(m:Movement,s?:Swarm){
-  this.cooldown=SHIELD_COOLDOWN;this.shieldPose=.4;this.hurt=Math.max(this.hurt,.2)
+  this.cooldown=SHIELD_COOLDOWN/(1+.15*this.run.ranks.shield);this.shieldPose=.4;this.hurt=Math.max(this.hurt,.2)
   const p={...m.position,y:m.position.y+.12}
   this.effect('shield',p,4.6,.65)
   if(s){
@@ -99,7 +104,12 @@ export class Combat {
  step(dt:number,m:Movement,input:Intent,s?:Swarm){
   for(let i=this.effects.length-1;i>=0;i--){const e=this.effects[i]!;e.life-=dt;if(e.life<=0)this.effects.splice(i,1)}
   if(this.defeated)return
-  if(s)this.elapsed+=dt
+  if(s){
+   this.elapsed+=dt
+   this.healing+=dt*this.run.ranks.renewal
+   const heal=Math.floor(this.healing)
+   this.healing-=heal;this.hp=Math.min(this.maxHP,this.hp+heal)
+  }
   this.hurt=Math.max(0,this.hurt-dt);this.cooldown=Math.max(0,this.cooldown-dt);this.shieldPose=Math.max(0,this.shieldPose-dt)
   const tr=m.traversal
   const smashing=tr?.plunge||tr?.blast
@@ -113,7 +123,7 @@ export class Combat {
   }
   if(input.ability&&!smashing&&!(tr?.kit.features.smash&&!m.grounded)&&this.cooldown<=0&&this.shieldPose<=0){this.swingTime=-1;this.shield(m,s)}
   if(this.swinging){
-   const was=this.swingTime;this.swingTime+=dt
+   const was=this.swingTime;this.swingTime+=dt*(1+.12*this.run.ranks.haste)
    if(was<BLADE_HIT&&this.swingTime>=BLADE_HIT)this.slash(m,s)
    if(this.swingTime>=BLADE_END)this.swingTime=-1
   }else if(!smashing&&this.shieldPose<=0&&m.dashRemaining<=0){
