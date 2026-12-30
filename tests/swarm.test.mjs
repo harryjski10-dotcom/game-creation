@@ -71,3 +71,32 @@ test('stranded campaign actor is relocated without losing identity, kind or dama
  for(let i=0;i<300;i++)s.step(1/60,{x:0,z:0},false,true)
  assert.equal(s.actors[0],a);assert.equal(a.hp,18);assert.ok(Math.hypot(a.motion.x,a.motion.z)<20)
 })
+
+test('static flow cache preserves narrow/wide routing, attack phases and reset behaviour',()=>{
+ const world=grove(),target={x:48,z:-62}
+ const cached=new Swarm(world.floor,world.colliders,inland,randomStream(188),30,true)
+ const uncached=new Swarm(world.floor,world.colliders,inland,randomStream(188),30,false)
+ const snapshot=s=>s.actors.map(a=>[a.id,a.motion.kind,a.motion.x,a.motion.z,a.motion.yaw,a.motion.phase,a.hp,a.blocked])
+ for(const s of [cached,uncached]){s.wave=7;assert.equal(s.seedNear(target,30,5,12),30)}
+ for(let i=0;i<150;i++){
+  const p=i<65?target:{x:target.x+Math.sin(i/30)*3,z:target.z+Math.cos(i/40)*4}
+  for(const s of [cached,uncached])s.step(1/60,p,false,true)
+  assert.deepEqual(snapshot(cached),snapshot(uncached))
+  assert.deepEqual(cached.attacks.map(e=>[e.actor.id,e.action]),uncached.attacks.map(e=>[e.actor.id,e.action]))
+ }
+ for(const s of [cached,uncached]){s.clear();s.wave=2;assert.equal(s.seedNear(target,10,4,7),10)}
+ assert.deepEqual(snapshot(cached),snapshot(uncached))
+})
+
+test('stationary static flow field reuses exact geometry checks; moving seed still rebuilds',()=>{
+ let probes=0
+ const s=new Swarm(()=>{probes++;return 0},[],()=>true,randomStream(9),200,true)
+ assert.equal(s.seedNear({x:0,z:0},0),0)
+ const cold=probes;probes=0
+ s.seedNear({x:0,z:0},0)
+ assert.ok(cold>1000 && probes<cold/20,`cold=${cold} warm=${probes}`)
+ probes=0;s.seedNear({x:12,z:0},0)
+ assert.ok(probes>0)
+ s.clear();probes=0;s.seedNear({x:0,z:0},0)
+ assert.equal(probes,cold)
+})

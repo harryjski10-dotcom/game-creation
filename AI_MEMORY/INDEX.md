@@ -2,6 +2,7 @@
 Status: active | tags: index, navigation
 Read only relevant notes. Start with [handover](../HANDOVER.md). Wiki names correspond to Markdown filenames.
 - [[Roadmap]] [Roadmap](Roadmap.md)
+- [[Phase-14]] [Phase 14 checkpoints, performance evidence and provisional controls](Phase-14.md)
 - [[Stage-11]] [Eldergrove campaign and checkpoints](Stage-11.md)
 - [[Stage-12]] [Menus and live preview](Stage-12.md)
 - [[Art-Direction-Overhaul]] [Phase 13 specification, latest geometry and enemy outline checkpoint, model register and verification](Art-Direction-Overhaul.md)

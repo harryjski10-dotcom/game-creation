@@ -11,8 +11,11 @@ export type AttackEvent={actor:Actor,action:string}
 const crowdMix:Kind[]=[...roster,'Hollowling','Hollowling','Hollowling','Hollowling','Hollowling','Hollowling','Duskfang','Hollowling','Thornstalker','Ruinboar','Hollowling','Duskfang','Sporekeeper','Hollowling']
 export const waveRoster:Kind[]=['Hollowling','Duskfang','Barkbound','Thornstalker','Blightwisp','Ruinboar','Sporekeeper']
 const size=2
+const FLOW_CACHE_LIMIT=16384
 const neighbours=[[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[-1,1],[1,-1],[1,1]] as const
 const key=(x:number,z:number)=>Math.floor(x/size)+','+Math.floor(z/size)
+const noActors:Actor[]=[]
+const noBoxes:Box[]=[]
 const clamp=(v:number,a:number,b:number)=>Math.max(a,Math.min(b,v))
 /** One shared grid and local steering for the entire crowd. */
 export class Swarm {
@@ -27,14 +30,19 @@ export class Swarm {
  private flowWait=0
  private distances=new Map<string,number>()
  private wideDistances=new Map<string,number>()
+ // Static terrain and baked colliders: directed neighbour tests depend on radius
+ // and cell coordinates, not the player. Cache exact results (including blocked
+ // edges), with a hard bound; dynamic terrain callers can disable this.
+ private readonly flowEdges=[new Map<string,number>(),new Map<string,number>()]
+ private readonly flowSeeds:(string|undefined)[]=[undefined,undefined]
  private stalled=new WeakMap<Actor,number>()
  private progress=new WeakMap<Actor,{distance:number,wait:number}>()
- constructor(private readonly floor:(x:number,z:number)=>number,boxes:readonly Box[],private readonly land:(x:number,z:number)=>boolean,private readonly rng= Math.random,readonly max=SWARM_LIMIT){
+ constructor(private readonly floor:(x:number,z:number)=>number,boxes:readonly Box[],private readonly land:(x:number,z:number)=>boolean,private readonly rng= Math.random,readonly max=SWARM_LIMIT,private readonly staticNavigation=true){
   for(const b of boxes)for(let i=Math.floor((b.x-b.width/2-1)/size);i<=Math.floor((b.x+b.width/2+1)/size);i++)for(let j=Math.floor((b.z-b.depth/2-1)/size);j<=Math.floor((b.z+b.depth/2+1)/size);j++){
     const k=i+','+j,a=this.solids.get(k)??[];a.push(b);this.solids.set(k,a)
   }
  }
- clear(){this.actors.length=0;this.attacks.length=0;this.fallen.length=0;this.cells.clear();this.distances.clear();this.wideDistances.clear();this.serial=0;this.spawnWait=0;this.flowWait=0}
+ clear(){this.actors.length=0;this.attacks.length=0;this.fallen.length=0;this.cells.clear();this.distances.clear();this.wideDistances.clear();this.flowSeeds.fill(undefined);for(const m of this.flowEdges)m.clear();this.serial=0;this.spawnWait=0;this.flowWait=0}
  groundY(x:number,z:number){return this.floor(x,z)}
  /** Segment test against authoritative world boxes and terrain at attack height. */
  lineClear(a:{x:number,y:number,z:number},b:{x:number,y:number,z:number}){
@@ -42,7 +50,7 @@ export class Swarm {
   for(let i=1;i<=steps;i++){
    const t=i/steps,x=a.x+dx*t,y=a.y+dy*t,z=a.z+dz*t
    if(y<this.floor(x,z)+.025)return false
-   for(const o of this.solids.get(key(x,z))??[])
+   for(const o of this.solids.get(key(x,z))??noBoxes)
     if(y>o.bottom&&y<o.bottom+o.height&&Math.abs(x-o.x)<o.width/2&&Math.abs(z-o.z)<o.depth/2)return false
   }
   return true
@@ -56,7 +64,7 @@ export class Swarm {
   if(!this.land(x,z))return false
   const y=this.floor(x,z)
   if(!Number.isFinite(y)||y<-1.25||(fromY!==undefined&&Math.abs(y-fromY)>.75))return false
-  for(const b of this.solids.get(key(x,z))??[]){
+  for(const b of this.solids.get(key(x,z))??noBoxes){
    if(y>=b.bottom+b.height-.025||y+1.4<=b.bottom)continue
    const dx=x-clamp(x,b.x-b.width/2,b.x+b.width/2),dz=z-clamp(z,b.z-b.depth/2,b.z+b.depth/2)
    if(dx*dx+dz*dz<r*r)return false
@@ -75,12 +83,12 @@ export class Swarm {
  }
  private rebuild(target:Point){
   const sx=Math.floor(target.x/size),sz=Math.floor(target.z/size)
-  for(const [map,r] of [[this.distances,.36],[this.wideDistances,.82]] as const){
-   map.clear()
-   if(r>.5&&this.wave>0&&this.wave<3)continue
-   const q:number[][]=[]
-   const centre=(i:number,j:number)=>({x:(i+.5)*size,z:(j+.5)*size})
-   // Player can stand on scenery; seed the closest walkable grid cells.
+  const centre=(i:number,j:number)=>({x:(i+.5)*size,z:(j+.5)*size})
+  const fields=[this.distances,this.wideDistances]
+  for(let field=0;field<fields.length;field++){
+   const map=fields[field]!,r=field===0?.36:.82,edges=this.flowEdges[field]!
+   if(r>.5&&this.wave>0&&this.wave<3){map.clear();this.flowSeeds[field]=undefined;continue}
+   // The seed is still evaluated against the current exact player position.
    const seeds=[]
    for(let i=sx-1;i<=sx+1;i++)for(let j=sz-1;j<=sz+1;j++){
     const p=centre(i,j)
@@ -88,16 +96,35 @@ export class Swarm {
    }
    seeds.sort((a,b)=>a.d-b.d)
    const seed=seeds.find(s=>this.pathClear(s.p,target,.15))??seeds[0]
-   if(!seed)continue
-   q.push([seed.i,seed.j]);map.set(seed.i+','+seed.j,0)
+   if(!seed){map.clear();this.flowSeeds[field]=undefined;continue}
+   const seedKey=seed.i+','+seed.j
+   // BFS is identical for the same seed on the same static collision world.
+   if(this.staticNavigation&&this.flowSeeds[field]===seedKey&&map.size)continue
+   this.flowSeeds[field]=seedKey
+   map.clear()
+   const q:number[][]=[[seed.i,seed.j]]
+   map.set(seedKey,0)
    for(let n=0;n<q.length;n++){
-    const [i,j]=q[n]!,d=map.get(i+','+j)!
+    const [i,j]=q[n]!,cell=i+','+j,d=map.get(cell)!
     if(d>=18)continue
     const a=centre(i!,j!)
-    for(const [dx,dz] of neighbours){
-     const u=i!+dx,v=j!+dz,k=u+','+v,b=centre(u,v)
-     if(map.has(k)||!this.pathClear(a,b,r))continue
+    let mask=this.staticNavigation?(edges.get(cell)??0):0
+    const initial=mask
+    for(let edge=0;edge<neighbours.length;edge++){
+     const [dx,dz]=neighbours[edge]!,u=i!+dx,v=j!+dz,k=u+','+v
+     if(map.has(k))continue
+     const bit=1<<edge,known=(mask&(bit<<8))!==0
+     if(!known){
+      const clear=this.pathClear(a,centre(u,v),r)
+      mask|=bit<<8
+      if(clear)mask|=bit
+     }
+     if(!(mask&bit))continue
      map.set(k,d+1);q.push([u,v])
+    }
+    if(this.staticNavigation&&mask!==initial){
+     if(edges.size>=FLOW_CACHE_LIMIT&&!edges.has(cell))edges.delete(edges.keys().next().value!)
+     edges.set(cell,mask)
     }
    }
   }
@@ -216,20 +243,21 @@ export class Swarm {
    let dx=m.x-x+a.knockX*dt,dz=m.z-z+a.knockZ*dt
    const drag=Math.exp(-9*dt);a.knockX*=drag;a.knockZ*=drag
    const ix=Math.floor(x/size),iz=Math.floor(z/size)
-   for(let i=ix-1;i<=ix+1;i++)for(let j=iz-1;j<=iz+1;j++)for(const b of this.cells.get(i+','+j)??[]){
+   for(let i=ix-1;i<=ix+1;i++)for(let j=iz-1;j<=iz+1;j++)for(const b of this.cells.get(i+','+j)??noActors){
     if(b===a)continue
-    const vx=x-b.previous.x,vz=z-b.previous.z,d=Math.hypot(vx,vz),want=a.radius+b.radius+.16
-    if(d<want){const t=(want-d)/want*dt*5.2,ang=(a.id-b.id)*1.618;dx+=(d>.001?vx/d:Math.sin(ang))*t;dz+=(d>.001?vz/d:Math.cos(ang))*t}
+    const vx=x-b.previous.x,vz=z-b.previous.z,want=a.radius+b.radius+.16
+    if(vx*vx+vz*vz<want*want){const d=Math.hypot(vx,vz);const t=(want-d)/want*dt*5.2,ang=(a.id-b.id)*1.618;dx+=(d>.001?vx/d:Math.sin(ang))*t;dz+=(d>.001?vz/d:Math.cos(ang))*t}
    }
    const px=x-target.x,pz=z-target.z,pd=Math.hypot(px,pz),minimum=a.radius+.59
    if(pd<minimum&&pd>.001){dx+=px/pd*dt*6;dz+=pz/pd*dt*6}
    const maxStep=(m.phase==='attack'?12:profiles[m.kind].speed+2+Math.min(8,Math.hypot(a.knockX,a.knockZ)))*dt,len=Math.hypot(dx,dz)
    if(len>maxStep){dx*=maxStep/len;dz*=maxStep/len}
    // Remove motion that would push deeper into already occupied personal space.
-   for(let i=ix-1;i<=ix+1;i++)for(let j=iz-1;j<=iz+1;j++)for(const b of this.cells.get(i+','+j)??[]){
+   for(let i=ix-1;i<=ix+1;i++)for(let j=iz-1;j<=iz+1;j++)for(const b of this.cells.get(i+','+j)??noActors){
     if(a===b)continue
-    const vx=x-b.previous.x,vz=z-b.previous.z,d=Math.hypot(vx,vz)
-    if(d<.0001||d>a.radius+b.radius+.05)continue
+    const vx=x-b.previous.x,vz=z-b.previous.z,want=a.radius+b.radius+.05,d2=vx*vx+vz*vz
+    if(d2<.0001**2||d2>want*want)continue
+    const d=Math.hypot(vx,vz)
     const ux=vx/d,uz=vz/d,along=dx*ux+dz*uz
     if(along<0){dx-=along*ux;dz-=along*uz}
    }
@@ -258,10 +286,11 @@ export class Swarm {
    for(const a of this.actors){const k=key(a.motion.x,a.motion.z),list=this.cells.get(k)??[];list.push(a);this.cells.set(k,list)}
    for(const a of this.actors){
     const m=a.motion,ix=Math.floor(m.x/size),iz=Math.floor(m.z/size)
-    for(let i=ix-1;i<=ix+1;i++)for(let j=iz-1;j<=iz+1;j++)for(const b of this.cells.get(i+','+j)??[]){
+    for(let i=ix-1;i<=ix+1;i++)for(let j=iz-1;j<=iz+1;j++)for(const b of this.cells.get(i+','+j)??noActors){
      if(b.id<=a.id)continue
-     const ox=m.x-b.motion.x,oz=m.z-b.motion.z,d=Math.hypot(ox,oz),need=a.radius+b.radius+.025
-     if(d>=need)continue
+     const ox=m.x-b.motion.x,oz=m.z-b.motion.z,need=a.radius+b.radius+.025
+     if(ox*ox+oz*oz>=need*need)continue
+     const d=Math.hypot(ox,oz)
      const angle=(a.id-b.id)*2.39996,ux=d>.0001?ox/d:Math.cos(angle),uz=d>.0001?oz/d:Math.sin(angle)
      const shift=Math.min(.075,(need-d)*.5)
      const ax=m.x+ux*shift,az=m.z+uz*shift,bx=b.motion.x-ux*shift,bz=b.motion.z-uz*shift
