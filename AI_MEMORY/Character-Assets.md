@@ -8,9 +8,9 @@ Status: provisional development models; approved asset selections retained in [C
 | Thornwalker | Forest Warrior, annclid | `src/rendering/expansion-rig.ts`, original longbow development rig | Selected external file not present; provisional |
 | Rift Rider | Stylized Fantasy Character + selected hoverboard | `src/rendering/expansion-rig.ts`, original energy-gauntlet rider and board | Selected files not present; provisional |
 | Runegolem | Volcanic Golem; blue fissures | `src/rendering/golem-rig.ts`, original stone anatomy and blue runic hammer | Selected file not present; provisional |
-| Gravecaller | Mint Lich Undead Sorcerer | Not integrated | Planned |
-| Bloodforged | Crimson Templar; differentiated silhouette | Not integrated | Planned |
-| Scrapling | Barrel Robot | Not integrated | Planned |
+| Gravecaller | Mint Lich Undead Sorcerer | Original src/rendering/gravecaller.ts shroud, ivory mask, crozier and spectral seal, 6,060 idle triangles | Provisional, selected file pending |
+| Bloodforged | Crimson Templar; differentiated silhouette | Original src/rendering/bloodforged.ts asymmetric oxblood plates, crescent axe and guard, 6,816 idle triangles | Provisional, selected file pending |
+| Scrapling | Barrel Robot | Original src/rendering/scrapling.ts staves, coils, launcher, gripper and shutters, 8,692 idle triangles | Provisional, selected file pending |
 | Rootkeeper | Treeman | Not integrated | Planned |
 | Runesmith | Dwarf Blacksmith | Not integrated | Planned |
 | Windstrider | Approved original custom monk; recover image | Not integrated | Planned |

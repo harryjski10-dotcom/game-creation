@@ -31,8 +31,13 @@ export function combatView(scene:Scene){
    quad(point(a,Math.max(.01,r-width)),point(a,r),point(b,r),point(b,Math.max(.01,r-width)),col)
   }
  }
- let reduce=false
- return {configure(reduced:boolean){reduce=reduced},render(c:Combat,floor:(x:number,z:number)=>number,offset=0){
+ // Selection-only Ashen Seal. No simulation time, combat action or save event.
+ let reduce=false,sealTime=1
+ return {
+  configure(reduced:boolean){reduce=reduced;if(reduced)sealTime=1},
+  reveal(){if(!reduce)sealTime=0},
+  cancelReveal(){sealTime=1},
+  render(c:Combat,floor:(x:number,z:number)=>number,offset:number,player:{x:number,y:number,z:number},dt:number){
   mesh.position.x=offset;
   n=0
   // Persistent hazards and projectiles are drawn before decorative particles
@@ -53,7 +58,15 @@ export function combatView(scene:Scene){
   }
   for(const e of c.effects){
    const f=e.life/e.total,t=1-f
-   if(e.kind==='slash'){
+   if(e.kind==='release'){
+    if(reduce)continue
+    const spark=c.character==='Scrapling'
+    for(let i=0;i<5;i++){
+     const angle=e.yaw+.4*(i-2),d=e.radius*(spark?1+t:1.6-t),r=(spark?.036:.057)*f
+     const x=e.x+Math.sin(angle)*d,y=e.y+Math.sin(i*4)*t*.19,z=e.z+Math.cos(angle)*d
+     quad([x-r,y,z],[x,y+r,z],[x+r,y,z],[x,y-r,z],spark?[1,.77,.32,f]:[.79,.55,1,f])
+    }
+   }else if(e.kind==='slash'){
     const yaw=e.yaw+(e.amount>=0?-1:1)*(.7-t*1.4)
     const tint=Color3.FromHexString(c.spec.colour)
     ring(e.x,e.y+.08,e.z,e.radius*.94,.43,c.character!=='Ironclad'?[tint.r,tint.g,tint.b,.9*f]:Math.abs(e.amount)>1?[.46,.88,1,.95*f]:[1,.76,.37,.90*f],yaw-.92,1.84,23)
@@ -63,7 +76,7 @@ export function combatView(scene:Scene){
    }else if(e.kind==='shield'||e.kind==='slam'||e.kind==='rally'){
     const tint=Color3.FromHexString(c.spec.colour)
     const color:RGBA=e.kind==='shield'&&c.character!=='Ironclad'?[tint.r,tint.g,tint.b,.90*f]:e.kind==='shield'?[.51,.87,1,.90*f]:e.kind==='slam'?[1,.58,.29,.82*f]:[.37,.94,.72,.76*f]
-    ring(e.x,e.y,e.z,e.radius*(reduce?1:.26+.74*t),.12+.25*f,color,e.kind==='shield'&&e.amount===1?e.yaw-Math.acos(.35):0,e.kind==='shield'&&e.amount===1?2*Math.acos(.35):TAU,28,floor)
+    ring(e.x,e.y,e.z,e.radius*(reduce?1:.26+.74*(e.amount===-1?f:t)),.12+.25*f,color,e.kind==='shield'&&e.amount===1?e.yaw-Math.acos(.35):0,e.kind==='shield'&&e.amount===1?2*Math.acos(.35):TAU,28,floor)
    }else if(e.kind==='hit'||e.kind==='defeat'||e.kind==='block'||e.kind==='hurt'){
     // Small non-graphic sparks; avoid flashes over the whole screen.
     if(reduce&&e.kind==='hit')continue
@@ -73,6 +86,19 @@ export function combatView(scene:Scene){
      const a=i*TAU/count+e.x*.7,dist=.08+t*(e.kind==='defeat'?.85:.45),x=e.x+Math.sin(a)*dist,z=e.z+Math.cos(a)*dist,y=e.y+t*.24,r=.10*f
      quad([x-r,y,z],[x,y+r*1.6,z],[x+r,y,z],[x,y-r*1.6,z],col)
     }
+   }
+  }
+  if(sealTime<1){
+   sealTime=Math.min(1,sealTime+Math.min(dt,.1)/.78)
+   const t=sealTime,f=Math.sin(t*Math.PI),{x,y,z}=player
+   const col=Color3.FromHexString(c.spec.colour),tint:RGBA=[col.r,col.g,col.b,.8*f]
+   ring(x,y+.06,z,.86-.26*t,.048,tint)
+   for(let i=0;i<8;i++){
+    const angle=i*TAU/8+t*1.5
+    ring(x,y+.065,z,.91-.26*t,.026,tint,angle,.54,6)
+    const radius=.74-.29*t,px=x+Math.sin(angle)*radius,pz=z+Math.cos(angle)*radius
+    const py=y+.13+t*(1.75+.26*(i%2)),w=.042*f
+    quad([px-w,py,pz],[px,py+3*w,pz],[px+w,py,pz],[px,py-5*w,pz],tint)
    }
   }
   mesh.setEnabled(n>0)

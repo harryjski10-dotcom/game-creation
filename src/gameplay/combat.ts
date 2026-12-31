@@ -6,7 +6,7 @@ import type {Intent,Movement} from './movement'
 import type {Actor,Swarm} from './swarm'
 import {ENEMY_STATS,MAX_HP,MAX_PROJECTILES,MAX_HAZARDS,MAX_EFFECTS,SHIELD_COOLDOWN} from './combat-data'
 type Point={x:number,y:number,z:number}
-export type EffectKind='slash'|'shield'|'hit'|'defeat'|'hurt'|'block'|'slam'|'rally'|'ram'
+export type EffectKind='release'|'slash'|'shield'|'hit'|'defeat'|'hurt'|'block'|'slam'|'rally'|'ram'
 export type Effect={kind:EffectKind,x:number,y:number,z:number,yaw:number,radius:number,life:number,total:number,amount:number}
 export type Projectile=Point&{vx:number,vz:number,life:number,damage:number,previous:Point}
 export type PlayerProjectile=Projectile&{colour:string,kind:'magic'|'ranged',vy:number}
@@ -61,6 +61,7 @@ export class Combat {
  readonly effects:Effect[]=[]
  get defeated(){return this.hp<=0}
  get swinging(){return this.swingTime>=0}
+ get comboCount(){return this.character==='Ironclad'?3:5}
  get swingProgress(){return this.swinging?Math.min(1,this.swingTime/this.spec.attackEnd):0}
  reset(){this.path='none';this.style='balanced';this.baseHP=this.spec.hp;this.invincible=false;this.damageMultiplier=1;this.magic.reset();this.run.reset();this.healing=0;this.hp=this.baseHP;this.kills=this.dealt=this.elapsed=this.cooldown=this.guard=this.hurt=this.shieldPose=0;this.swingTime=-1;this.swingYaw=0;this.swingDirection=1;this.swingCharged=false;this.blocking=false;this.blockBlend=this.blockImpact=this.hurtPose=this.combo=this.attackBuffer=0;this.clearThreats()}
  clearThreats(){this.projectiles.length=this.playerProjectiles.length=this.hazards.length=this.effects.length=0}
@@ -122,6 +123,7 @@ export class Combat {
   const vy=aligned?Math.max(-v*.25,Math.min(v*.25,(aim.y-y)*v/d)):0
   const damage=this.innateDamage*(this.swingCharged?1.4:1)*(Math.random()<this.spec.crit/100?1.5:1)
   this.playerProjectiles.push({x,y,z,vx:Math.sin(yaw)*v,vz:Math.cos(yaw)*v,life:this.attackRange/v,damage,previous:{x,y,z},vy,colour:this.spec.colour,kind:this.spec.kind==='ranged'?'ranged':'magic'})
+  if(this.character==='Scrapling'||this.character==='Gravecaller')this.effect('release',{x,y,z},.32,.16,yaw)
   if(this.swingCharged)this.guard=0
  }
  private advancePlayerProjectiles(dt:number,s?:Swarm){
@@ -163,7 +165,7 @@ export class Combat {
   const origin={...m.position,y:m.position.y+.12},target=spec.shape==='target'&&s?this.closest(s,m):undefined
   const p=target?actorPoint(target,.12):origin
   const cone=spec.shape==='cone'
-  this.effect('shield',p,range,.65,yaw,cone?1:0)
+  this.effect('shield',p,range,.65,yaw,cone?1:spec.knock<0?-1:0)
   if(s){
    for(const a of s.actors){
     const dx=a.motion.x-p.x,dz=a.motion.z-p.z,d=Math.hypot(dx,dz)
@@ -204,7 +206,7 @@ export class Combat {
   }else if(!smashing&&!this.blocking&&this.shieldPose<=0&&m.dashRemaining<=0){
    const target=s&&this.closest(s,m)
    if(target&&this.autoAttack||this.attackBuffer>0){
-    this.attackBuffer=0;this.combo=(this.combo+1)%(this.character==='Ironclad'?3:5);this.swingTime=0;this.swingDirection*=-1
+    this.attackBuffer=0;this.combo=(this.combo+1)%this.comboCount;this.swingTime=0;this.swingDirection*=-1
     this.swingYaw=target?Math.atan2(target.motion.x-m.position.x,target.motion.z-m.position.z):m.facing
     this.swingCharged=this.guard>=3
    }

@@ -72,7 +72,7 @@ export function journal(storage:()=>Pick<Storage,'getItem'|'setItem'>){
   return {version:2,mastery:0,cleared:false,active:null,lastResult:null,formMastery:{},completedChests:0,travelMetres:0,minibossWon:false,enemyDefeats:0,jumps:0,shrines:0,forgedRecipes:[],frostAbilities:[],fastClear:false} as Profile
  }
  const profile=read()
- return {profile,masteryFor(id:CharacterId){return id==='Ironclad'?profile.mastery:profile.formMastery[id]??0},unlocked(id:CharacterId){return characterUnlocked(id,profile.completedChests,profile.travelMetres,profile.minibossWon)},get failed(){return failed},
+ return {profile,masteryFor(id:CharacterId){return id==='Ironclad'?profile.mastery:profile.formMastery[id]??0},unlocked(id:CharacterId){return characterUnlocked(id,profile)},get failed(){return failed},
   write(mastery:number,active:Save|null,clear=false,result?:RunResult,character:CharacterId=active?.character??result?.character??'Ironclad'){
    if(character==='Ironclad')profile.mastery=Math.max(profile.mastery,mastery);else if(playable(character))profile.formMastery[character]=Math.max(profile.formMastery[character]??0,mastery)
    if(result&&profile.active&&active===null)profile.completedChests+=result.chests;profile.active=structuredClone(active);profile.cleared ||= clear;if(result){profile.lastResult=structuredClone(result);if(result.outcome==='clear'&&result.elapsed<=600)profile.fastClear=true}

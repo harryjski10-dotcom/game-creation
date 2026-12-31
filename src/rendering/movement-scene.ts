@@ -1,3 +1,4 @@
+import {createSealRig} from './seal-rig'
 import {characterKit,playable,type CharacterId} from '../gameplay/characters'
 import {createGolemRig} from './golem-rig'
 import {createExpansionRig} from './expansion-rig'
@@ -96,13 +97,16 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
   scene.clearColor=new Color4(.48,.55,.53,1);scattering.configure('Retro');
   forest.refresh(SPAWN.x,SPAWN.z);
   const player=new TransformNode('Active playable form',scene)
-  type PlayerRig=ReturnType<typeof createIronclad>|ReturnType<typeof createExpansionRig>|ReturnType<typeof createGolemRig>
+  type PlayerRig=ReturnType<typeof createIronclad|typeof createExpansionRig|typeof createGolemRig|typeof createSealRig>
   const rigs=new Map<CharacterId,PlayerRig>()
   function rigFor(id:CharacterId):PlayerRig{
     const old=rigs.get(id);if(old)return old
-    const next=id==='Runegolem'?createGolemRig(scene):id==='Embermage'||id==='Thornwalker'||id==='Rift Rider'?createExpansionRig(scene,id):createIronclad(scene)
+    const next=id==='Runegolem'?createGolemRig(scene):
+      id==='Embermage'||id==='Thornwalker'||id==='Rift Rider'?createExpansionRig(scene,id):
+      id==='Gravecaller'||id==='Bloodforged'||id==='Scrapling'?createSealRig(scene,id):createIronclad(scene)
     next.root.parent=player
     for(const mesh of next.root.getChildMeshes()){
+      if(mesh.metadata?.heroDetail)continue
       shadow.addShadowCaster(mesh)
       if(id!=='Ironclad'||['breastplate','sallet','pauldron','cuisses','greave','heater face','blade','swept plume'].includes(mesh.name))registerSilhouette(scene,mesh as import('@babylonjs/core/Meshes/mesh').Mesh,'hero')
     }
@@ -305,7 +309,7 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
     if(resume&&!saved)return
     const id=saved?.character??(saved?'Ironclad':character)
     if(!playable(id)||!sandbox&&!saves.unlocked(id))return
-    selectCharacter(id);resetRun();combat.run.mastery=saves.masteryFor(id);lastResult=undefined;gates.reset();relocate(valley,SPAWN.z)
+    effects.cancelReveal();selectCharacter(id);resetRun();combat.run.mastery=saves.masteryFor(id);lastResult=undefined;gates.reset();relocate(valley,SPAWN.z)
     round=new Round()
     combat.run.interval=campaignBlessingInterval
     combat.style=style
@@ -343,7 +347,7 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
       if(round&&!sandbox||!sandbox&&!saves.unlocked(id))return false
       if(sandbox){clearSwarm();round=undefined}
       const ok=selectCharacter(id)
-      if(ok){resetRun();combat.run.mastery=sandbox?0:saves.masteryFor(id)}
+      if(ok){resetRun();combat.run.mastery=sandbox?0:saves.masteryFor(id);effects.reveal()}
       return ok
     },
     devPreset(name:Preset){if(!sandbox)return false;valley.setKit(kitFor(name));arena.setKit(kitFor(name));return true},get round(){return round},get result(){return lastResult},
@@ -380,10 +384,11 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
       return swarm.actors.length>0
     },
     get devTarget(){const a=sandbox?swarm?.actors[0]:undefined;return a?{hp:a.hp,max:a.maxHp,distance:Math.hypot(a.motion.x-movement.position.x,a.motion.z-movement.position.z)}:undefined},
-    devReaction(kind:'hit'|'block'|'defeat'){
+    devReaction(kind:'hit'|'block'|'defeat'|'seal'){
       if(!sandbox)return false
       if(kind==='hit')combat.hurtPose=.28
-      if(kind==='block')combat.blockImpact=.23
+      if(kind==='seal')effects.reveal()
+      if(kind==='block'){combat.blockImpact=.23;combat.blockBlend=1}
       if(kind==='defeat'){combat.hp=0;combat.blocking=false;combat.blockBlend=0}
       return true
     },
@@ -742,7 +747,7 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
       atmosphere.render(focus.x,focus.z,dt,count,gates.inside,gpu,intro?focus:shotOrigin);
       drawMagic(combat.magic,combat.elapsed,!lab&&(!gates.inside||bossTrial||!!round),p,reducedFX,offset())
       drawDrops(combat.run,!!swarm||!!round,reducedFX?0:combat.elapsed);
-      effects.render(combat,gates.inside?()=>0:world.floor,offset());
+      effects.render(combat,gates.inside?()=>0:world.floor,offset(),movement.position,dt);
       if(previewTurn!==undefined){
         rig.update(movement,reducedFX?0:dt)
         player.rotation.y=Math.PI+.52+previewTurn+(reducedFX?0:.13*Math.sin(performance.now()/1800))

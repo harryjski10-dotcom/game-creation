@@ -2,50 +2,17 @@
 // Articulated fitted mesh shells, original PBR atlas and weapon-specific poses.
 import type {Scene} from '@babylonjs/core/scene'
 import {TransformNode} from '@babylonjs/core/Meshes/transformNode'
-import {Mesh} from '@babylonjs/core/Meshes/mesh'
-import {VertexData} from '@babylonjs/core/Meshes/mesh.vertexData'
-import {Color3} from '@babylonjs/core/Maths/math.color'
-import {craftedSurface,atlasUV,surfaceLightBias,type Surface} from './surfaces'
-import {taperedTube} from './procedural-mesh'
+import {rigMesh} from './rig-mesh'
 import {gaitStep,legPose} from './ironclad-gait'
 import type {Movement} from '../gameplay/movement'
 import type {Combat} from '../gameplay/combat'
-type Pt=readonly [number,number,number]
-type Ring=readonly [number,number,number,number?]
 export function createExpansionRig(scene:Scene,id:'Embermage'|'Thornwalker'|'Rift Rider'){
  const mage=id==='Embermage',rider=id==='Rift Rider',root=new TransformNode(id+' prototype',scene)
- function joint(name:string,parent:TransformNode,x=0,y=0,z=0){const n=new TransformNode(id+' '+name,scene);n.parent=parent;n.position.set(x,y,z);return n}
- function material(name:string,hex:string,tile:Surface,glow=false){
-  const mat=craftedSurface(scene,id+' '+name,!glow,false)
-  mat.albedoColor=Color3.FromHexString(hex).toLinearSpace();surfaceLightBias(scene,mat,1.12,1.26,.9)
-  if(glow)mat.emissiveColor=Color3.FromHexString(hex).scale(.55)
-  return {mat,tile}
- }
+ const {joint,material,shell,tube,geom}=rigMesh(scene,id,false)
  const cloth=material('outer fabric',mage?'#842d39':rider?'#30495f':'#49644a','cloth'),inner=material('underlayer',mage?'#432947':rider?'#172a36':'#253e35','cloth'),
  trim=material('embroidery',mage?'#d8a454':rider?'#87baca':'#adba78','brass'),leather=material('leather','#564334','organic'),
  skin=material('skin',mage?'#d5a38c':'#b9906f','organic'),hair=material('hair',mage?'#4b2328':'#564534','cloth'),
  wood=material('weapon',mage?'#6d3b32':rider?'#445b70':'#8b673c','organic'),light=material('focus',mage?'#ffb45c':rider?'#5ac9ff':'#a7d97a','brass',true),dark=material('eyes','#27282b','cloth'),eyeWhite=material('eye white','#c7bfad','organic'),iris=material('iris',mage?'#976347':'#778c56','organic'),lip=material('lip',mage?'#94514d':'#926b56','organic'),edge=material('leather edge','#2d2c29','organic')
- type Finish=typeof cloth
- function geom(name:string,parent:TransformNode,finish:Finish,positions:number[],indices:number[],uv:number[]){
-  const m=new Mesh(id+' '+name,scene),v=new VertexData(),normals:number[]=[]
-  VertexData.ComputeNormals(positions,indices,normals);v.positions=positions;v.indices=indices;v.normals=normals
-  v.uvs=uv.flatMap((u,i)=>i%2===0?atlasUV(finish.tile,u,uv[i+1]!):[]);v.applyToMesh(m)
-  m.parent=parent;m.material=finish.mat;m.isPickable=false;return m
- }
- // Sculpted elliptical profiles and true fabric folds, with sealed ends.
- function shell(name:string,parent:TransformNode,f:Finish,rows:readonly Ring[],n=24,fold=0,start=0,end=Math.PI*2){
-  const p:number[]=[],ix:number[]=[],uv:number[]=[]
-  rows.forEach(([y,rx,rz,off=0],j)=>{for(let k=0;k<=n;k++){
-   const a=start+(end-start)*k/n,b=1+fold*Math.cos(a*8+j*.35)
-   p.push(Math.sin(a)*rx*b,y,Math.cos(a)*rz*b+off);uv.push(k/n,j/(rows.length-1))
-   const i=j*(n+1)+k;if(j&&k)ix.push(i-n-2,i-1,i,i-n-2,i,i-n-1)
-  }})
-  return geom(name,parent,f,p,ix,uv)
- }
- function tube(name:string,parent:TransformNode,f:Finish,points:Pt[],radii:number[],sides=10){
-  const d=taperedTube(points.map((point,i)=>({point,radius:radii[i]!})),sides,4)
-  return geom(name,parent,f,d.positions,d.indices,d.uv)
- }
  const hips=joint('hips',root,0,.91),body=joint('spine',hips),head=joint('head',body,0,.59)
  shell('tailored torso',body,inner,[[0,.16,.13],[.1,.18,.145],[.24,.20,.14],[.38,.245,.155],[.49,.21,.14],[.57,.105,.09]])
  shell('fitted vest',body,cloth,[[.025,.185,.15],[.09,.178,.158],[.19,.173,.151],[.29,.209,.17],[.39,.237,.167],[.46,.237,.151],[.52,.18,.12],[.566,.101,.087]],32,.025)

@@ -9,6 +9,7 @@ const {characters,characterRoster,playableCharacters,characterKit}=await load('c
 const {Combat}=await load('combat'),{Movement}=await load('movement'),{Swarm}=await load('swarm')
 const {journal,snapshot,restore}=await load('checkpoint'),{Exploration}=await load('exploration'),{Round}=await load('round')
 const {runResult}=await load('run-result')
+const additions=['Gravecaller','Bloodforged','Scrapling']
 const idle={x:0,z:0,sprint:false,jump:false,dash:false}
 function setup(id,boxes=[]){
  const c=new Combat(),m=new Movement(characterKit(id).profile,boxes,100),s=new Swarm(()=>0,boxes,()=>true)
@@ -16,18 +17,18 @@ function setup(id,boxes=[]){
  return {c,m,s}
 }
 test('approved 12 form registry, distinct ranges and movement, no unfinished form selection',()=>{
- assert.equal(characterRoster.length,12);assert.deepEqual(playableCharacters,['Ironclad','Embermage','Thornwalker','Rift Rider','Runegolem'])
+ assert.equal(characterRoster.length,12);assert.deepEqual(playableCharacters,['Ironclad','Embermage','Thornwalker','Rift Rider','Runegolem',...additions])
  assert.ok(characterKit('Thornwalker').profile.speed>characterKit('Embermage').profile.speed)
  assert.ok(characterKit('Embermage').profile.speed>characterKit('Ironclad').profile.speed)
  for(const id of characterRoster)assert.ok(characters[id].hp>0&&characters[id].range>0)
- const c=new Combat();assert.equal(c.selectCharacter('Gravecaller'),false);assert.equal(c.hp,160)
- for(const [id,hp] of [['Embermage',90],['Thornwalker',95],['Rift Rider',100],['Runegolem',210]]){assert.ok(c.selectCharacter(id));c.reset();assert.equal(c.hp,hp)}
+ const c=new Combat();assert.equal(c.selectCharacter('Rootkeeper'),false);assert.equal(c.hp,160)
+ for(const [id,hp] of [['Embermage',90],['Thornwalker',95],['Rift Rider',100],['Runegolem',210],['Gravecaller',85],['Bloodforged',130],['Scrapling',105]]){assert.ok(c.selectCharacter(id));c.reset();assert.equal(c.hp,hp)}
 })
 test('ranged weapon travels, strikes distant target, does not hit the player; walls stop shots',()=>{
- for(const id of ['Embermage','Thornwalker','Rift Rider']){
+ for(const id of ['Embermage','Thornwalker','Rift Rider','Gravecaller','Scrapling']){
   const {c,m,s}=setup(id);s.spawn('Barkbound',0,9);const a=s.actors[0],hp=a.hp
   c.step(1/60,m,{...idle,attack:true},s)
-  for(let i=0;i<20;i++)c.step(1/60,m,idle,s)
+  for(let i=0;i<23;i++)c.step(1/60,m,idle,s)
   assert.ok(c.playerProjectiles.length);assert.equal(a.hp,hp)
   for(let i=0;i<80;i++)c.step(1/60,m,idle,s)
   assert.ok(a.hp<hp);assert.equal(c.hp,c.maxHP);assert.equal(c.playerProjectiles.length,0)
@@ -88,4 +89,64 @@ test('all available forms render both modes and all cameras; lab does not write 
   assert.equal(g.saves.profile.active,null);assert.equal(g.saves.profile.mastery,0)
   assert.equal(g.saves.profile.completedChests,0);assert.equal(g.saves.profile.travelMetres,0);assert.equal(g.saves.profile.minibossWon,false);assert.equal(g.saves.profile.enemyDefeats,0);assert.equal(g.saves.profile.jumps,0);assert.equal(g.saves.profile.shrines,0)
  }finally{g.scene.dispose();eng.dispose()}
+})
+test('15C counters unlock at the exact thresholds, persist and resume independent forms',()=>{
+ let raw=null
+ const read=()=>journal(()=>({getItem:()=>raw,setItem:(_,v)=>raw=v}))
+ let j=read()
+ Object.assign(j.profile,{enemyDefeats:999,jumps:249})
+ j.write(0,null);j=read()
+ for(const id of additions)assert.equal(j.unlocked(id),false)
+ j.profile.enemyDefeats++;assert.equal(j.unlocked('Gravecaller'),true)
+ assert.equal(j.unlocked('Scrapling'),false);j.profile.jumps++
+ assert.equal(j.unlocked('Bloodforged'),false);j.write(0,null,true)
+ j=read()
+ for(const [i,id] of additions.entries()){
+  assert.equal(j.unlocked(id),true)
+  const {c}=setup(id);c.hp-=17
+  j.write(101+i,snapshot(c,new Exploration([],[]),new Round(),{x:0,z:0},new Set()))
+  j=read()
+  const copy=new Combat()
+  restore(j.profile.active,copy,new Exploration([],[]),new Round())
+  assert.equal(copy.character,id);assert.equal(copy.hp,characters[id].hp-17)
+ }
+ assert.deepEqual(additions.map(id=>j.masteryFor(id)),[101,102,103])
+ assert.equal(j.masteryFor('Ironclad'),0);assert.equal(j.unlocked('Rootkeeper'),false)
+})
+test('15C grounded movement, attack timing, five-hit cycle and held guard',()=>{
+ const profiles=additions.map(id=>characterKit(id).profile)
+ assert.deepEqual(profiles.map(x=>x.acceleration),[34,50,68])
+ assert.ok(profiles[2].jumpSpeed>profiles[1].jumpSpeed)
+ for(const id of additions){
+  const {c,m,s}=setup(id)
+  const kit=characterKit(id);assert.equal(kit.features.float||kit.features.board||kit.features.double,false)
+  const frames=[],combos=[]
+  for(let frame=0;frame<300&&frames.length<5;frame++){
+   c.step(1/60,m,{...idle,attack:true},s)
+   const effect=c.effects.find(e=>e.kind===(id==='Bloodforged'?'slash':'release')&&e.life===e.total)
+   if(effect){frames.push(frame);combos.push(c.combo)}
+  }
+  assert.deepEqual(combos,[1,2,3,4,0])
+  assert.ok(Math.abs(frames[0]-60*c.spec.attackHit/c.attackRate)<=1)
+  assert.ok(Math.abs(frames[1]-frames[0]-60*c.spec.attackEnd/c.attackRate)<=2)
+  c.reset();c.projectiles.push({x:0,y:.8,z:.58,vx:0,vz:-12,life:1,damage:20})
+  c.step(1/60,m,{...idle,block:true},s)
+  assert.equal(c.guard,1);assert.ok(c.blockImpact>0);assert.ok(c.hp>c.maxHP-20)
+ }
+})
+test('spectral implosion, axe arc and close mechanical repulse use distinct targeting',()=>{
+ const mage=setup('Gravecaller');mage.s.spawn('Barkbound',0,9);mage.s.spawn('Barkbound',2,9)
+ mage.c.step(1/60,mage.m,{...idle,ability:true},mage.s)
+ assert.equal(mage.s.actors[0].hp,62);assert.ok(mage.s.actors[1].knockX<0)
+ const axe=setup('Bloodforged');axe.s.spawn('Barkbound',0,2.9);axe.s.spawn('Barkbound',0,-2.9)
+ axe.c.step(1/60,axe.m,{...idle,attack:true},axe.s)
+ for(let i=0;i<15;i++)axe.c.step(1/60,axe.m,idle,axe.s)
+ assert.ok(axe.s.actors[0].hp<100);assert.equal(axe.s.actors[1].hp,100)
+ axe.c.step(1/60,axe.m,{...idle,ability:true},axe.s)
+ assert.equal(axe.s.actors.length,1);assert.equal(axe.s.actors[0].hp,100)
+ const bot=setup('Scrapling');bot.s.spawn('Barkbound',0,-2)
+ for(const z of [2,8])bot.c.projectiles.push({x:0,y:.8,z,vx:0,vz:-12,life:1,damage:20})
+ bot.c.step(1/60,bot.m,{...idle,ability:true},bot.s)
+ assert.equal(bot.c.projectiles.length,1);assert.ok(bot.c.projectiles[0].z>7)
+ assert.equal(bot.s.actors[0].hp,76);assert.ok(bot.s.actors[0].knockZ<0)
 })

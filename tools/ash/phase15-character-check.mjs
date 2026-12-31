@@ -17,14 +17,14 @@ try{
  await page.goto(url+'/?test=visual',{timeout:60000})
  const panel=page.locator('#visual-workshop');await panel.waitFor({timeout:60000})
  const capture=async name=>{await page.screenshot({path:join(out,name+'.png'),timeout:60000});report.captures.push(name)}
- for(const id of ['Ironclad','Embermage','Thornwalker','Rift Rider','Runegolem']){
+ for(const id of ['Ironclad','Embermage','Thornwalker','Rift Rider','Runegolem','Gravecaller','Bloodforged','Scrapling']){
   await panel.locator('[data-character]').selectOption(id)
   await panel.locator('[data-camera]').selectOption('Close')
   await panel.locator('[data-graphics]').selectOption('Smooth')
   await capture(id+'-smooth')
+  await panel.locator('[data-graphics]').selectOption('Retro')
+  await capture(id+'-retro')
  }
- await panel.locator('[data-graphics]').selectOption('Retro')
- await capture('Thornwalker-retro')
  assert.equal(await page.evaluate(()=>localStorage.getItem('ashwrought.v2.ironclad')),null)
  await page.goto(url+'/?menu=characters',{timeout:60000})
  const menu=page.locator('#title-screen');await menu.waitFor({timeout:60000})

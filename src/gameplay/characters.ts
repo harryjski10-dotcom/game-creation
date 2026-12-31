@@ -1,6 +1,6 @@
 // Authoritative identities and starting stats from AI_MEMORY/Character-Design.md.
-// Non-Ironclad ranges/timings are provisional world-unit tuning. Only the
-// first three are implemented; planned profiles cannot enter a campaign.
+// Non-Ironclad ranges/timings are provisional world-unit tuning. Planned
+// profiles stay unavailable until their rig and gameplay are implemented.
 import {BALANCED,LIGHT,HEAVY} from './movement'
 import {makeKit} from './traversal'
 import {kitFor} from './movement-lab'
@@ -20,9 +20,9 @@ export const characters:Record<CharacterId,CharacterSpec>={
  Thornwalker:spec([95,105,125,110,80,10,12],'agile','ranged','Longbow','Nature ward','Briar pulse',17,30,'#a1d38b','Open 15 chests in concluded runs',true,{damage:32,radius:5.2,shape:'self',knock:8,absorb:true}),
  'Rift Rider':spec([100,95,140,115,80,15,6],'board','magic','Energy gauntlets','Energy barrier','Energy pulse',10,24,'#6ac7fc','Travel 10,000 m',true,{damage:36,radius:5.2,shape:'cone',knock:7,absorb:false}),
  Runegolem:spec([210,130,65,65,160,60,4],'heavy','melee','Stone hammer','Stone ward','Rune surge',3.1,0,'#81baff','Defeat the first miniboss',true,{damage:54,radius:4.9,shape:'self',knock:12,absorb:true}),
- Gravecaller:spec([85,115,95,90,70,10,9],'light','magic','Necromancer staff','Spectral ward','Spectral pulse',14,16,'#bc87e3','Defeat 1,000 enemies'),
- Bloodforged:spec([130,135,105,100,100,25,10],'balanced','melee','Crimson battle axe','Crimson guard','Crimson pulse',3,0,'#e97b84','Clear Eldergrove'),
- Scrapling:spec([105,90,120,135,90,20,8],'agile','ranged','Scrap launcher','Mechanical guard','Scrap pulse',12,22,'#d6b078','Jump 250 times'),
+ Gravecaller:{...spec([85,115,95,90,70,10,9],'light','magic','Necromancer staff','Spectral ward','Spectral pulse',14,16,'#bc87e3','Defeat 1,000 enemies',true,{damage:38,radius:4.2,shape:'target',knock:-8,absorb:false}),attackHit:.31,attackEnd:.79,attackMove:.84,guardMove:.54},
+ Bloodforged:{...spec([130,135,105,100,100,25,10],'balanced','melee','Crimson battle axe','Crimson guard','Crimson pulse',3,0,'#e97b84','Clear Eldergrove',true,{damage:64,radius:4.1,shape:'cone',knock:8,absorb:false}),attackHit:.24,attackEnd:.61,attackMove:.81,guardMove:.63},
+ Scrapling:{...spec([105,90,120,135,90,20,8],'agile','ranged','Scrap launcher','Mechanical guard','Scrap pulse',12,22,'#d6b078','Jump 250 times',true,{damage:24,radius:3.8,shape:'self',knock:13,absorb:true}),attackHit:.14,attackEnd:.49,attackMove:.96,guardMove:.68},
  Rootkeeper:spec([185,110,70,75,150,50,4],'heavy','melee','Wooden arms','Bark ward','Root pulse',3,0,'#8cbc77','Visit 20 shrines'),
  Runesmith:spec([145,120,90,95,125,35,6],'balanced','melee','Forge hammer','Rune barrier','Forge pulse',2.8,0,'#e5b975','Forge five distinct recipes'),
  Windstrider:spec([80,90,135,130,70,5,10],'wall','magic','Elemental magic','Wind ward','Wind pulse',8,25,'#b4a9ed','Clear a realm within ten minutes'),
@@ -31,12 +31,32 @@ export const characters:Record<CharacterId,CharacterSpec>={
 export function isCharacter(value:unknown):value is CharacterId{return typeof value==='string'&&Object.hasOwn(characters,value)}
 export function playable(value:unknown):value is CharacterId{return isCharacter(value)&&characters[value].implemented}
 export const playableCharacters=characterRoster.filter(playable)
-export function characterUnlocked(id:CharacterId,chests:number,metres=0,miniboss=false){return playable(id)&&(id==='Ironclad'||id==='Embermage'||id==='Thornwalker'&&chests>=15||id==='Rift Rider'&&metres>=10000||id==='Runegolem'&&miniboss)}
+type UnlockProgress={completedChests:number,travelMetres:number,minibossWon:boolean,enemyDefeats:number,cleared:boolean,jumps:number}
+export function characterUnlocked(id:CharacterId,progress:UnlockProgress){
+ if(!playable(id))return false
+ switch(id){
+  case 'Ironclad':case 'Embermage':return true
+  case 'Thornwalker':return progress.completedChests>=15
+  case 'Rift Rider':return progress.travelMetres>=10000
+  case 'Runegolem':return progress.minibossWon
+  case 'Gravecaller':return progress.enemyDefeats>=1000
+  case 'Bloodforged':return progress.cleared
+  case 'Scrapling':return progress.jumps>=250
+  default:return false
+ }
+}
 export function characterKit(id:CharacterId){
  if(id==='Ironclad')return kitFor('Ironclad') // Preserve the approved live kit exactly.
  const c=characters[id],base=c.family==='heavy'?HEAVY:c.family==='light'||c.family==='agile'||c.family==='wall'?LIGHT:BALANCED
  const kit=c.family==='board'?kitFor('Rune board'):c.family==='wall'?kitFor('Wall runner'):makeKit(base)
  const ratio=c.move/100
  Object.assign(kit.profile,{speed:BALANCED.speed*ratio,sprintSpeed:BALANCED.sprintSpeed*ratio,knockbackResistance:c.resist/100})
+ // Tune response independently of the approved top-speed ratios. These are
+ // grounded kits, even when the renderer makes a robe drift above the floor.
+ switch(id){
+  case 'Gravecaller':Object.assign(kit.profile,{acceleration:34,braking:38,turnRate:14,dashSpeed:18,dashDuration:.21});break
+  case 'Bloodforged':Object.assign(kit.profile,{acceleration:50,braking:56,turnRate:17,jumpSpeed:9.6,dashSpeed:21});break
+  case 'Scrapling':Object.assign(kit.profile,{acceleration:68,braking:74,turnRate:23,jumpSpeed:10.6,dashSpeed:24,dashDuration:.15});break
+ }
  return kit
 }

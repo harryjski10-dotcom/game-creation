@@ -7,19 +7,24 @@ import {Vector3} from '@babylonjs/core/Maths/math.vector.js'
 import {mkdirSync,writeFileSync} from 'node:fs'
 const host=await createServer({server:{middlewareMode:true,hmr:false},appType:'custom'})
 const {createExpansionRig}=await host.ssrLoadModule('/src/rendering/expansion-rig.ts')
+const {createSealRig}=await host.ssrLoadModule('/src/rendering/seal-rig.ts')
 const {createGolemRig}=await host.ssrLoadModule('/src/rendering/golem-rig.ts')
-const {characterKit}=await host.ssrLoadModule('/src/gameplay/characters.ts')
+const {characterKit,playableCharacters}=await host.ssrLoadModule('/src/gameplay/characters.ts')
 const {skyProbe}=await host.ssrLoadModule('/src/rendering/surfaces.ts')
 const {Movement}=await host.ssrLoadModule('/src/gameplay/movement.ts')
 const {Combat}=await host.ssrLoadModule('/src/gameplay/combat.ts')
 const out=process.argv[2]??'/tmp/ash15-rigs'
 try{
- for(const id of (process.argv.slice(3).length?process.argv.slice(3):['Embermage','Thornwalker','Rift Rider','Runegolem'])){
+ for(const id of (process.argv.slice(3).length?process.argv.slice(3):playableCharacters.slice(1))){
   const engine=new NullEngine(),scene=new Scene(engine),dest=out+'/'+id;mkdirSync(dest,{recursive:true});skyProbe(scene)
-  const rig=id==='Runegolem'?createGolemRig(scene):createExpansionRig(scene,id),movement=new Movement(),combat=new Combat();combat.selectCharacter(id);movement.setKit(characterKit(id))
+  const rig=id==='Runegolem'?createGolemRig(scene):['Gravecaller','Bloodforged','Scrapling'].includes(id)?createSealRig(scene,id):createExpansionRig(scene,id),movement=new Movement(),combat=new Combat();combat.selectCharacter(id);movement.setKit(characterKit(id))
   rig.update(movement,1/60,true,combat)
+  if(process.env.ASH_POSE==='guard')combat.blockBlend=1
+  if(process.env.ASH_POSE==='contact'){combat.combo=Number(process.env.ASH_COMBO??1);combat.swingTime=combat.spec.attackHit}
+  rig.update(movement,1/60,false,combat)
   const groups={},textures={}
   for(const m of rig.root.getChildMeshes()){
+   if(!m.isEnabled())continue
    const p=m.getVerticesData('position'),ix=m.getIndices(),uv=m.getVerticesData('uv'),mat=m.material,base=mat.albedoColor
    if(!p?.length||!ix?.length)continue
    const world=m.computeWorldMatrix(true),d=groups[mat.name]??={position:[],indices:[],uv:[],colour:[],type:'general'},offset=d.position.length/3
