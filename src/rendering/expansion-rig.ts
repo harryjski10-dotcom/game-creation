@@ -12,8 +12,8 @@ import type {Movement} from '../gameplay/movement'
 import type {Combat} from '../gameplay/combat'
 type Pt=readonly [number,number,number]
 type Ring=readonly [number,number,number,number?]
-export function createExpansionRig(scene:Scene,id:'Embermage'|'Thornwalker'){
- const mage=id==='Embermage',root=new TransformNode(id+' prototype',scene)
+export function createExpansionRig(scene:Scene,id:'Embermage'|'Thornwalker'|'Rift Rider'){
+ const mage=id==='Embermage',rider=id==='Rift Rider',root=new TransformNode(id+' prototype',scene)
  function joint(name:string,parent:TransformNode,x=0,y=0,z=0){const n=new TransformNode(id+' '+name,scene);n.parent=parent;n.position.set(x,y,z);return n}
  function material(name:string,hex:string,tile:Surface,glow=false){
   const mat=craftedSurface(scene,id+' '+name,!glow,false)
@@ -21,10 +21,10 @@ export function createExpansionRig(scene:Scene,id:'Embermage'|'Thornwalker'){
   if(glow)mat.emissiveColor=Color3.FromHexString(hex).scale(.55)
   return {mat,tile}
  }
- const cloth=material('outer fabric',mage?'#842d39':'#49644a','cloth'),inner=material('underlayer',mage?'#432947':'#253e35','cloth'),
- trim=material('embroidery',mage?'#d8a454':'#adba78','brass'),leather=material('leather','#564334','organic'),
+ const cloth=material('outer fabric',mage?'#842d39':rider?'#30495f':'#49644a','cloth'),inner=material('underlayer',mage?'#432947':rider?'#172a36':'#253e35','cloth'),
+ trim=material('embroidery',mage?'#d8a454':rider?'#87baca':'#adba78','brass'),leather=material('leather','#564334','organic'),
  skin=material('skin',mage?'#d5a38c':'#b9906f','organic'),hair=material('hair',mage?'#4b2328':'#564534','cloth'),
- wood=material('weapon',mage?'#6d3b32':'#8b673c','organic'),light=material('focus',mage?'#ffb45c':'#a7d97a','brass',true),dark=material('eyes','#27282b','cloth'),eyeWhite=material('eye white','#c7bfad','organic'),iris=material('iris',mage?'#976347':'#778c56','organic'),lip=material('lip',mage?'#94514d':'#926b56','organic'),edge=material('leather edge','#2d2c29','organic')
+ wood=material('weapon',mage?'#6d3b32':rider?'#445b70':'#8b673c','organic'),light=material('focus',mage?'#ffb45c':rider?'#5ac9ff':'#a7d97a','brass',true),dark=material('eyes','#27282b','cloth'),eyeWhite=material('eye white','#c7bfad','organic'),iris=material('iris',mage?'#976347':'#778c56','organic'),lip=material('lip',mage?'#94514d':'#926b56','organic'),edge=material('leather edge','#2d2c29','organic')
  type Finish=typeof cloth
  function geom(name:string,parent:TransformNode,finish:Finish,positions:number[],indices:number[],uv:number[]){
   const m=new Mesh(id+' '+name,scene),v=new VertexData(),normals:number[]=[]
@@ -74,6 +74,14 @@ export function createExpansionRig(scene:Scene,id:'Embermage'|'Thornwalker'){
   for(let i=0;i<6;i++){const k=i/5;const x=-.102+.204*k; tube('swept fringe',head,hair,[[x*.6,.33,.05],[x*.9,.30,.09],[x,.26+.024*Math.cos(k*4),.081]],[.029,.022,.005],10)}
   shell('high collar mantle',body,cloth,[[.33,.29,.18,-.04],[.46,.30,.198,-.03],[.55,.17,.13],[.62,.11,.11]],28,.08,.45,Math.PI*2-.45)
   for(const s of [-1,1])tube('swept hair lock',head,hair,[[s*.105,.28,-.03],[s*.14,.15,-.045],[s*.14,.03,-.07],[s*.11,-.08,-.10]],[.049,.04,.029,.004],10)
+ }else if(rider){
+  shell('short asymmetrical coat',coat,cloth,[[-.19,.235,.185,-.04],[-.075,.218,.172,-.03],[.012,.195,.16]],28,.055,1.2,Math.PI*2-1.2)
+  shell('leather skullcap',head,inner,[[.13,.118,.105,-.025],[.22,.128,.116,-.01],[.305,.109,.095,-.014],[.355,.039,.04,-.02],[.37,0,0]],32,0,.93,Math.PI*2-.93)
+  const visor=joint('rune visor',head,0,.184,.025)
+  shell('visor',visor,wood,[[-.045,.118,.095],[-.028,.127,.105],[.033,.123,.101],[.052,.116,.09]],28,0,-1.52,1.52)
+  shell('blue lens',visor,light,[[-.017,.122,.111],[.019,.126,.113]],24,0,-1.25,1.25)
+  shell('asymmetric protective mantle',body,wood,[[.36,.277,.18,-.01],[.43,.294,.187,-.01],[.49,.255,.152],[.52,.18,.11]],28,0,-1.35,.9)
+  for(const sign of [-1,1])tube('rune piping',body,light,[[sign*.14,.09,.14],[sign*.18,.25,.155],[sign*.20,.40,.145]],[.007,.007,.005],8)
  }else{
   shell('split woodland tunic',coat,cloth,[[-.35,.255,.19],[-.16,.216,.174],[.01,.194,.16]],28,.07,.22,Math.PI*2-.22)
   shell('leaf hood',head,cloth,[[.025,.129,.12,-.039],[.09,.145,.12,-.026],[.17,.151,.133,-.02],[.26,.148,.132,-.025],[.33,.117,.105,-.035],[.385,.069,.064,-.052],[.41,.015,.017,-.065]],36,.045,.92,Math.PI*2-.92)
@@ -102,16 +110,30 @@ export function createExpansionRig(scene:Scene,id:'Embermage'|'Thornwalker'){
   shell('glove',hand,leather,[[-.105,0,0,.012],[-.088,.04,.044,.014],[-.046,.057,.051,.012],[.002,.054,.048],[.065,.047,.048]],24)
   const thumb=joint('thumb',hand,s*.043,-.024,.027);thumb.rotation.z=-s*.4
   shell('glove thumb',thumb,leather,[[-.048,.018,.018],[-.02,.023,.025],[.025,.021,.019],[.042,0,0]],12)
+  if(rider){
+   shell('articulated energy gauntlet',elbow,wood,[[-.28,.068,.078],[-.19,.085,.093],[-.07,.091,.09],[-.03,.075,.084]],24)
+   shell('charged gauntlet band',elbow,light,[[-.21,.086,.095],[-.185,.09,.097]],24)
+   shell('shin racing plate',knee,wood,[[-.30,.077,.088],[-.18,.089,.100],[-.07,.088,.088]],18,0,-1.62,1.62)
+  }
   return {s,leg,knee,ankle,arm,elbow,hand}
  })
- const weapon=joint(mage?'staff':'longbow',limbs[mage?1:0]!.hand)
+ const weapon=joint(mage?'staff':rider?'gauntlets':'longbow',limbs[mage?1:0]!.hand)
  if(mage){
   tube('carved staff shaft',weapon,wood,[[0,-.73,0],[0,-.3,.018],[0,.22,0],[.025,.65,0],[0,.79,0]],[.025,.032,.024,.035,.04],12)
   for(const s of [-1,1])tube('ornate staff crown',weapon,trim,[[0,.63,0],[s*.13,.76,0],[s*.14,.93,0],[s*.05,1.01,0]],[.027,.023,.018,.006],10)
   shell('ember crystal',weapon,light,[[.78,0,0],[.85,.073,.055],[.94,.053,.045],[1.05,0,0]],6)
- }else{
+ }else if(!rider){
   tube('curved longbow',weapon,wood,[[0,-.73,.12],[0,-.55,-.025],[0,-.26,-.12],[0,0,0],[0,.26,-.12],[0,.55,-.025],[0,.73,.12]],[.012,.023,.03,.035,.03,.023,.012],12)
   tube('bowstring',weapon,trim,[[0,-.73,.12],[0,.73,.12]],[.004,.004],6)
+ }
+ const board=rider?joint('hoverboard',root,0,.16,0):undefined
+ if(board){
+  shell('tapered racing hull',board,wood,[[-.078,.04,.36],[-.057,.22,.91],[-.018,.32,1.05],[.027,.34,1.07],[.052,.32,1.04]],48,.02)
+  const deckP=[0,.055,0],deckUV=[.5,.5],deckIX:number[]=[]
+  for(let i=0;i<=48;i++){const a=i*Math.PI/24;deckP.push(Math.sin(a)*.321,.055+.012*Math.cos(a*2),Math.cos(a)*1.045);deckUV.push(.5+Math.sin(a)*.5,.5+Math.cos(a)*.5);if(i)deckIX.push(0,i,i+1)}
+  geom('solid grip deck',board,inner,deckP,deckIX,deckUV)
+  shell('inlaid glowing perimeter',board,light,[[-.027,.305,1.005],[-.01,.319,1.028]],48)
+  for(const sign of [-1,1])tube('stabilizer wing',board,wood,[[sign*.14,-.005,-.37],[sign*.31,-.03,-.49],[sign*.35,-.06,-.66],[sign*.17,-.025,-.81]],[.052,.043,.027,.003],10)
  }
  let clock=0,gait=0,pace=0,air=0,tuck=0,death=0,land=0,ground=true,priorFacing=0,lean=0
  return {root,trails(_m:Movement,_reduced:boolean){},update(m:Movement,dt:number,reset=false,c?:Combat){
@@ -122,20 +144,25 @@ export function createExpansionRig(scene:Scene,id:'Embermage'|'Thornwalker'){
   const turn=Math.atan2(Math.sin(m.facing-priorFacing),Math.cos(m.facing-priorFacing));priorFacing=m.facing;lean+=(Math.max(-.21,Math.min(.21,turn*2))-lean)*smooth
   if(!ground&&m.grounded)land=1;ground=m.grounded;land=Math.max(0,land-dt*5)
   if(m.grounded)gait=(gait+Math.min(.45,Math.hypot(m.position.x-m.previous.x,m.position.z-m.previous.z))/(mage?2.65:2.4))%1
-  const stride=pace*(1-air)*(1-tuck),breath=Math.sin(clock*2.6),cast=c?.swinging?Math.sin(Math.PI*c.swingProgress):0
+  const riding=rider&&!!m.traversal?.kit.features.board
+  board?.setEnabled(riding)
+  const stride=riding?0:pace*(1-air)*(1-tuck),breath=Math.sin(clock*2.6),cast=c?.swinging?Math.sin(Math.PI*c.swingProgress):0
   const accent=c?.swinging?(c.combo-2)*.09:0,ward=c?.blockBlend??0,pulse=(c?.shieldPose??0)/.4
   death+=(Number(!!c?.defeated)-death)*(1-Math.exp(-4*dt))
   hips.position.y=.91-.07*stride-.12*land-.27*tuck-.57*death+.018*breath
   hips.rotation.x= m.rolling&&m.dashRemaining>0?Math.PI*2*(1-m.dashRemaining/m.dodgeDuration):0
-  hips.rotation.z=death*1.44-lean;body.rotation.set(.06+.13*stride+.22*tuck,.10*Math.sin(gait*6.28)*stride+accent*cast,lean)
+  hips.rotation.z=death*1.44-lean;hips.rotation.y=riding?Math.PI/2:0;body.rotation.set(.06+.13*stride+.22*tuck,.10*Math.sin(gait*6.28)*stride+accent*cast,lean)
   head.rotation.x=-body.rotation.x*.5;coat.rotation.x=-.15*pace+.08*Math.sin(clock*5)+.18*air
+  if(riding&&board){const bank=m.traversal?.bank??0;board.position.y=.16+.028*Math.sin(clock*5);board.rotation.z=-bank*.25;board.rotation.x=.15*air;hips.position.y+=.08-.1*tuck;hips.rotation.z=-bank*.27+death*1.44;body.rotation.x+=.22+.15*tuck;body.rotation.y-=.82}
   for(const {s,leg,knee,ankle,arm,elbow} of limbs){
    const step=gaitStep(gait+(s===1?.5:0),sprint),pose=legPose(hips.position.y-.075-step.lift*stride,step.z*stride)
    leg.rotation.x=pose.hip*stride-air*(.45+s*.2)-tuck*(.4+s*.22);knee.rotation.x=.13+pose.knee*stride+.78*air+.73*tuck+.65*land;ankle.rotation.x=pose.ankle*stride
    arm.rotation.set(-.2+.45*Math.sin(gait*6.28)*stride*s-.55*air,-s*.08,s*.15)
    elbow.rotation.x=-.55-.25*stride
    if(mage){arm.rotation.x-=cast*(s===1?1.38:1)+ward*.8+pulse*1.15;arm.rotation.z+=s*(cast*.40+ward*.47+pulse*.42);elbow.rotation.x-=cast*.5+ward*.35}
+   else if(rider){arm.rotation.x-=cast*(s===1?1.45:.8)+ward*.9+pulse;arm.rotation.z+=s*(.25+cast*.3+ward*.55);elbow.rotation.x-=cast*.4+ward*.4}
    else {arm.rotation.x-=cast*(s===-1?1.2:.89)+ward*.72+pulse*.9;arm.rotation.y+=cast*(s===1?-.8:.12)+accent;arm.rotation.z+=s*(cast*(s===1?.56:.24)+ward*.65);elbow.rotation.x-=cast*(s===1?1.05:.15)}
+   if(riding){leg.rotation.x-=.10;knee.rotation.x+=.38+tuck*.4;leg.rotation.z=s*.68;ankle.rotation.x=-.18;arm.rotation.z+=s*.18}else leg.rotation.z=0
    arm.rotation.x+=(c?.hurtPose??0)*2.2
   }
   weapon.rotation.set(mage?.15-.5*cast:.06, mage?accent*cast:1.02-.5*cast,mage?-.18+.3*cast:.12)

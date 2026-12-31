@@ -33,6 +33,7 @@ export class Movement {
   velocity: Position = {x:0,y:0,z:0};
   facing = 0;
   grounded = true;
+  didJump=false;
   dashRemaining = 0;
   cooldown = 0;
   rolling=false; dodgeDuration=.18;
@@ -64,6 +65,7 @@ export class Movement {
     this.velocity.z+=z*(1-this.profile.knockbackResistance);
   }
   update(dt:number, input:Intent, speedFactor=1,jumpFactor=1) {
+    this.didJump=false;
     if (input.reset) {this.reset();return;}
     this.previous={...this.position};
     const move = norm(input.x,input.z);
@@ -75,7 +77,7 @@ export class Movement {
     tr?.prepare(this,{...input,jump:jump&&this.coyote<=0},dt);
     this.jumpBuffer=jump&&!(tr&&!this.coyote&&(f?.double||f?.kick)) ? .12 : Math.max(0,this.jumpBuffer-dt);
     if (this.jumpBuffer>0 && this.coyote>0) {
-      this.velocity.y=this.profile.jumpSpeed*jumpFactor; this.grounded=false; this.coyote=0; this.jumpBuffer=0;
+      this.didJump=true;this.velocity.y=this.profile.jumpSpeed*jumpFactor; this.grounded=false; this.coyote=0; this.jumpBuffer=0;
     }
     if(!this.dashRemaining)this.rolling=false;
     if (((input.dash&&f?.dash!==false)||(input.roll&&f?.roll)) && this.cooldown<=EPS && !this.dashRemaining && !tr?.plunge) {

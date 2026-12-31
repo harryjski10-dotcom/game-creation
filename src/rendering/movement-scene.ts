@@ -1,4 +1,5 @@
 import {characterKit,playable,type CharacterId} from '../gameplay/characters'
+import {createGolemRig} from './golem-rig'
 import {createExpansionRig} from './expansion-rig'
 import {TransformNode} from '@babylonjs/core/Meshes/transformNode'
 import {journal,snapshot,restore} from '../gameplay/checkpoint'
@@ -95,11 +96,11 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
   scene.clearColor=new Color4(.48,.55,.53,1);scattering.configure('Retro');
   forest.refresh(SPAWN.x,SPAWN.z);
   const player=new TransformNode('Active playable form',scene)
-  type PlayerRig=ReturnType<typeof createIronclad>|ReturnType<typeof createExpansionRig>
+  type PlayerRig=ReturnType<typeof createIronclad>|ReturnType<typeof createExpansionRig>|ReturnType<typeof createGolemRig>
   const rigs=new Map<CharacterId,PlayerRig>()
   function rigFor(id:CharacterId):PlayerRig{
     const old=rigs.get(id);if(old)return old
-    const next=id==='Embermage'||id==='Thornwalker'?createExpansionRig(scene,id):createIronclad(scene)
+    const next=id==='Runegolem'?createGolemRig(scene):id==='Embermage'||id==='Thornwalker'||id==='Rift Rider'?createExpansionRig(scene,id):createIronclad(scene)
     next.root.parent=player
     for(const mesh of next.root.getChildMeshes()){
       shadow.addShadowCaster(mesh)
@@ -162,10 +163,10 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
     return true
   }
   function resetRun(){combat.reset();exploration.reset();clearBoss()}
-  let stress=false,combatYaw=0;
+  let stress=false,combatYaw=0,labHold=false;
   let swarm:Swarm|undefined;
   let swarmView:ReturnType<typeof createSwarmView>|undefined;
-  function clearSwarm(){swarm?.clear();swarm=undefined;swarmView?.clear();combat.clearThreats();}
+  function clearSwarm(){labHold=false;swarm?.clear();swarm=undefined;swarmView?.clear();combat.clearThreats();}
   const interactionRange=4.5
   function interactionClear(a:Position,b:Position,site:{x:number,z:number}){
     // Ignore the interacted object's own collision body (including tall shrines).
@@ -277,6 +278,7 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
   function checkpoint(force=false){
     if(!round)return
     const done=gates.stage==='complete'
+    if(!sandbox)for(const id of ['universal.bolt','universal.storm'] as const)if(combat.magic.owned.has(id)&&!combat.magic.borrowed.has(id)&&!saves.profile.frostAbilities.includes(id))saves.profile.frostAbilities.push(id)
     const marker=[round.phase,round.ticks-(round.phase==='rest'?round.ticks%900:0),round.defeated,combat.run.mastery,combat.run.coins,combat.run.choices.join(),combat.magic.owned.size,combat.magic.opened.size,combat.magic.offers.join(),combat.magic.forged.size,exploration.used.size,exploration.secretsFound.size,combat.path].join('|')
     if(!force&&!done&&!combat.defeated&&stamp===marker&&performance.now()<nextSave)return
     stamp=marker;nextSave=performance.now()+5000
@@ -364,18 +366,20 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
       }
       return true
     },
-    devEncounter(kind:typeof kinds[number],count=1){
+    devEncounter(kind:typeof kinds[number],count=1,distance=3.2,hold=false){
       if(!sandbox||!kinds.includes(kind))return false
       this.visualFixture('meadow');combat.invincible=true
       const p=movement.position,limit=Math.max(1,Math.min(200,Math.floor(count)))
       clearSwarm();swarm=new Swarm(world.floor,world.colliders,inland,randomStream(7812),limit)
       swarmView??=createSwarmView(scene)
+      labHold=!!hold
       for(let i=0;i<limit*12&&swarm.actors.length<limit;i++){
-        const radius=limit===1?3.2:3.6+Math.sqrt(i)*1.68,angle=i*2.399963
+        const radius=limit===1?Math.max(1,Math.min(26,Number.isFinite(distance)?distance:3.2)):3.6+Math.sqrt(i)*1.68,angle=i*2.399963
         swarm.spawn(kind,p.x+Math.sin(angle)*radius,p.z+Math.cos(angle)*radius)
       }
       return swarm.actors.length>0
     },
+    get devTarget(){const a=sandbox?swarm?.actors[0]:undefined;return a?{hp:a.hp,max:a.maxHp,distance:Math.hypot(a.motion.x-movement.position.x,a.motion.z-movement.position.z)}:undefined},
     devReaction(kind:'hit'|'block'|'defeat'){
       if(!sandbox)return false
       if(kind==='hit')combat.hurtPose=.28
@@ -461,7 +465,14 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
     },
     openChest(){if(combat.paused)return;findChest();combat.magic.open();if(combat.magic.nearby>=0&&!combat.magic.available)exploration.notify('All universal abilities already collected')},
     scanExploration,scanInteractions,
-    useStation(stationId:string,action:string){scanExploration();return exploration.act(combat,stationId,action)},
+    useStation(stationId:string,action:string){
+      scanExploration();const ok=exploration.act(combat,stationId,action)
+      if(ok&&round&&!sandbox){
+        if(stationId.startsWith('shrine:'))saves.profile.shrines++
+        if(stationId.startsWith('forge:')&&!saves.profile.forgedRecipes.includes(action))saves.profile.forgedRecipes.push(action)
+      }
+      return ok
+    },
     // Explicit opt-in exploration lab: no resources or teleporters in normal runs.
     visitTrial(id:string){
       const station=exploration.stations.find(s=>s.id===id)??exploration.secrets.find(s=>s.id===id)??(id.startsWith('chest:')?chests[Number(id.split(':')[1])]:undefined)
@@ -573,13 +584,14 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
         const distance=Math.hypot(pos.x,pos.z);
         if(distance>34.1){pos.x*=34.1/distance;pos.z*=34.1/distance;}
       }
-      const inside=gates.inside,line=inside?exitZ:north;
+        const inside=gates.inside,line=inside?exitZ:north;
       const active=gates.stage==='open'||gates.stage==='exit';
       if(Math.abs(pos.x)<3.99 && Math.abs(pos.z-line)<1.25 && (!active||Math.abs(pos.x)>2.05)){
         if(Math.abs(movement.previous.x)>=3.99)pos.x=Math.sign(movement.previous.x)*4;
         else if(active&&Math.abs(movement.previous.x)<=2.05)pos.x=Math.sign(pos.x)*2.05;
         else pos.z=line+(movement.previous.z<=line?-1.25:1.25);
       }
+      if(round&&!sandbox&&!input.reset){const d=Math.hypot(pos.x-movement.previous.x,pos.z-movement.previous.z);if(d<=1)saves.profile.travelMetres+=d;if(movement.didJump)saves.profile.jumps++}
       gates.step(dt,pos.x,movement.previous.z,pos.z);
       if((gates.stage as string)==='complete'){
         cinematic.start('completion',{x:arenaX,y:0,z:exitZ},reducedFX);rig.update(movement,dt,false,combat);return
@@ -607,6 +619,7 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
         const i=targetSet.actors.indexOf(b.actor);if(i>=0)targetSet.actors.splice(i,1)
         if(b.finished){
           if(round?.win()){
+            if(b.kind==='sentinel'&&!sandbox)saves.profile.minibossWon=true
             combat.run.earnCoins(b.kind==='beast'?50:25)
             combat.run.drop('Barkbound',movement.position.x,movement.position.y,movement.position.z)
             combat.run.collect(movement.position,()=>true)
@@ -614,9 +627,10 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
           if(b.kind==='beast'){gates.victorious();cinematic.start('victory',{x:arenaX,y:0,z:exitZ},reducedFX)}else{miniWon=true;clearSwarm()}}
         if(gates.inside&&combat.hp<combat.maxHP)crystalSites.forEach((c,i)=>{if(!crystals.has(i)&&Math.hypot(c.x-movement.position.x,c.z-movement.position.z)<1.5&&movement.position.y<1.8){crystals.add(i);combat.hp=Math.min(combat.maxHP,combat.hp+25)}})
       }else{
-        swarm?.step(dt,pos,!round,true,combat.elapsed,stress);
+        if(!labHold)swarm?.step(dt,pos,!round,true,combat.elapsed,stress);
         combat.step(dt,movement,input,swarm??(round?(gates.inside?bossTargets:peaceTargets):undefined));
       }
+      if(round&&!sandbox)saves.profile.enemyDefeats+=Math.max(0,combat.kills-killsBefore)
       scanInteractions()
       if((swarm||round)&&!combat.defeated){
         const targets=swarm??(gates.inside?bossTargets:peaceTargets)

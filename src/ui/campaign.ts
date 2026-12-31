@@ -59,10 +59,25 @@ export function campaignMenu(game:Game,resume:()=>void,clear:()=>void,prefs:Pref
   const spec=characters[selected],health=spec.hp
   const checkpoint=save?'Wave '+checkpointWave(save.ticks,save.phase)+' / 40 · Run level '+save.run.level:'No saved run'
   const progressMarkup='<div class="mastery-line"><span>Character level '+level+'</span><strong>'+(level===30?'Max level':progress.value+' / '+progress.max+' XP')+'</strong></div><progress class="mastery-progress" max="'+progress.max+'" value="'+progress.value+'" aria-label="Character mastery"></progress>'
+  const progressFor=(name:CharacterId):string=>{
+   switch(name){
+    case 'Thornwalker':return 'Chests '+Math.min(15,profile.completedChests)+' / 15'
+    case 'Rift Rider':return Math.min(10000,Math.floor(profile.travelMetres))+' / 10,000 m'
+    case 'Runegolem':return profile.minibossWon?'Sentinel defeated':'Defeat the first miniboss'
+    case 'Gravecaller':return Math.min(1000,profile.enemyDefeats)+' / 1,000 enemies'
+    case 'Bloodforged':return profile.cleared?'Eldergrove cleared':'Clear Eldergrove'
+    case 'Scrapling':return Math.min(250,profile.jumps)+' / 250 jumps'
+    case 'Rootkeeper':return Math.min(20,profile.shrines)+' / 20 shrines'
+    case 'Runesmith':return profile.forgedRecipes.length+' / 5 distinct recipes'
+    case 'Windstrider':return profile.fastClear?'Fast clear achieved':'Clear within 10 minutes'
+    case 'Frostweaver':return profile.frostAbilities.length+' / 5 frost abilities'
+    default:return characters[name].unlock
+   }
+  }
   const roster=characterRoster.map((name,i)=>{
    const form=characters[name],unlocked=playable(name)&&(sandbox||saves.unlocked(name)),active=name===selected
    const xp=saves.masteryFor(name),mastery=Math.min(30,1+Math.floor((Math.sqrt(1+xp*8/100)-1)/2))
-   const description=unlocked?'Lv. '+mastery+(name==='Ironclad'?'':' · Prototype'):name==='Thornwalker'?'Chests '+Math.min(15,profile.completedChests)+' / 15':form.unlock
+   const description=unlocked?'Lv. '+mastery+(name==='Ironclad'?'':' · Prototype'):progressFor(name)+(form.implemented?'':' · Planned')
    return '<button type="button" class="roster-card'+(active?' selected':'')+(!unlocked?' unavailable':'')+'" aria-pressed="'+active+'" data-form="'+name+'"'+(!unlocked?' disabled':'')+'><span class="portrait '+(i===0?'ironclad-portrait':'locked-portrait')+'">'+(i?icon(plannedSigils[i-1]!):'')+(!unlocked?'<i class="roster-lock" aria-hidden="true"></i>':'')+'</span><span class="roster-name">'+name+'</span><small>'+description+'</small></button>'
   }).join('')
   const kitCards=selected!=='Ironclad'?'<div class="kit-option active"><strong>'+spec.weapon+'</strong><small>'+spec.guard+' · '+spec.ability+'</small></div>':startingKits.map(k=>'<button type="button" class="kit-option'+(kit===k.id?' active':'')+'" data-kit="'+k.id+'" aria-pressed="'+(kit===k.id)+'"'+(level<k.mastery?' disabled':'')+'><strong>'+k.name+'</strong><small>'+(level<k.mastery?'Character Lv. '+k.mastery:k.description)+'</small></button>').join('')

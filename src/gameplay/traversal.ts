@@ -39,8 +39,8 @@ export class Traversal {
   if(m.grounded){this.wallTime=0;this.extra=true;this.lifting=0}
   const wall=!m.grounded&&!this.wallLock&&(f.kick||f.cling||f.wallRun)?this.wall(m):undefined
   if(i.jump&&wall&&f.kick){
-   v.x=wall.x*8;v.z=wall.z*8;v.y=m.profile.jumpSpeed;this.wallLock=.24;m.dashRemaining=0
-  }else if(i.jump&&!m.grounded&&f.double&&this.extra){v.y=m.profile.jumpSpeed;this.extra=false}
+   m.didJump=true;v.x=wall.x*8;v.z=wall.z*8;v.y=m.profile.jumpSpeed;this.wallLock=.24;m.dashRemaining=0
+  }else if(i.jump&&!m.grounded&&f.double&&this.extra){m.didJump=true;v.y=m.profile.jumpSpeed;this.extra=false}
   if(f.smash&&i.ability&&!m.grounded&&!this.recharge&&!this.plunge){
    this.plunge=true;m.dashRemaining=0;v.y=-18;v.x*=.5;v.z*=.5
   }

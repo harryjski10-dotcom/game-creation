@@ -8,17 +8,18 @@ export const characterRoster=['Ironclad','Embermage','Thornwalker','Rift Rider',
 export type CharacterId=typeof characterRoster[number]
 export type CombatKind='melee'|'magic'|'ranged'
 type Family='heavy'|'light'|'agile'|'balanced'|'board'|'wall'
-export type CharacterSpec={hp:number,damage:number,move:number,rate:number,defence:number,resist:number,crit:number,regen:number,family:Family,kind:CombatKind,weapon:string,guard:string,ability:string,range:number,projectileSpeed:number,attackHit:number,attackEnd:number,attackMove:number,guardMove:number,colour:string,implemented:boolean,unlock:string}
-function spec(stats:readonly [number,number,number,number,number,number,number],family:Family,kind:CombatKind,weapon:string,guard:string,ability:string,range:number,projectileSpeed:number,colour:string,unlock:string,implemented=false):CharacterSpec{
+export type InnateAbility={damage:number,radius:number,shape:'self'|'target'|'cone',knock:number,absorb:boolean}
+export type CharacterSpec={innate:InnateAbility,hp:number,damage:number,move:number,rate:number,defence:number,resist:number,crit:number,regen:number,family:Family,kind:CombatKind,weapon:string,guard:string,ability:string,range:number,projectileSpeed:number,attackHit:number,attackEnd:number,attackMove:number,guardMove:number,colour:string,implemented:boolean,unlock:string}
+function spec(stats:readonly [number,number,number,number,number,number,number],family:Family,kind:CombatKind,weapon:string,guard:string,ability:string,range:number,projectileSpeed:number,colour:string,unlock:string,implemented=false,innate:InnateAbility={damage:48,radius:4.6,shape:'self',knock:10,absorb:true}):CharacterSpec{
  const [hp,damage,move,rate,defence,resist,crit]=stats
- return {hp,damage,move,rate,defence,resist,crit,regen:0,family,kind,weapon,guard,ability,range,projectileSpeed,attackHit:kind==='melee'?.15:kind==='magic'?.24:.20,attackEnd:kind==='melee'?.52:kind==='magic'?.72:.60,attackMove:kind==='melee'?.75:.83,guardMove:.58,colour,unlock,implemented}
+ return {hp,damage,move,rate,defence,resist,crit,regen:0,innate,family,kind,weapon,guard,ability,range,projectileSpeed,attackHit:kind==='melee'?.15:kind==='magic'?.24:.20,attackEnd:kind==='melee'?.52:kind==='magic'?.72:.60,attackMove:kind==='melee'?.75:.83,guardMove:.58,colour,unlock,implemented}
 }
 export const characters:Record<CharacterId,CharacterSpec>={
  Ironclad:spec([160,115,85,85,140,40,7],'heavy','melee','Bastion Blade','Shield guard','Shieldquake',2.6,0,'#b9cbdc','Starter',true),
- Embermage:spec([90,120,110,100,75,10,8],'light','magic','Flame staff','Ember ward','Ember pulse',13,19,'#ff9b49','Starter',true),
- Thornwalker:spec([95,105,125,110,80,10,12],'agile','ranged','Longbow','Nature ward','Briar pulse',17,30,'#a1d38b','Open 15 chests in concluded runs',true),
- 'Rift Rider':spec([100,95,140,115,80,15,6],'board','magic','Energy gauntlets','Energy barrier','Energy pulse',10,24,'#6ac7fc','Travel 10,000 m'),
- Runegolem:spec([210,130,65,65,160,60,4],'heavy','melee','Stone hammer','Stone ward','Rune surge',3.1,0,'#81baff','Defeat the first miniboss'),
+ Embermage:spec([90,120,110,100,75,10,8],'light','magic','Flame staff','Ember ward','Ember pulse',13,19,'#ff9b49','Starter',true,{damage:42,radius:3.7,shape:'target',knock:3,absorb:false}),
+ Thornwalker:spec([95,105,125,110,80,10,12],'agile','ranged','Longbow','Nature ward','Briar pulse',17,30,'#a1d38b','Open 15 chests in concluded runs',true,{damage:32,radius:5.2,shape:'self',knock:8,absorb:true}),
+ 'Rift Rider':spec([100,95,140,115,80,15,6],'board','magic','Energy gauntlets','Energy barrier','Energy pulse',10,24,'#6ac7fc','Travel 10,000 m',true,{damage:36,radius:5.2,shape:'cone',knock:7,absorb:false}),
+ Runegolem:spec([210,130,65,65,160,60,4],'heavy','melee','Stone hammer','Stone ward','Rune surge',3.1,0,'#81baff','Defeat the first miniboss',true,{damage:54,radius:4.9,shape:'self',knock:12,absorb:true}),
  Gravecaller:spec([85,115,95,90,70,10,9],'light','magic','Necromancer staff','Spectral ward','Spectral pulse',14,16,'#bc87e3','Defeat 1,000 enemies'),
  Bloodforged:spec([130,135,105,100,100,25,10],'balanced','melee','Crimson battle axe','Crimson guard','Crimson pulse',3,0,'#e97b84','Clear Eldergrove'),
  Scrapling:spec([105,90,120,135,90,20,8],'agile','ranged','Scrap launcher','Mechanical guard','Scrap pulse',12,22,'#d6b078','Jump 250 times'),
@@ -30,7 +31,7 @@ export const characters:Record<CharacterId,CharacterSpec>={
 export function isCharacter(value:unknown):value is CharacterId{return typeof value==='string'&&Object.hasOwn(characters,value)}
 export function playable(value:unknown):value is CharacterId{return isCharacter(value)&&characters[value].implemented}
 export const playableCharacters=characterRoster.filter(playable)
-export function characterUnlocked(id:CharacterId,chests:number){return playable(id)&&(id==='Ironclad'||id==='Embermage'||id==='Thornwalker'&&chests>=15)}
+export function characterUnlocked(id:CharacterId,chests:number,metres=0,miniboss=false){return playable(id)&&(id==='Ironclad'||id==='Embermage'||id==='Thornwalker'&&chests>=15||id==='Rift Rider'&&metres>=10000||id==='Runegolem'&&miniboss)}
 export function characterKit(id:CharacterId){
  if(id==='Ironclad')return kitFor('Ironclad') // Preserve the approved live kit exactly.
  const c=characters[id],base=c.family==='heavy'?HEAVY:c.family==='light'||c.family==='agile'||c.family==='wall'?LIGHT:BALANCED

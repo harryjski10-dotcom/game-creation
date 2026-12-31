@@ -24,7 +24,7 @@ Source pages (download listings checked, actual files not imported). Sketchfab e
 | Rootkeeper | https://sketchfab.com/3d-models/treeman-e3a094316a8c4820a94d271afffe497c | DJMaesen |
 | Runesmith | https://sketchfab.com/3d-models/dwarf-blacksmith-e48bfff956ef483cb987890dc856c8b5 | JanPohl; optimise as needed |
 | Windstrider | Original custom model | Elderly fantasy monk, long grey beard, pointed ears, purple trousers with gold details, rope belt, sandals. Recover approved image before modelling; image not included. |
-| Frostweaver | Exact URL unresolved | Sorceress Character, Karin Granlund, previously reported 10.8k triangles; verify before acquisition. |
+| Frostweaver | https://sketchfab.com/3d-models/sorceress-character-42f68cb8517c43d0a9dfd1a7a8dbd9fb | Sorceress Character, Karin.Granlund, 10.8k triangles; matching listing recovered during Phase 15B; verify actual files before acquisition. |
 
 ## Shared animation and optimisation plan
 

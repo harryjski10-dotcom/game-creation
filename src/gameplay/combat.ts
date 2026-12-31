@@ -4,12 +4,12 @@ import {Magic} from './magic'
 import {Progression} from './progression'
 import type {Intent,Movement} from './movement'
 import type {Actor,Swarm} from './swarm'
-import {ENEMY_STATS,MAX_HP,MAX_PROJECTILES,MAX_HAZARDS,MAX_EFFECTS,SHIELD_COOLDOWN,BLADE_RANGE} from './combat-data'
+import {ENEMY_STATS,MAX_HP,MAX_PROJECTILES,MAX_HAZARDS,MAX_EFFECTS,SHIELD_COOLDOWN} from './combat-data'
 type Point={x:number,y:number,z:number}
 export type EffectKind='slash'|'shield'|'hit'|'defeat'|'hurt'|'block'|'slam'|'rally'|'ram'
 export type Effect={kind:EffectKind,x:number,y:number,z:number,yaw:number,radius:number,life:number,total:number,amount:number}
 export type Projectile=Point&{vx:number,vz:number,life:number,damage:number,previous:Point}
-export type PlayerProjectile=Projectile&{colour:string,kind:'magic'|'ranged'}
+export type PlayerProjectile=Projectile&{colour:string,kind:'magic'|'ranged',vy:number}
 export type Hazard=Point&{radius:number,life:number,tick:number,damage:number}
 const dot=(dx:number,dz:number,yaw:number)=>dx*Math.sin(yaw)+dz*Math.cos(yaw)
 const near=(a:Point,b:Point,r:number,h=1.25)=>Math.abs(a.y-b.y)<=h&&Math.hypot(a.x-b.x,a.z-b.z)<=r
@@ -26,7 +26,7 @@ export class Combat {
  get attackRate(){return this.character==='Ironclad'?1:this.spec.rate/100}
  selectCharacter(id:CharacterId){if(!playable(id))return false;this.character=id;this.baseHP=this.spec.hp;this.hp=this.maxHP;this.swingTime=-1;this.combo=0;this.cooldown=0;this.guard=0;this.blocking=false;this.blockBlend=this.blockImpact=this.hurtPose=this.shieldPose=0;this.attackBuffer=0;this.clearThreats();return true}
  private get innateDamage(){return this.character==='Ironclad'?32:32*this.spec.damage/115}
- private get abilityDamage(){return this.character==='Ironclad'?48:this.character==='Embermage'?42:32}
+ private get abilityDamage(){return this.spec.innate.damage}
  style:'balanced'|'blade'|'ward'='balanced'
  path:'none'|'fortress'|'warlord'='none'
  get swordDamage(){return Math.round(this.innateDamage*this.strength*(1+.15*this.run.ranks.power))}
@@ -112,12 +112,16 @@ export class Combat {
   }
   return best
  }
- private fire(m:Movement){
+ private fire(m:Movement,s?:Swarm){
   if(this.playerProjectiles.length>=MAX_PROJECTILES)return
   const p=m.position,yaw=this.swingYaw,v=this.spec.projectileSpeed
   const x=p.x+Math.sin(yaw)*.45,z=p.z+Math.cos(yaw)*.45,y=p.y+1.05
+  const target=s?this.closest(s,m):undefined
+  const aim=target?actorPoint(target,.85):undefined,d=aim?Math.hypot(aim.x-x,aim.z-z):0
+  const aligned=aim&&d>.2&&dot(aim.x-x,aim.z-z,yaw)/d>.97
+  const vy=aligned?Math.max(-v*.25,Math.min(v*.25,(aim.y-y)*v/d)):0
   const damage=this.innateDamage*(this.swingCharged?1.4:1)*(Math.random()<this.spec.crit/100?1.5:1)
-  this.playerProjectiles.push({x,y,z,vx:Math.sin(yaw)*v,vz:Math.cos(yaw)*v,life:this.attackRange/v,damage,previous:{x,y,z},colour:this.spec.colour,kind:this.spec.kind==='ranged'?'ranged':'magic'})
+  this.playerProjectiles.push({x,y,z,vx:Math.sin(yaw)*v,vz:Math.cos(yaw)*v,life:this.attackRange/v,damage,previous:{x,y,z},vy,colour:this.spec.colour,kind:this.spec.kind==='ranged'?'ranged':'magic'})
   if(this.swingCharged)this.guard=0
  }
  private advancePlayerProjectiles(dt:number,s?:Swarm){
@@ -125,7 +129,7 @@ export class Combat {
    const p=this.playerProjectiles[i]!,previous={x:p.x,y:p.y,z:p.z}
    p.previous=previous;p.life-=dt
    const travel=Math.min(dt,Math.max(0,p.life+dt))
-   p.x+=p.vx*travel;p.z+=p.vz*travel
+   p.x+=p.vx*travel;p.z+=p.vz*travel;p.y+=p.vy*travel
    let target:Actor|undefined,distance=Infinity
    if(s)for(const a of s.actors){
     if(a.hp<=0)continue
@@ -139,8 +143,8 @@ export class Combat {
   }
  }
  private slash(m:Movement,s?:Swarm){
-  const p={...m.position,y:m.position.y+.8},amount=this.swingCharged?(this.path==='warlord'?63:45):32
-  this.effect('slash',p,BLADE_RANGE,.25,this.swingYaw,this.swingDirection*(this.swingCharged?2:1))
+  const p={...m.position,y:m.position.y+.8},amount=this.character==='Ironclad'?(this.swingCharged?(this.path==='warlord'?63:45):32):this.innateDamage*(this.swingCharged?1.4:1)*(Math.random()<this.spec.crit/100?1.5:1)
+  this.effect('slash',p,this.attackRange,.25,this.swingYaw,this.swingDirection*(this.swingCharged?2:1))
   if(!s)return
   let hits=0
   const candidates=s.actors.filter(a=>a.hp>0&&near(p,actorPoint(a,.7),this.attackRange+a.radius,1.05))
@@ -155,15 +159,18 @@ export class Combat {
  }
  private shield(m:Movement,s?:Swarm){
   this.cooldown=SHIELD_COOLDOWN*(this.style==='ward'?.8:1)/(1+.15*this.run.ranks.shield);this.shieldPose=.4;this.hurt=Math.max(this.hurt,.2)
-  const p={...m.position,y:m.position.y+.12}
-  const range=this.character==='Embermage'?3.7:this.character==='Thornwalker'?5.2:4.6
-  this.effect('shield',p,range,.65)
+  const spec=this.spec.innate,range=spec.radius,yaw=m.facing
+  const origin={...m.position,y:m.position.y+.12},target=spec.shape==='target'&&s?this.closest(s,m):undefined
+  const p=target?actorPoint(target,.12):origin
+  const cone=spec.shape==='cone'
+  this.effect('shield',p,range,.65,yaw,cone?1:0)
   if(s){
    for(const a of s.actors){
-    if(near(p,actorPoint(a,.12),range+a.radius,1.2)&&s.lineClear({...p,y:p.y+.7},actorPoint(a,.8)))this.hit(a,this.abilityDamage,this.character==='Thornwalker'?4:10,p,true)
+    const dx=a.motion.x-p.x,dz=a.motion.z-p.z,d=Math.hypot(dx,dz)
+    if(cone&&d>.01&&dot(dx,dz,yaw)/d<.35)continue
+    if(near(p,actorPoint(a,.12),range+a.radius,1.2)&&s.lineClear({...p,y:p.y+.7},actorPoint(a,.8)))this.hit(a,this.abilityDamage,spec.knock,p,true)
    }
-   // Shockwave absorbs nearby projectiles, not distant attacks.
-   for(let i=this.projectiles.length-1;i>=0;i--)if(near(p,this.projectiles[i]!,4.8,2))this.projectiles.splice(i,1)
+   if(spec.absorb)for(let i=this.projectiles.length-1;i>=0;i--)if(near(p,this.projectiles[i]!,range+.2,2))this.projectiles.splice(i,1)
   }
  }
  step(dt:number,m:Movement,input:Intent,s?:Swarm){
@@ -192,7 +199,7 @@ export class Combat {
   if(input.ability&&!smashing&&!(tr?.kit.features.smash&&!m.grounded)&&this.cooldown<=0&&this.shieldPose<=0){this.swingTime=-1;this.shield(m,s)}
   if(this.swinging){
    const was=this.swingTime;this.swingTime+=dt*this.attackRate*(1+.12*this.run.ranks.haste+(this.magic.owned.has('universal.fury')?.25:0))
-   if(was<this.spec.attackHit&&this.swingTime>=this.spec.attackHit){if(this.spec.kind==='melee')this.slash(m,s);else this.fire(m)}
+   if(was<this.spec.attackHit&&this.swingTime>=this.spec.attackHit){if(this.spec.kind==='melee')this.slash(m,s);else this.fire(m,s)}
    if(this.swingTime>=this.spec.attackEnd)this.swingTime=-1
   }else if(!smashing&&!this.blocking&&this.shieldPose<=0&&m.dashRemaining<=0){
    const target=s&&this.closest(s,m)

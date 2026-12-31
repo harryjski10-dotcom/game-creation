@@ -55,14 +55,15 @@ export function combatView(scene:Scene){
    const f=e.life/e.total,t=1-f
    if(e.kind==='slash'){
     const yaw=e.yaw+(e.amount>=0?-1:1)*(.7-t*1.4)
-    ring(e.x,e.y+.08,e.z,e.radius*.94,.43,Math.abs(e.amount)>1?[.46,.88,1,.95*f]:[1,.76,.37,.90*f],yaw-.92,1.84,23)
+    const tint=Color3.FromHexString(c.spec.colour)
+    ring(e.x,e.y+.08,e.z,e.radius*.94,.43,c.character!=='Ironclad'?[tint.r,tint.g,tint.b,.9*f]:Math.abs(e.amount)>1?[.46,.88,1,.95*f]:[1,.76,.37,.90*f],yaw-.92,1.84,23)
     ring(e.x,e.y+.13,e.z,e.radius,.09,[1,1,.83,.96*f],yaw-.92,1.84,23)
    }else if(e.kind==='ram'){
     ring(e.x,e.y,e.z,e.radius*(1+t),.14,[1,.56,.28,.78*f],e.yaw-.8,1.6,12,floor)
    }else if(e.kind==='shield'||e.kind==='slam'||e.kind==='rally'){
     const tint=Color3.FromHexString(c.spec.colour)
     const color:RGBA=e.kind==='shield'&&c.character!=='Ironclad'?[tint.r,tint.g,tint.b,.90*f]:e.kind==='shield'?[.51,.87,1,.90*f]:e.kind==='slam'?[1,.58,.29,.82*f]:[.37,.94,.72,.76*f]
-    ring(e.x,e.y,e.z,e.radius*(reduce?1:.26+.74*t),.12+.25*f,color,0,TAU,28,floor)
+    ring(e.x,e.y,e.z,e.radius*(reduce?1:.26+.74*t),.12+.25*f,color,e.kind==='shield'&&e.amount===1?e.yaw-Math.acos(.35):0,e.kind==='shield'&&e.amount===1?2*Math.acos(.35):TAU,28,floor)
    }else if(e.kind==='hit'||e.kind==='defeat'||e.kind==='block'||e.kind==='hurt'){
     // Small non-graphic sparks; avoid flashes over the whole screen.
     if(reduce&&e.kind==='hit')continue
