@@ -342,8 +342,9 @@ export function createIronclad(scene:Scene) {
           hips.position.y-=(combat.combo===0?.11:.05)*drive*(1-tuck)
           body.rotation.z+=side*.16*drive
           sword.arm.rotation.x-=(combat.combo===0?.57:.21)*drive
+          if(weapon)weapon.rotation.set(.35-.28*drive,1.16+side*(.22*a-.66*sweep)*recover,-.35+.3*side*drive)
           shield.arm.rotation.x-=.3*recover;
-        }else {sword.arm.rotation.y=0;sword.elbow.rotation.z=0}
+        }else {weapon?.rotation.set(.35,1.16,-.35);sword.arm.rotation.y=0;sword.elbow.rotation.z=0}
         if(combat.shieldPose>0){
           const brace=Math.sin(Math.PI*Math.min(1,combat.shieldPose/.4));
           shield.arm.rotation.x-=1.35*brace;shield.elbow.rotation.x-=.72*brace;

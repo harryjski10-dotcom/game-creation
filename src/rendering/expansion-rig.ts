@@ -1,3 +1,4 @@
+import {grip} from './grip'
 // Original development rigs, not the selected third-party production assets.
 // Articulated fitted mesh shells, original PBR atlas and weapon-specific poses.
 import {Quaternion,Vector3,Matrix} from '@babylonjs/core/Maths/math.vector'
@@ -89,6 +90,9 @@ export function createExpansionRig(scene:Scene,id:'Embermage'|'Thornwalker'|'Rif
  const strings:TransformNode[]=[]
  let arrow:TransformNode|undefined
  if(mage){
+  weapon.position.set(0,-.035,.006)
+  for(const y of [-.085,-.06,-.035,-.01])tube('curled fingers',weapon,leather,[[-.04,y,.01],[-.024,y,.048],[.023,y,.048],[.042,y,.01]],[.015,.016,.016,.014],6)
+  joint('release point',weapon,0,.92,0)
   tube('carved staff shaft',weapon,wood,[[0,-.73,0],[0,-.3,.018],[0,.22,0],[.025,.65,0],[0,.79,0]],[.025,.032,.024,.035,.04],12)
   for(const s of [-1,1])tube('ornate staff crown',weapon,trim,[[0,.63,0],[s*.13,.76,0],[s*.14,.93,0],[s*.05,1.01,0]],[.027,.023,.018,.006],10)
   shell('ember crystal',weapon,light,[[.78,0,0],[.85,.073,.055],[.94,.053,.045],[1.05,0,0]],6)
@@ -130,11 +134,20 @@ export function createExpansionRig(scene:Scene,id:'Embermage'|'Thornwalker'|'Rif
   const draw=ease(t/(contact*.83)),hold=draw*(1-ease((t-contact-.055)/.20))
   const release=ease((t-contact)/.055)
   const stride=riding?0:pace*(1-air)*(1-tuck),breath=Math.sin(clock*2.6),cast=c?.swinging?Math.sin(Math.PI*c.swingProgress)**2:0
+  const pre=ease(t/(contact*.64)),strike=ease((t/contact-.56)/.44)
+  const after=ease((t-contact)/((c?.spec.attackEnd??.72)-contact))
+  const charge=pre*(1-strike),throwing=strike*(1-after),finish=Math.sin(Math.PI*after)
+  const beat=c?.combo??0,side=beat%2?1:-1
   const accent=c?.swinging?(c.combo-2)*.09:0,ward=c?.blockBlend??0,pulse=(c?.shieldPose??0)/.4
   death+=(Number(!!c?.defeated)-death)*(1-Math.exp(-4*dt))
   hips.position.y=.91-.07*stride-.12*land-.27*tuck-.57*death+.018*breath
   hips.rotation.x= m.rolling&&m.dashRemaining>0?Math.PI*2*(1-m.dashRemaining/m.dodgeDuration):0
   hips.rotation.z=death*1.44-lean;hips.rotation.y=riding?Math.PI/2:0;body.rotation.set(.06+.13*stride+.22*tuck,.10*Math.sin(gait*6.28)*stride+accent*cast,lean)
+  if(mage||rider){
+   body.rotation.y+=side*(charge*.24-throwing*.32)
+   body.rotation.x+=.13*throwing-.08*charge
+   hips.position.y-=(beat===0?.095:.036)*charge
+  }
   if(arrow){body.rotation.y+=.52*hold;head.rotation.y=-.5*hold}
   head.rotation.x=-body.rotation.x*.5;coat.rotation.x=-.15*pace+.08*Math.sin(clock*5)+.18*air
   if(riding&&board){const bank=m.traversal?.bank??0;board.position.y=.16+.028*Math.sin(clock*5);board.rotation.z=-bank*.25;board.rotation.x=.15*air;hips.position.y+=.08-.1*tuck;hips.rotation.z=-bank*.27+death*1.44;body.rotation.x+=.22+.15*tuck;body.rotation.y-=.82}
@@ -146,8 +159,18 @@ export function createExpansionRig(scene:Scene,id:'Embermage'|'Thornwalker'|'Rif
    leg.rotation.x=pose.hip*stride-air*(.45+s*.2)-tuck*(.4+s*.22);knee.rotation.x=.13+pose.knee*stride+.78*air+.73*tuck+.65*land;ankle.rotation.x=pose.ankle*stride
    arm.rotation.set(-.2+1.28*step.z*stride-.55*air,-s*.08,s*.15)
    elbow.rotation.x=-.55-.25*stride
-   if(mage){arm.rotation.x-=cast*(s===1?1.38:1)+ward*.8+pulse*1.15;arm.rotation.z+=s*(cast*.40+ward*.47+pulse*.42);elbow.rotation.x-=cast*.5+ward*.35}
-   else if(rider){arm.rotation.x-=cast*(s===1?1.45:.8)+ward*.9+pulse;arm.rotation.z+=s*(.25+cast*.3+ward*.55);elbow.rotation.x-=cast*.4+ward*.4}
+   if(mage){
+    if(s===1){
+     arm.rotation.set(-.28+.13*charge-(.68+.06*beat)*throwing-.35*pulse+.12*step.z*stride,.06*side*charge,.26+.22*charge+.13*ward)
+     elbow.rotation.x=-1.04-.36*charge+.55*throwing-.17*ward
+     grip(weapon,arm,elbow,.08+.09*stride-.31*charge+(.83+.06*beat)*throwing+.18*finish+.42*pulse,side*.16*throwing,-.10+side*(.27*charge-.17*finish))
+    }else{
+     arm.rotation.x-=.58*charge+1.24*throwing+ward*.94+pulse
+     arm.rotation.z-=.46*charge+.31*ward
+     elbow.rotation.x-=.69*charge+.18*ward-.31*throwing
+    }
+   }
+   else if(rider){arm.rotation.x-=throwing*(s===side||!beat?1.48:.52)-.31*charge+ward*.9+pulse;arm.rotation.z+=s*(.25+cast*.3+ward*.55);elbow.rotation.x-=cast*.4+ward*.4}
    else {
     arm.rotationQuaternion=null;elbow.rotationQuaternion=null
     arm.rotation.x-=ward*.72+pulse*.9;arm.rotation.z+=s*ward*.65
@@ -193,6 +216,6 @@ export function createExpansionRig(scene:Scene,id:'Embermage'|'Thornwalker'|'Rif
     strand.scaling.y=v.length()
     strand.rotation.x=Math.atan2(v.z,v.y)
    }
-  }else weapon.rotation.set(mage?.15-.5*cast:.06, mage?accent*cast:1.02-.5*cast,mage?-.18+.3*cast:.12)
+  }
  }}
 }

@@ -84,6 +84,7 @@ export function scrapling({mesh,spine,head,arms,legs,cable}:Bones){
  for(const s of [-1,1])tube('pincers',hook,brass,[[s*.04,-.02,0],[s*.103,-.079,.022],[s*.098,-.157,.034],[s*.054,-.199,.062]],[.047,.039,.026,.004],8)
  const launcher=arms[1]!.elbow,barrel=joint('recoil slide',launcher)
  shell('launcher jacket',launcher,steel,[[-.27,.145,.145],[-.118,.147,.145],[-.061,.111,.111],[.089,.087,.087],[.112,0,0]],18)
+ joint('release point',barrel,0,-.45,0)
  shell('bore',barrel,brass,[[-.399,.001,.001],[-.447,.084,.084],[-.45,.136,.136],[-.4,.135,.135],[-.376,.113,.113],[-.141,.112,.112]],20)
  shell('inside barrel',barrel,dark,[[-.448,0,0],[-.449,.088,.088]],20)
  for(let i=0;i<5;i++){
@@ -109,7 +110,7 @@ export function scrapling({mesh,spine,head,arms,legs,cable}:Bones){
   barrel.rotation.y=combo*1.257+(wind+hit)*cycle
   for(const {arm,elbow,side} of arms){
    if(side>0){
-    arm.rotation.x=-.18+.14*swing-.53*hit-.22*wind-.15*tuck+.26*death+.33*recoil
+    arm.rotation.x=-.18+.14*swing-.53*hit-.22*wind-.15*tuck+.26*death+.46*recoil+.12*follow
     arm.rotation.z+=cycle*wind+.43*pulse
     elbow.rotation.x=-Math.PI/2-arm.rotation.x-.32*wind-.22*recoil+.4*ward+.29*death+.13*follow
     elbow.rotation.z=-.12+.16*ward+cycle*wind

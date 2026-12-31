@@ -57,11 +57,11 @@ export function windPose({hip,spine,head,arms,legs}:Bones,shaft:TransformNode,ve
   hip.rotation.z+=lastZ+wall*.49
   hip.rotation.y=(airSpin?-spin:spin)+.19*rest+.59*lateral*targetTuck+.43*targetTuck*Number(move?.kind==='dismount')
   const arc=c?.tempest?0:combo===1?1:combo===2?-1:0
-  const strike=hit+.55*follow*(1-hit)
+  const strike=hit+.68*follow*(1-hit)
   const sweep=arc*(.57*wind-.62*strike)
   spine.rotation.x+=.4*tuck+.18*lunge-.09*wind+.08*stride-.09*p.pulse
   spine.rotation.y+=sweep-.28*lunge+.09*rest+.17*step
-  spine.rotation.z+=.12*arc*wind+.1*wall
+  spine.rotation.z+=arc*(.12*wind-.13*follow)+.1*wall
   head.rotation.x+=.084*rest+.18*tuck-.18*landing
   head.rotation.y-=.48*sweep+.27*rest
   beard.rotation.x=-.067-.19*stride-.32*tuck+.16*landing+.05*Math.sin(time*3)

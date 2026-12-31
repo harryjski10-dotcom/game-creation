@@ -65,7 +65,7 @@ export function frostweaver({mesh,spine,head,hip,arms,legs}:Bones){
    const a=i*Math.PI*.4-1.257+(i===0?.01:0),lift=Math.sin(time*2.4+a)*.076
    const fire=i===combo?hit:0,r=.62+.075*Math.sin(time+a)+.26*pulse
    const x=r*Math.sin(a),y=.672+.269*Math.cos(a)+lift,z=-.29+.12*Math.cos(a+time)
-   n.position.set(x*(1-ward*.36)*(1-fire),y+(.392-y)*(fire+ward)+wind*.11,z+(.77-z)*fire+(.66-z)*ward-impact*.14)
+   n.position.set(x*(1-ward*.36)*(1-fire),y+(.392-y)*(fire+ward)+wind*.11+.05*hit,z+(.77-z)*fire+(.66-z)*ward-impact*.14)
    n.rotation.set(fire*1.43+.28*wind,time*1.3+a,-x*.55*(1-ward))
    n.scaling.setAll(.89+.55*pulse+.64*ward-.58*fire)
   })

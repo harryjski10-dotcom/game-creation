@@ -353,3 +353,27 @@ test('Thornwalker holds the nock at full draw and releases on the simulated shot
   assert.equal(arrow.isEnabled(),false)
  }finally{scene.dispose();engine.dispose()}
 })
+
+test('staff grips remain upright at rest, extend forward at contact and recover',async()=>{
+ const {Scene}=await import('@babylonjs/core/scene.js')
+ const {Vector3}=await import('@babylonjs/core/Maths/math.vector.js')
+ const {createExpansionRig}=await host.ssrLoadModule('/src/rendering/expansion-rig.ts')
+ const {createSealRig}=await host.ssrLoadModule('/src/rendering/seal-rig.ts')
+ const engine=new NullEngine(),scene=new Scene(engine)
+ try{
+  for(const id of ['Embermage','Gravecaller']){
+   const rig=id==='Embermage'?createExpansionRig(scene,id):createSealRig(scene,id)
+   const {c,m}=setup(id)
+   const staff=rig.root.getChildTransformNodes().find(n=>n.name.endsWith(id==='Embermage'?' staff':' crozier'))
+   assert.ok(staff&&staff.position.length()<.05,id)
+   for(let beat=0;beat<5;beat++){
+    c.combo=beat
+    for(const t of [-1,c.spec.attackHit,c.spec.attackEnd]){
+     c.swingTime=t;rig.update(m,1/60,false,c)
+     const axis=Vector3.TransformNormal(Vector3.Up(),staff.computeWorldMatrix(true)).normalize()
+     assert.ok(t===c.spec.attackHit?axis.z>.55:axis.y>.89,id+' '+beat+' '+t+' '+axis)
+    }
+   }
+  }
+ }finally{scene.dispose();engine.dispose()}
+})

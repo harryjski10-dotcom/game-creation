@@ -9,7 +9,7 @@ type Point={x:number,y:number,z:number}
 export type EffectKind='gust'|'tempest'|'thrust'|'release'|'slash'|'shield'|'hit'|'defeat'|'hurt'|'block'|'slam'|'rally'|'ram'
 export type Effect={kind:EffectKind,x:number,y:number,z:number,yaw:number,radius:number,life:number,total:number,amount:number}
 export type Projectile=Point&{vx:number,vz:number,life:number,damage:number,previous:Point}
-export type PlayerProjectile=Projectile&{colour:string,kind:'magic'|'ranged',vy:number}
+export type PlayerProjectile=Projectile&{age:number,beat:number,colour:string,kind:'magic'|'ranged',vy:number}
 export type Hazard=Point&{radius:number,life:number,tick:number,damage:number}
 const dot=(dx:number,dz:number,yaw:number)=>dx*Math.sin(yaw)+dz*Math.cos(yaw)
 const near=(a:Point,b:Point,r:number,h=1.25)=>Math.abs(a.y-b.y)<=h&&Math.hypot(a.x-b.x,a.z-b.z)<=r
@@ -143,14 +143,14 @@ export class Combat {
   const aligned=aim&&d>.2&&dot(aim.x-x,aim.z-z,yaw)/d>.97
   const vy=aligned?Math.max(-v*.25,Math.min(v*.25,(aim.y-y)*v/d)):0
   const damage=this.innateDamage*(this.swingCharged?1.4:1)*(Math.random()<this.spec.crit/100?1.5:1)
-  this.playerProjectiles.push({x,y,z,vx:Math.sin(yaw)*v,vz:Math.cos(yaw)*v,life:this.attackRange/v,damage,previous:{x,y,z},vy,colour:this.spec.colour,kind:this.spec.kind==='ranged'?'ranged':'magic'})
+  this.playerProjectiles.push({age:0,beat:this.combo,x,y,z,vx:Math.sin(yaw)*v,vz:Math.cos(yaw)*v,life:this.attackRange/v,damage,previous:{x,y,z},vy,colour:this.spec.colour,kind:this.spec.kind==='ranged'?'ranged':'magic'})
   if(this.character==='Scrapling'||this.character==='Gravecaller'||this.character==='Frostweaver')this.effect('release',{x,y,z},.32,.16,yaw)
   if(this.swingCharged)this.guard=0
  }
  private advancePlayerProjectiles(dt:number,s?:Swarm){
   for(let i=this.playerProjectiles.length-1;i>=0;i--){
    const p=this.playerProjectiles[i]!,previous={x:p.x,y:p.y,z:p.z}
-   p.previous=previous;p.life-=dt
+   p.age+=dt;p.previous=previous;p.life-=dt
    const travel=Math.min(dt,Math.max(0,p.life+dt))
    p.x+=p.vx*travel;p.z+=p.vz*travel;p.y+=p.vy*travel
    let target:Actor|undefined,distance=Infinity

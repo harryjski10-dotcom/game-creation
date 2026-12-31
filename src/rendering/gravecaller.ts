@@ -1,3 +1,4 @@
+import {grip} from './grip'
 import type {Bones,Pose} from './seal-rig'
 
 // A suspended funerary silhouette. Only the cloth floats, collision and jump
@@ -46,7 +47,7 @@ export function gravecaller({mesh,hip,spine,head,arms}:Bones){
   shell('hand',wrist,bone,[[-.059,.029,.031],[-.024,.054,.043],[.044,.044,.04],[.09,.041,.034]],12)
   for(let i=-1;i<=2;i++)tube('digits',wrist,bone,[[i*.019-.01,-.024,.016],[i*.021-.01,-.07,.032],[i*.02-.01,-.087,.063]],[.013,.011,.005],6)
  }
- const staff=joint('crozier',arms[1]!.wrist,0,-.079,.055),soul=joint('soul',staff,0,1,0)
+ const staff=joint('crozier',arms[1]!.wrist,0,-.018,.018),soul=joint('soul',staff,0,1,0)
  shell('tapered staff',staff,iron,[[-.937,0,0],[-.81,.031,.031],[-.34,.022,.022],[.045,.031,.031],[.67,.024,.024],[.788,.063,.063],[.858,0,0]],12)
  for(const y of [-.815,-.15,.089,.62,.72,.766])shell('ferrule',staff,edge,[[y,.032,.032],[y+.014,.045,.045],[y+.036,.035,.035]],12)
  for(const s of [-1,1]){
@@ -72,7 +73,7 @@ export function gravecaller({mesh,hip,spine,head,arms}:Bones){
    if(side===1){
     arm.rotation.x-=.61*hit+.24*follow+.23*block
     elbow.rotation.x=-1.01-.21*breath-.45*wind+.19*hit
-    staff.rotation.set(-arm.rotation.x-elbow.rotation.x+.06+.48*hit-.39*wind+.22*follow+.38*pulse,0,-.53+.37*hit+sweep*wind)
+    grip(staff,arm,elbow,.09+.82*hit-.24*wind+.19*follow+.38*pulse,.12*sweep,-.09+sweep*.36*wind+.05*hit)
    }else{
     arm.rotation.x-=reach*hit+.77*block+.4*follow
     elbow.rotation.x=-.64-.6*wind-.55*block-.16*hit+.35*impact

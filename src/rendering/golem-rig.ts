@@ -1,3 +1,4 @@
+import {grip} from './grip'
 // Original Runegolem development model; not the selected external GLB.
 // Rounded irregular stone anatomy, blue rune seams, weighted hammer action.
 import type {Scene} from '@babylonjs/core/scene'
@@ -105,7 +106,8 @@ export function createGolemRig(scene:Scene){
   const contact=c?.swinging?Math.sin(Math.PI*.5*Math.min(1,c.swingTime/c.spec.attackHit))*(1-Math.max(0,c.swingTime-c.spec.attackHit)/(c.spec.attackEnd-c.spec.attackHit)):0
   torso.rotation.y+=side*(wind*.72-contact*.94)
   torso.rotation.x+=(stroke===0?.43:.16)*contact
-  hammer.rotation.set(.22-(stroke===0?1.34:.72)*wind,side*.65*contact,-.24+.56*wind+side*.8*contact)
+  const right=limbs[1]!
+  grip(hammer,right.arm,right.elbow,.19-.53*wind+1.36*contact,side*.4*contact,-.18+side*(.51*wind-.73*contact))
  }}
 }
 function castRecover(c?:Combat){return c?.swinging?Math.max(0,Math.sin(Math.PI*(c.swingProgress-.15))):0}

@@ -100,12 +100,15 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
   const player=new TransformNode('Active playable form',scene)
   type PlayerRig=ReturnType<typeof createIronclad|typeof createExpansionRig|typeof createGolemRig|typeof createSealRig>
   const rigs=new Map<CharacterId,PlayerRig>()
+  const sockets=new Map<CharacterId,ReturnType<typeof player.getChildTransformNodes>>()
   function rigFor(id:CharacterId):PlayerRig{
     const old=rigs.get(id);if(old)return old
     const next=id==='Runegolem'?createGolemRig(scene):
       id==='Embermage'||id==='Thornwalker'||id==='Rift Rider'?createExpansionRig(scene,id):
       id==='Windstrider'||id==='Gravecaller'||id==='Bloodforged'||id==='Scrapling'||id==='Rootkeeper'||id==='Runesmith'||id==='Frostweaver'?createSealRig(scene,id):createIronclad(scene)
     next.root.parent=player
+    const nodes=next.root.getChildTransformNodes()
+    sockets.set(id,nodes.filter(n=>id==='Rift Rider'?n.name.endsWith(' hand'):id==='Frostweaver'?n.name.includes('orbit crystal '):id==='Gravecaller'?n.name.endsWith(' soul'):n.name.endsWith(' release point')))
     for(const mesh of next.root.getChildMeshes()){
       if(mesh.metadata?.heroDetail)continue
       shadow.addShadowCaster(mesh)
@@ -792,7 +795,7 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
       atmosphere.render(focus.x,focus.z,dt,count,gates.inside,gpu,intro?focus:shotOrigin);
       drawMagic(combat.magic,combat.elapsed,!lab&&(!gates.inside||bossTrial||!!round),p,reducedFX,offset())
       drawDrops(combat.run,!!swarm||!!round,reducedFX?0:combat.elapsed);
-      effects.render(combat,gates.inside?()=>0:world.floor,offset(),movement.position,dt);
+      effects.render(combat,gates.inside?()=>0:world.floor,offset(),movement.position,dt,sockets.get(combat.character));
       if(previewTurn!==undefined){
         rig.update(movement,reducedFX?0:dt)
         player.rotation.y=Math.PI+.52+previewTurn+(reducedFX?0:.13*Math.sin(performance.now()/1800))

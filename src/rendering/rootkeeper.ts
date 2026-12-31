@@ -55,6 +55,7 @@ export function rootkeeper({mesh,spine,hip,head,arms,legs}:Bones){
    const drive=combo===0||side===(combo%2?1:-1)
    arm.rotation.x+=(drive?.81*wind-(1.26+.074*combo)*hit-.51*follow:.42*hit-.5*wind)-ward*.95-1.21*pulse
    arm.rotation.z+=side*(.196+.48*wind-.66*ward+.16*pulse)
+   arm.rotation.y+=side*(drive?.44*wind-.51*hit-.28*follow:.15*wind)
    elbow.rotation.x+=.34*hit-.76*ward-.49*wind
   }
   sap.mat.emissiveColor.set(.44,.75,.21).scaleInPlace(.51+wind+ward+.68*pulse)

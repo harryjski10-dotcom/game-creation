@@ -1,3 +1,4 @@
+import {grip} from './grip'
 import type {Bones,Pose} from './seal-rig'
 
 export function runesmith({mesh,spine,head,arms,legs}:Bones){
@@ -41,7 +42,7 @@ export function runesmith({mesh,spine,head,arms,legs}:Bones){
   for(const y of [-.187,-.11])shell('straps',elbow,bronze,[[y,.123,.122],[y+.033,.124,.121]],16)
   shell('fist',wrist,leather,[[-.123,0,0,.023],[-.082,.081,.094,.022],[.02,.081,.078],[.044,.068,.069]],14)
  }
- const tool=joint('forge hammer',arms[1]!.wrist,0,-.043,.065)
+ const tool=joint('forge hammer',arms[1]!.wrist,0,-.022,.019)
  shell('handle',tool,leather,[[-.249,0,0],[-.192,.058,.058],[0,.033,.033],[.433,.045,.045],[.553,.045,.045]],12)
  const anvil=joint('forged head',tool,0,.492)
  anvil.rotation.z=Math.PI/2
@@ -63,7 +64,7 @@ export function runesmith({mesh,spine,head,arms,legs}:Bones){
    arm.rotation.x-=side>0?1.24*wind+.89*hit+.39*follow+.58*ward:1.02*ward+.45*wind+.85*pulse
    arm.rotation.z+=side*(.24+.22*wind-.27*ward)
    elbow.rotation.x-=.37+.37*wind-.56*hit+.31*ward
-   if(side>0)tool.rotation.set(-arm.rotation.x-elbow.rotation.x+.29-.72*wind+1.14*hit+.83*follow+1.01*pulse,.74+sweep*hit,-.33+sweep*wind)
+   if(side>0)grip(tool,arm,elbow,.19-.82*wind+1.24*hit+.64*follow+1.01*pulse,sweep*(wind-hit),-.14+sweep*wind)
   }
   shield.setEnabled(ward>.01);shield.scaling.setAll(ward*(1+.11*impact))
  }

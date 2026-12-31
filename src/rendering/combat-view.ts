@@ -3,6 +3,7 @@ import {Mesh} from '@babylonjs/core/Meshes/mesh'
 import {VertexData} from '@babylonjs/core/Meshes/mesh.vertexData'
 import {StandardMaterial} from '@babylonjs/core/Materials/standardMaterial'
 import {Color3} from '@babylonjs/core/Maths/math.color'
+import type {TransformNode} from '@babylonjs/core/Meshes/transformNode'
 import type {Combat} from '../gameplay/combat'
 type P=[number,number,number]
 type RGBA=[number,number,number,number]
@@ -37,7 +38,7 @@ export function combatView(scene:Scene){
   configure(reduced:boolean){reduce=reduced;if(reduced)sealTime=1},
   reveal(){if(!reduce)sealTime=0},
   cancelReveal(){sealTime=1},
-  render(c:Combat,floor:(x:number,z:number)=>number,offset:number,player:{x:number,y:number,z:number},dt:number){
+  render(c:Combat,floor:(x:number,z:number)=>number,offset:number,player:{x:number,y:number,z:number},dt:number,sockets?:TransformNode[]){
   mesh.position.x=offset;
   n=0
   // Persistent hazards and projectiles are drawn before decorative particles
@@ -47,7 +48,14 @@ export function combatView(scene:Scene){
    ring(h.x,h.y,h.z,h.radius,h.radius*.9,[.42,.23,.63,.16*alpha],0,TAU,22,floor)
    ring(h.x,h.y,h.z,h.radius,.12,[.76,.50,.98,.79*alpha],0,TAU,26,floor)
   }
-  for(const a of c.playerProjectiles){
+  for(const shot of c.playerProjectiles){
+   // Short cosmetic launch transition. Never change collision or trajectory.
+   let a=shot
+   if(shot.age<.085&&sockets?.length){
+    const origin=sockets[shot.beat%sockets.length]!.computeWorldMatrix(true).getTranslation()
+    const w=(1-shot.age/.085)**2
+    a={...shot,x:shot.x+(origin.x-offset-shot.x)*w,y:shot.y+(origin.y-shot.y)*w,z:shot.z+(origin.z-shot.z)*w}
+   }
    const yaw=Math.atan2(a.vx,a.vz),dx=Math.sin(yaw),dz=Math.cos(yaw)
    // Points in the projectile's local frame. Keep the shaft aligned to its actual slope.
    const tint=Color3.FromHexString(a.colour),color:RGBA=[tint.r,tint.g,tint.b,.95]
@@ -62,8 +70,16 @@ export function combatView(scene:Scene){
    }
    const spin=c.elapsed*11
    if(c.character==='Thornwalker'){
-    solid(-.32,.58,.028,[.94,.74,.4,1]);solid(.2,.14,.078,[.85,.96,1,1])
-    for(const s of [-1,1])quad(point(0,0,-.55),point(s*.096,.07,-.78),point(s*.084,.06,-.92),point(0,0,-.85),color)
+    // Constant-width cedar shaft, socket, tapered steel broadhead and three vanes.
+    for(let i=0;i<5;i++){
+     const edge=(j:number,v:number)=>point(.016*Math.cos(j*TAU/5),.016*Math.sin(j*TAU/5),v)
+     quad(edge(i,-.68),edge(i+1,-.68),edge(i+1,.06),edge(i,.06),[.79,.54,.27,1])
+    }
+    solid(.05,.058,.032,[.47,.42,.32,1])
+    solid(.125,.104,.046,[.84,.9,.93,1])
+    quad(point(0,0,.235),point(.088,.02,.034),point(0,0,.066),point(-.088,-.02,.034),[.76,.85,.89,1])
+    quad(point(0,.015,-.46),point(0,.084,-.61),point(0,.074,-.68),point(0,0,-.67),[.95,.88,.67,1])
+    for(const s of [-1,1])quad(point(0,0,-.46),point(s*.068,-.035,-.61),point(s*.067,-.038,-.68),point(0,0,-.67),color)
    }else if(c.character==='Scrapling'){
     // A dented refuse sack, metal scraps and a tied neck tumbling through the air.
     solid(0,.31,.24,[.32,.39,.25,1],spin)
@@ -77,6 +93,15 @@ export function combatView(scene:Scene){
    }else{
     const frost=c.character==='Frostweaver',ember=c.character==='Embermage',rift=c.character==='Rift Rider'
     solid(0,frost?.42:.22,frost?.13:.21,color,spin)
+    if(frost)solid(-.21,.22,.083,[.85,.99,1,.92],-spin)
+    if(ember)for(let j=0;j<4;j++){
+     const u=.16*Math.sin(spin+j*4),h=.12*Math.cos(spin+j*4)+j*.05,v=-.17-j*.15
+     quad(point(u,h,v),point(u+.036,h+.03,v-.09),point(u,h+.056,v-.18),point(u-.036,h+.03,v-.09),[1,.66,.16,.82])
+    }
+    if(!frost&&!rift&&!ember)for(const sign of [-1,1]){
+     const u=sign*.12
+     quad(point(u,.08,.12),point(u*.42,.08,.18),point(u*.51,-.02,.18),point(u,-.01,.12),[.96,.83,1,1])
+    }
     solid(.07,.2,.11,[1,.97,.83,1])
     if(rift)ring(a.x,a.y,a.z,.34,.055,color,spin,TAU,13)
     for(let j=0;j<(frost?3:2);j++){

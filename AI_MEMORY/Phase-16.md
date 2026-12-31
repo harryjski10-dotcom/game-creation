@@ -25,3 +25,8 @@ Choose one stat and one relic every three run levels. Merchant scrolls cost 14 r
 Thornwalker's two-link arm solver holds the string at the nock until release at 0.36 animation seconds. Original mesh details include the arrow, moving string and fletching. Scrapling launches a tied rubbish sack with metal scraps and green vapour. Other ranged forms have distinct effects in the bounded combat mesh. Full-body combat changes cover Ironclad, Runegolem and shared form rigs, preserving Windstrider. No external assets added.
 
 Verification on 31 December 2026 included 178 passing regression tests, then 43 passing targeted tests after final bow alignment, including new nock and release checks. Production build passed. Campaign progression remains scripted. Headless tests advance quotas and boss health to verify transitions. Real-time play balance, GPU rendering and motion in the browser remain unverified.
+
+## Phase 16.2 · Combat motion
+Weapon orientation now compensates for shoulder and forearm rotations in torso space for Embermage, Gravecaller, Bloodforged, Runesmith and Runegolem. Embermage has a palm grip and distinct anticipation, contact and recovery poses. Other changes include alternating gauntlets, sword and fist follow-through, launcher recoil, shard lift and bō recovery. Thornwalker retains the two-link nock solver. In flight, arrows have a straight shaft, socket, broadhead and three vanes. Short visual transitions from rig sockets preserve simulation trajectories. No new external assets or save changes.
+
+Production build and 38 character/combat checks passed. An additional headless regression checked staff orientation at rest, contact and recovery across five beats for both casters. Visual acceptance remains open on a WebGL device.

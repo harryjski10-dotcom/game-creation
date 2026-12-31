@@ -1,3 +1,4 @@
+import {grip} from './grip'
 import type {Bones,Pose} from './seal-rig'
 
 // Asymmetric lamellar harness, swept temple fins and an open left hand.
@@ -60,7 +61,7 @@ export function bloodforged({mesh,hip,spine,head,arms,legs}:Bones){
   shell('gauntlet',wrist,leather,[[-.108,0,0,.02],[-.077,.061,.074,.021],[.02,.059,.069],[.061,.042,.046]],14)
   for(let i=-1;i<=2;i++)tube('knuckle',wrist,black,[[side*.048,i*.027-.055,.016],[side*.042,i*.027-.057,.066],[-side*.035,i*.027-.055,.076]],[.018,.017,.013],6)
  }
- const axe=joint('axe',arms[1]!.wrist,0,-.044,.053)
+ const axe=joint('axe',arms[1]!.wrist,0,-.026,.022)
  shell('haft',axe,leather,[[-.317,0,0],[-.279,.04,.04],[-.15,.029,.029],[.392,.03,.03],[.70,.046,.046],[.794,0,0]],12)
  for(const y of [-.258,-.138,.099,.377,.498,.749])shell('grip',axe,trim,[[y,.039,.039],[y+.022,.047,.047],[y+.044,.036,.036]],12)
  tube('axe bridge',axe,plate,[[-.241,.645,0],[-.077,.619,0],[0,.619,0],[.077,.619,0],[.241,.645,0]],[.006,.043,.068,.043,.006],8)
@@ -98,8 +99,8 @@ export function bloodforged({mesh,hip,spine,head,arms,legs}:Bones){
     arm.rotation.x=-.22+.13*swing-.25*air-(.82+lift)*wind-1.06*hit-.32*ward-.84*pulse+.28*death
     arm.rotation.z+=.16+.39*wind-(.29+.29*lift)*hit-.17*follow
     elbow.rotation.x=-.77-.48*wind+.58*hit+.32*follow-.18*ward+.23*impact
-    axe.rotation.set(-arm.rotation.x-elbow.rotation.x+.25-.61*wind+(.97+.49*lift)*hit+1.02*follow+.94*pulse-.42*ward,
-     .64+.38*wind+.76*hit+.62*follow,-.26+direction*(.69*wind-.65*follow)+.20*ward)
+    grip(axe,arm,elbow,.25-.61*wind+(.97+.49*lift)*hit+1.02*follow+.94*pulse-.42*ward,
+     direction*(.31+.44*wind-.54*hit-.29*follow),-.26+direction*(.69*wind-.65*follow)+.20*ward)
    }else{
     arm.rotation.x+=.22-.91*wind+.35*hit-1.12*ward-.56*pulse
     arm.rotation.z+=.39*ward-.24*hit
