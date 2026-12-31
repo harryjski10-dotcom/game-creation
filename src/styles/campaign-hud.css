@@ -68,7 +68,7 @@
 #app.campaign-ui .character-health progress::-webkit-progress-value{background:#d85e50}
 #app.campaign-ui .character-health progress::-moz-progress-bar{background:#d85e50}
 #app.campaign-ui.cinematic-active :is(.hud,#ability-build,#hud-shortcuts,.notice,#station-prompt,#chest-prompt,#objective,#combat-numbers,#player-locator){visibility:hidden}
-#app.campaign-ui :is(button,summary):focus-visible,.hud-dialog :is(button,select):focus-visible,.dev-hub a:focus-visible{outline:2px solid #ffe5a5;outline-offset:3px}
+#app.campaign-ui :is(button,summary):focus-visible,.hud-dialog :is(button,select):focus-visible{outline:2px solid #ffe5a5;outline-offset:3px}
 #app.campaign-ui .defeat{z-index:15}
 .hud-dialog{width:min(92vw,850px);max-height:90dvh;overflow:auto;padding:clamp(15px,2.5vw,27px);color:#f8e7c2;background:radial-gradient(ellipse at top,#2b3643,#111822 75%);border:1px solid #c4a16d;box-shadow:0 0 0 4px #0d131a,0 0 0 5px #755c3c,0 18px 80px #000d;scrollbar-color:#a98b56 #121922}
 .hud-dialog::backdrop{background:#080d16c7;backdrop-filter:blur(2px)}
@@ -95,19 +95,7 @@
 .map-legend{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 13px;font-size:11px;color:#e8d8b7;margin-top:14px;text-transform:capitalize}
 .map-legend span::before{content:'';display:inline-block;width:7px;height:7px;transform:rotate(45deg);background:var(--marker);margin-right:7px}
 #title-screen .dev-entry{font-size:13px;color:#d5bb8a;padding:8px 12px;margin-top:14px;border-top:1px solid #a98c5855}
-#app.dev-hub{overflow:auto;background:radial-gradient(ellipse at 75% 5%,#34414a,#111821 65%);min-height:100%;color:#f6e7c7}
-.dev-shell{max-width:1000px;margin:auto;padding:clamp(20px,5vw,55px)}
-.dev-shell header a,#back-to-lab{color:#e8c98b;text-decoration:none}
-.dev-shell header small{display:block;margin:24px 0 8px;letter-spacing:.2em;color:#c2a477}
-.dev-shell h1{font-size:clamp(32px,5vw,54px);letter-spacing:.025em;color:#ffe3ab}
-.dev-shell header p{color:#c5ced3;margin-bottom:27px}
-.dev-shell section{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(250px,100%),1fr));gap:14px}
-.dev-shell section a{display:grid;gap:12px;align-content:start;text-decoration:none;color:#f6e7c7;background:linear-gradient(155deg,#283440,#141d28);border:1px solid #967b52;padding:20px;box-shadow:inset 0 0 0 3px #141b24}
-.dev-shell section a:hover{background:#35404a;border-color:#e2be7c}
-.dev-shell section strong{font:600 21px Georgia;color:#ffdfa5}
-.dev-shell section span{font-size:13px;line-height:1.5;color:#c5cdd3}
-.dev-shell section b{font-size:12px;color:#e4c28b}
-#back-to-lab{position:absolute;z-index:8;right:12px;top:8px;font:600 11px system-ui;background:#111821e8;padding:5px 8px;border:1px solid #a58a5b}
+#back-to-lab{color:#e8c98b;text-decoration:none;position:absolute;z-index:8;right:12px;top:8px;font:600 11px system-ui;background:#111821e8;padding:5px 8px;border:1px solid #a58a5b}
 @media(max-width:800px){#app.campaign-ui #vitals{width:40vw;padding:8px 9px}#app.campaign-ui #encounter-hud{width:43vw;padding:6px 9px}.campaign-ui .boss-heading{grid-template-columns:1fr auto;gap:3px 8px}.campaign-ui .boss-heading b{grid-column:2}.campaign-ui .vital-actions{gap:3px}.campaign-ui #shieldquake span small{display:none}#app.campaign-ui #ability-build{width:26vw;padding:6px}.campaign-ui #hud-shortcuts{width:20vw}.campaign-ui #hud-shortcuts b{display:none}}
 @media(max-width:600px){
  #app.campaign-ui #rank{gap:3px}.campaign-ui #run-level{font-size:13px}.campaign-ui #upgrade-caption,.campaign-ui #xp-caption{font-size:9px}

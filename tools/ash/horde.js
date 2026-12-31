@@ -12,7 +12,7 @@ const engine=new Engine(document.querySelector('canvas'),false,{preserveDrawingB
 const game=createMovementScene(engine),view=createSwarmView(game.scene),swarm=new Swarm(world.floor,world.props,inland,rng)
 const target={x:48,z:-62},pos={...target,y:world.floor(target.x,target.z)}
 Object.assign(game.movement.position,pos);game.movement.previous={...pos}
-const size=renderSize(960,540,'Classic');engine.setSize(size.width,size.height);pixelPass(game.scene.activeCamera)
+const size=renderSize(960,540,'Retro');engine.setSize(size.width,size.height);pixelPass(game.scene.activeCamera)
 for(let i=0;i<15000&&swarm.actors.length<200;i++){
  const a=rng()*Math.PI*2,r=Math.sqrt(4**2+rng()*(16**2-4**2))
  swarm.spawn(roster[swarm.actors.length%7],target.x+Math.sin(a)*r,target.z+Math.cos(a)*r)

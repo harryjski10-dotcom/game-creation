@@ -18,7 +18,6 @@ const colors:Record<Kind,string>={Hollowling:'#f4c879',Barkbound:'#dba961',Thorn
 const range:Record<Kind,number>={Hollowling:1.35,Barkbound:2.2,Thornstalker:10,Ruinboar:8.1,Blightwisp:5.3,Sporekeeper:2.6,Duskfang:3.8}
 const line=(k:Kind)=>k==='Ruinboar'||k==='Thornstalker'||k==='Duskfang'
 const CUE_LIMIT=12
-export const hordeCueLimit=CUE_LIMIT
 
 // Fixed-capacity buffers keep each kind/limb to a single batch, even at 200 enemies.
 function batch(mesh:Mesh,capacity=SWARM_LIMIT){

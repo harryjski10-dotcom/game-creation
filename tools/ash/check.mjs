@@ -9,11 +9,11 @@ const {chromium}=createRequire(import.meta.url)('playwright')
 const out=await mkdtemp(join(tmpdir(),'ash-review-'))
 console.log('Evidence:',out)
 const tmp=join(out,'site')
-const errors=[], report={frames:[],errors}
+const errors=[], report={errors}
 let server,browser
 try{
   const config={configFile:false,base:'./',publicDir:false,logLevel:'error',
-    build:{outDir:tmp,target:'es2022',rollupOptions:{input:[resolve('tools/ash/lab.html'),resolve('index.html')]}}}
+    build:{outDir:tmp,target:'es2022',rollupOptions:{input:resolve('tools/ash/lab.html')}}}
   await build(config)
   server=await preview({...config,preview:{host:'127.0.0.1',port:0,open:false}})
   const url='http://127.0.0.1:'+server.httpServer.address().port
@@ -55,26 +55,6 @@ try{
   report.motionPixels=await diff(a,b);report.repeatPixels=await diff(a,replay)
   assert.ok(report.motionPixels>1000 && report.repeatPixels<520,JSON.stringify(report))
   if(process.env.ASH_BASELINE)report.changedPixels=await diff(a,await readFile(process.env.ASH_BASELINE))
-  if(!process.argv.includes('--lab-only')){
-    await page.goto(url+'/')
-    const wait=label=>page.locator('#place').filter({hasText:label}).waitFor({timeout:75000})
-    await wait('South Bank')
-    report.timing=await page.evaluate(async()=>{
-      const d=[],frame=()=>new Promise(resolve=>requestAnimationFrame(resolve))
-      for(let i=0;i<6;i++)await frame()
-      let t=await frame()
-      for(let i=0;i<40;i++){const now=await frame();d.push(now-t);t=now}
-      d.sort((a,b)=>a-b)
-      return {samples:d.length,medianMs:d[19],p95Ms:d[37],mode:document.querySelector('#graphics').value}
-    })
-    await shot('bank')
-    for(const [key,label,name] of [['g','North Gate','sealed'],['g','amber','entrance'],
-      ['w','Hollow King','arena'],['g','turquoise','exit'],['w','complete','complete'],['r','South Bank','reset']]){
-      if(key==='w')await page.keyboard.down(key);else await page.keyboard.press(key)
-      try{await wait(label)}finally{if(key==='w')await page.keyboard.up(key)}
-      await shot(name);report.frames.push(name)
-    }
-  }
   assert.deepEqual(errors,[])
   console.log(report)
 } catch(e){console.error(errors);throw e}

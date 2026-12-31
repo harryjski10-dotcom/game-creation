@@ -1,10 +1,4 @@
-/* Local OFL Noto subsets. No platform font or network fetch can alter the intended hierarchy. */
-@font-face{font-family:Ash Serif;src:url('../assets/fonts/serif-regular.woff') format('woff');font-weight:400;font-display:swap}
-@font-face{font-family:Ash Serif;src:url('../assets/fonts/serif-bold.woff') format('woff');font-weight:600 900;font-display:swap}
-@font-face{font-family:Ash Sans;src:url('../assets/fonts/sans-regular.woff') format('woff');font-weight:400;font-display:swap}
-@font-face{font-family:Ash Sans;src:url('../assets/fonts/sans-bold.woff') format('woff');font-weight:600 900;font-display:swap}
-:root{--ash-serif:'Ash Serif',Georgia,serif;--ash-sans:'Ash Sans',Arial,sans-serif;--menu-gold:#c0a06a;--menu-light:#f4e7ca;--menu-muted:#b8b5a8;--menu-line:#8b734d;--menu-dark:#141920}
-body{font-family:var(--ash-sans)}
+:root{--menu-gold:#c0a06a;--menu-light:#f4e7ca;--menu-muted:#b8b5a8;--menu-line:#8b734d;--menu-dark:#141920}
 /* The menu references the approved ASHWROUGHT mock-up; actual 3D stays visible behind the right pane. */
 body #title-screen{
  background:linear-gradient(90deg,rgba(8,13,18,.96) 0%,rgba(9,15,19,.87) 37%,rgba(9,15,19,.23) 57%,rgba(9,15,19,.02) 77%),linear-gradient(0deg,rgba(6,10,13,.93),rgba(8,12,15,.45) 17%,transparent 50%,rgba(7,12,16,.32));
@@ -118,8 +112,8 @@ body #title-screen{
 #app.campaign-ui #ability-build summary{text-transform:none}
 #app.campaign-ui #ability-build,#app.campaign-ui #vitals,#app.campaign-ui #encounter-hud,#app.campaign-ui #objective,#app.campaign-ui .metrics{background:linear-gradient(145deg,#20242bdd,#10141bea 72%);border-color:#b49760;box-shadow:0 0 0 2px #10141cd9,inset 0 0 0 2px #11161a,inset 0 0 0 3px #9b80554f,0 4px 12px #0008}
 #app.campaign-ui #objective strong{text-transform:none}
-.hud-dialog,.hud-dialog :is(h2,h3),#level-up h2,#level-up button strong,#station-menu h2,#station-menu .station-card strong,.dev-shell h1,.dev-shell section strong{font-family:var(--ash-serif)}
-.hud-dialog :is(button,select,p,label,small,.pause-stat,.pause-ability small),#level-up :is(p,span,small,footer),#station-menu :is(p,span,small),.dev-shell :is(p,span,b,a){font-family:var(--ash-sans);letter-spacing:0}
+.hud-dialog,.hud-dialog :is(h2,h3),#level-up h2,#level-up button strong,#station-menu h2,#station-menu .station-card strong{font-family:var(--ash-serif)}
+.hud-dialog :is(button,select,p,label,small,.pause-stat,.pause-ability small),#level-up :is(p,span,small,footer),#station-menu :is(p,span,small){font-family:var(--ash-sans);letter-spacing:0}
 body #level-up h2:before,body #level-up h2:after{content:none}
 body #level-up button{border-radius:0}
 @media(prefers-reduced-motion:no-preference){#title-screen .menu-panel,#title-screen .home-panel,#title-screen .character-info{animation:menu-appear .16s ease-out both}@keyframes menu-appear{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}}

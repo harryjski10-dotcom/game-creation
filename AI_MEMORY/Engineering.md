@@ -1,6 +1,8 @@
 # Engineering and verification
-Status: active | tags: architecture, dependencies, tests
-Babylon.js TypeScript Vite browser-first; remote Blender approved, no user-local installation. Original assets and licensed dependencies only. Preserve lockfile, separate simulation/render/UI. [Stage 10](../docs/STAGE-10.md) records 104 passing tests and build at revision 2; live WebGL unavailable, visual approval rejected. Run node --test --test-concurrency=1 tests/*.test.mjs and npm run build; actual browser QA required for art. Keep incremental verified commits on review branch. No merge without approval. Existing large chunk warning. Inspect [toolkit](../docs/TOOLKIT.md), [candidates](../docs/CANDIDATES.md), [character workflow](../docs/CHARACTER-WORKFLOW.md) when relevant.
-Backlink: [index](INDEX.md).
+Status: active.
 
-Default to one lead. Retrieve only relevant notes and source. Reuse existing assets, tools and tests. Batch checks, use independent parallel work only where it saves effort, and record evidence and next actions at recoverable checkpoints. Follow [Art Bible](Art-Bible.md) for character work. Chromium SwiftShader works for isolated WebGL inspection as of revision 3.
+Browser-first Babylon.js/TypeScript/Vite. Keep deterministic simulation separate from rendering and UI, bounded timestep and crowds, measured resources and original/licensed assets. Prepared remote development; no user-local installs. Pin existing dependencies and lockfiles. [Current tool register](../docs/CANDIDATES.md) is deliberately short; no speculative installs or repository research.
+
+Use affected tests for iteration then one full sequential regression, typecheck/build and appropriate objective-specific checks per verified checkpoint. See [toolkit](../docs/TOOLKIT.md) and [character workflow](../docs/CHARACTER-WORKFLOW.md) only when relevant. Actual WebGL, audio, hardware and visual QA require functioning renderer/device; no skipped check counts as a pass. Keep one lead, scoped retrieval, original art standards and evidence. Follow owner review gates in [Phase 14](Phase-14.md); no unauthorised merge/publish.
+
+Backlink: [index](INDEX.md).

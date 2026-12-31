@@ -1,0 +1,7 @@
+/* Local OFL Noto subsets. No platform font or network fetch can alter the intended hierarchy. */
+@font-face{font-family:Ash Serif;src:url('../assets/fonts/serif-regular.woff') format('woff');font-weight:400;font-display:swap}
+@font-face{font-family:Ash Serif;src:url('../assets/fonts/serif-bold.woff') format('woff');font-weight:600 900;font-display:swap}
+@font-face{font-family:Ash Sans;src:url('../assets/fonts/sans-regular.woff') format('woff');font-weight:400;font-display:swap}
+@font-face{font-family:Ash Sans;src:url('../assets/fonts/sans-bold.woff') format('woff');font-weight:600 900;font-display:swap}
+:root{--ash-serif:'Ash Serif',Georgia,serif;--ash-sans:'Ash Sans',Arial,sans-serif}
+body{font-family:var(--ash-sans)}

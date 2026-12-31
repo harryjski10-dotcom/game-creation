@@ -8,8 +8,8 @@ Authoring only, in a prepared remote environment. Do not install software on the
 | [Blender MCP](https://github.com/ahujasid/mcp-for-blender) | Optional GPL-3.0 server/add-on. Direct Blender Python is sufficient here; no persistent MCP or external API connection installed. |
 | [Blender Skills](https://github.com/EL4CTEO/blender-skills) | MIT workflow reference (reviewed pinned revision d26a1324ab74b5e1b952b1f7d5e776231d3aae8e). Adapted ideas to Blender 4.3; no external skill code executed. |
 | [AutoRemesher](https://github.com/huxingyi/autoremesher) | MIT; native tool requires additional dependencies. Defer for sculpted meshes; V3 mesh is already low-poly. Native Blender QuadriFlow passed an isolated test: 1,536 source faces to 304 quad faces, with 1,216 finite UV corners. |
-| [xatlas](https://github.com/jpcy/xatlas) | Isolated xatlas-web 0.1.0; generated and validated Hollowling body atlas, with 2,832 matching indices and 1,386 seam-split vertices. Future texture baking only; retain authored UVs in current GLBs. |
-| [meshoptimizer](https://github.com/zeux/meshoptimizer) | Pinned gltfpack / meshoptimizer 1.3.0, MIT; tested vertex/index optimisation and quantization. No decoder-dependent compression in current GLBs. |
+| UVs | Use authored UVs and native Blender UV tools. Historical xatlas-web experiment retired; original validation remains in [Git history](https://github.com/harryjski10-dotcom/game-creation/blob/72211e8779829d430b42417177a5042298189f36/docs/CHARACTER-WORKFLOW.md). |
+| [meshoptimizer](https://github.com/zeux/meshoptimizer) | Pinned gltfpack 1.3.0 (meshoptimizer CLI), MIT; tested vertex/index optimisation and quantization. No decoder-dependent compression in current GLBs. |
 | Babylon 9.40.0 loaders | Isolated dev-only import and preview; not shipped in game. |
 
 ## Repeat in a prepared remote environment
@@ -26,7 +26,6 @@ for f in "$OUT"/*.glb; do
   tools/character/node_modules/.bin/gltfpack -i "$f" -o "${f%.glb}-opt.glb" -kn -vpf
 done
 node tools/character/inspect.mjs "$OUT" "$OUT"/*-opt.glb
-node tools/character/atlas-check.mjs "$OUT/v3.json"
 blender -b --factory-startup --disable-autoexec -t 2 --python-exit-code 1 --python tools/character/retopo-check.py
 ```
 

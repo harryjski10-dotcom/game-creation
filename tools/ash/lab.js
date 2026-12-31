@@ -2,7 +2,7 @@
 import { Engine } from '@babylonjs/core/Engines/engine'
 import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial'
 import { CreateTorus } from '@babylonjs/core/Meshes/Builders/torusBuilder'
-import { createSmokeScene } from '../../src/rendering/smoke-scene'
+import { createSmokeScene } from './smoke-scene'
 import { createIronclad } from '../../src/rendering/ironclad'
 import { Movement } from '../../src/gameplay/movement'
 import { checkMesh } from './mesh.mjs'

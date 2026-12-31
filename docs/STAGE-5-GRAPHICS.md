@@ -14,7 +14,7 @@ Approved direction: moderately pixelated, detailed original fantasy assets; mood
 
 ## Verification and budgets
 
-Run `npm test`, `npm run build` and, using the prepared development browser and Playwright, `ASH_CHROMIUM=/absolute/existing/chromium node tools/ash/graphics-check.mjs /tmp/ash-graphics` after the build. The browser smoke test runs the actual production game, captures main and close cameras, cycles graphics modes, checks H/J and 200 enemies, exercises movement, reduced motion and reset, and reports browser errors. Use `tools/ash/horde-check.mjs` for matched repeatable fixed 200-actor render fixtures. Future Stage 6 effect changes should be checked against this density and preserve readable warning cues.
+Run `npm test`, `npm run build` and, using the prepared development browser and Playwright, `ASH_CHROMIUM=/absolute/existing/chromium node tools/ash/graphics-check.mjs /tmp/ash-graphics` after the build. The browser smoke test runs the actual production game, uses the Visual Comparison Lab, captures three current cameras/graphics modes, checks 200 enemies, movement and reset, and reports browser errors. Use `tools/ash/horde-check.mjs` for matched repeatable fixed 200-actor render fixtures. Future Stage 6 effect changes should be checked against this density and preserve readable warning cues.
 
 45 Node tests (including material maps, UV bounds, crowd hysteresis and visual caps) passed. Typecheck and production build passed. Existing Vite test server port and bundle size warnings remain.
 

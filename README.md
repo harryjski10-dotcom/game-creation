@@ -1,50 +1,29 @@
-# game-creation
+# ASHWROUGHT
 
-## ASHWROUGHT
+Original browser-first, single-player medieval fantasy survival roguelite. Current vertical slice: Eldergrove, Ironclad, ordinary enemy roster, two boss encounters, XP, automatic abilities, exploration rewards, mastery, cinematic sequences, menus and isolated development workshops. Future content remains deferred.
 
-Original single-player medieval fantasy survival roguelite. Task 001 established the technical foundation. Task 002 adds the movement course. Task 003 adds the original Ironclad rig and procedural animation. See [the model and browser capture](ASHWROUGHT-Codex-003-Ironclad.md).
-
-Stage 4 opens in [Eldergrove](ASHWROUGHT-Codex-004-Eldergrove.md). Walk north to cross the bridge and visit the ruined chapel.
-
-## Run in the remote development environment
-
-Node 24+ and npm. These commands run inside Codex's remote environment, not on the player's computer.
+## Start in the remote development environment
+Node 24+ and npm; no user-local installation required.
 
 ```sh
 npm ci
 npm run dev -- --host 0.0.0.0
-npm run typecheck
-npm test
+node --test --test-concurrency=1 tests/*.test.mjs
 npm run build
+node tools/ash/check-entry.mjs
 npm run preview -- --host 0.0.0.0
 ```
 
-Vite produces static files in `dist/`. The relative base supports a repository subpath on static hosting. No deployment has been configured. A supported WebGL browser and keyboard are required for the interactive course.
+Production static files are in `dist/` (relative asset URLs); a functioning WebGL browser is required for gameplay, not for Developer Lab navigation. Add `?test=dev` for the navigation-only isolated developer hub, `?test=visual` for graphics comparison and 200-enemy test, `?test=bosses` for encounters, and `?test=movement` for movement. Never use workshop rewards in campaign saves.
 
-## Movement controls
+Current bindings: WASD/arrow keys movement, Shift sprint, Space jump, E dash, V roll, X slide/drift, F/left click sword, Q Shieldquake, B interact, C camera switch, RMB/Alt-LMB drag in Close for orbit and scroll zoom. Phase 14.5 proposes revised remappable/controller bindings; these are not yet implemented.
 
-- WASD / arrow keys: movement relative to the fixed elevated camera.
-- Shift: sprint.
-- Space: jump.
-- E: directional dodge (cooldown).
-- C: toggle character close-up.
-- R: reset to the starting position.
+## Source and handover
+- `src/core`, `src/gameplay`: bounded clock, deterministic simulation, progression and data.
+- `src/rendering`, `src/ui`, `src/styles`: Babylon scene, UI, audio and visuals.
+- `tests`: simulation, graphics, UI, persistence and regression checks.
+- `tools`: scoped offline authoring and diagnostics only; not in runtime bundle.
+- [Current handover](HANDOVER.md), [Mind Bank](AI_MEMORY/INDEX.md), [Phase 14](AI_MEMORY/Phase-14.md), [toolkit](docs/TOOLKIT.md). Read only relevant notes.
+- [Master specification](ASHWROUGHT-Master-Specification.md) and earlier [architecture](ASHWROUGHT-Codex-001-Architecture.md) contain historical design, not current control or deployment instructions.
 
-Explore the three river crossings and woodland paths. The landmarks are currently scenery.
-
-## Structure
-
-- `src/core/`: deterministic fixed-step clock and runtime lifecycle state.
-- `src/gameplay/`: input, adjustable movement simulation and authoritative course colliders.
-- `src/rendering/`: Babylon engine, elevated follow camera, temporary scene and render lifecycle.
-- `src/ui/`, `src/styles/`: minimal accessible status and error interface.
-- `tests/`: unit tests and headless Babylon scene integration test.
-- Future gameplay, content data and persistence modules will be introduced in their approved phases.
-
-Read `ASHWROUGHT-Master-Specification.md`, `ASHWROUGHT-Codex-001-Architecture.md` and `ASHWROUGHT-Codex-002-Movement.md` for scope. No additional runtime dependencies are installed yet. Chromium WebGL smoke testing passed. Human movement feel needs verification before declaring the controller final. Do not merge until reviewed.
-
-## Stage 6 combat playtest
-
-See [Ironclad combat](ASHWROUGHT-Codex-006-Combat.md) for the survival controls, current balance and validation notes.
-
-[Stage 6.5 movement lab and development handover](docs/STAGE-6-5.md) — awaiting player review.
+Work on the review branch; verify, commit and stop for owner approval. No unsolicited deployment, merge, extra frameworks, provider installations or future realm development.
