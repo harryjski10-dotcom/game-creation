@@ -31,3 +31,6 @@ These are design references, not implementation authorisation. Preserve existing
 - [[Ability-Design]] [Ability-Design](Ability-Design.md)
 - [[Economy-Progression]] [Economy-Progression](Economy-Progression.md)
 - [[Audio-Design]] [Audio-Design](Audio-Design.md)
+
+## Pending V5 improvement programme — activate only after current work and owner instruction
+- [V5 condensed master directive, technical research, continuation and preservation](V5-Master-Directive.md). Full original prompt remains in the planning conversation; consult it for complete wording.
