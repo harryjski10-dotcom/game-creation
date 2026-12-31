@@ -13,7 +13,7 @@ Status: provisional development models; approved asset selections retained in [C
 | Scrapling | Barrel Robot | Original src/rendering/scrapling.ts staves, coils, launcher, detachable grappling claw, cable and shutters, 8,764 idle triangles | Provisional, selected file pending |
 | Rootkeeper | Treeman | Original `src/rendering/rootkeeper.ts` bark, sap channels, branch crown and timber fists, 6,096 idle triangles | Provisional, selected file pending |
 | Runesmith | Dwarf Blacksmith | Original `src/rendering/runesmith.ts` short armour, beard, apron, hammer and rune barrier, 4,380 idle triangles | Provisional, selected file pending |
-| Windstrider | Approved original custom monk; recover image | Not integrated | Planned |
+| Windstrider | Approved original custom monk; recovered private reference image(2).webp (472 × 550) | Not integrated | Owner reopened design; build original custom rig with bō staff |
 | Frostweaver | [Sorceress Character](https://sketchfab.com/3d-models/sorceress-character-42f68cb8517c43d0a9dfd1a7a8dbd9fb), Karin.Granlund | Original `src/rendering/frostweaver.ts` braid, split train, crystal crown and five orbiting shards, 5,066 idle triangles | Provisional, selected file pending |
 
 The 15D additions reuse `src/rendering/seal-rig.ts` and `rig-mesh.ts`. The claw adds a 28-triangle cable while extended. The new movements are original joint animation driven by movement and attack timing. Blender review uses the real mesh positions, textures and camera poses exported by the development tool.

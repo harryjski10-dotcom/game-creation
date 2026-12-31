@@ -1,7 +1,7 @@
 # AI Mind Bank
 Status: active | tags: index, navigation
 Start with the short [handover](../HANDOVER.md) and the active [Phase 15](Phase-15.md) checkpoint only. Read additional notes or history only when directly relevant; never load the whole bank or repeat repository research by default. Wiki names correspond to Markdown filenames. Current release: private v12 (Phase 14); Phase 15 development checkpoint not deployed.
-- [[Phase-15]] [Phase 15D — eleven playable forms, Scrapling grapple, running and knee slides. Windstrider on hold](Phase-15.md)
+- [[Phase-15]] [Phase 15D — eleven playable forms, Scrapling grapple, running and knee slides. Windstrider design reopened](Phase-15.md)
 - [[Character-Assets]] [Character asset sources and actual integration status](Character-Assets.md)
 - [[Roadmap]] [Roadmap](Roadmap.md)
 - [[Phase-14]] [Phase 14 implemented systems, final controls, performance evidence and remaining hardware acceptance](Phase-14.md)

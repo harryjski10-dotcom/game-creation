@@ -23,7 +23,7 @@ Source pages (download listings checked, actual files not imported). Sketchfab e
 | Scrapling | https://sketchfab.com/3d-models/barrel-robot-steampunk-255737471eaf4773916d6212fc1723f6 | dj_ruska |
 | Rootkeeper | https://sketchfab.com/3d-models/treeman-e3a094316a8c4820a94d271afffe497c | DJMaesen |
 | Runesmith | https://sketchfab.com/3d-models/dwarf-blacksmith-e48bfff956ef483cb987890dc856c8b5 | JanPohl; optimise as needed |
-| Windstrider | Original custom model | Elderly fantasy monk, long grey beard, pointed ears, purple trousers with gold details, rope belt, sandals. Recover approved image before modelling; image not included. |
+| Windstrider | Original custom model | Elderly fantasy monk, long grey beard, pointed ears, purple trousers with gold details, rope belt, sandals. Approved image recovered from private Game Creation Library (see Windstrider section). |
 | Frostweaver | https://sketchfab.com/3d-models/sorceress-character-42f68cb8517c43d0a9dfd1a7a8dbd9fb | Sorceress Character, Karin.Granlund, 10.8k triangles; matching listing recovered during Phase 15B; verify actual files before acquisition. |
 
 ## Shared animation and optimisation plan
@@ -314,27 +314,27 @@ Reuse existing licensed animation clips and movement controllers first; retarget
 
 ## 11 — Windstrider
 
-**Model:** Approved fantasy monk reference; matching model unresolved.
+**Model:** Owner-selected fantasy monk image recovered 31 December 2026 from the private Game Creation Library, `image(2).webp` (472 × 550). SHA-256 `8dc5a19eff7645cd47509cbc86283d0a4683827175d570cafd52ce20aca9d356`. Keep the recognizable bald elderly head, long pointed ears, sweeping grey eyebrows, layered angular grey beard, broad silhouette, oversized dark-purple trousers with gold decoration, thick knotted rope belt, wrist bands, foot wraps and sandals. Use the recovered image as the proportions and colour reference for an original custom rig. Hidden side/back details require interpretation. The image stays in the owner's Library; its bytes are not redistributed in Git.
 
-**Equipment:** Unarmed elemental magic.
+**Equipment:** Bō staff, replacing the earlier unarmed basic attacks at the owner's request. Preserve the wind-element identity.
 
-**Identity:** Agile elemental monk.
+**Identity:** Agile acrobatic elemental monk.
 
-**Movement:** Acrobatic grounded; very high agility; responsive acceleration. Light jump, roll, slide and dash; wall running proposed as additional traversal if supported by existing systems.
+**Movement:** Acrobatic grounded; very high agility; responsive acceleration. Owner requires backflips and a range of other flips. Proposed mapping: forward somersault while jumping forward, backward flip on a backward dodge, lateral aerial twist on a sideways dodge, tucked second jump and wall flip where existing traversal permits. Keep running natural, use knee slides, and retain the existing jump/roll/dash inputs and wall-running preset. Blend takeoff, aerial rotation and landing with actual collision timing. Flips are fictional animation poses, not new independent inputs.
 
-**Basic gameplay and defence:** Five abstract wind-energy animation variants; fast rhythm; near-normal movement. Hold wind ward; reduced movement.
+**Basic gameplay and defence:** One attack input cycles five staff attacks, with automatic attack compatibility. Proposed sequence: sweeping strike, reverse strike, forward thrust, turning sweep, airborne spinning finish. Hold block to spin the staff in front of the character with a restrained wind-ring effect. Reuse the existing guard logic and animate guard entry, continuous spin, impact and exit without changing the rest of the roster. Tune range, timing and guard balance through the Lab.
 
-**Animation and feedback:** Fluid acrobatic motion, airy pixel ribbons and light landing effects.
+**Animation and feedback:** Smooth athletic movement, grounded feet, hand contact with the staff, wind ribbons, light landing effects and follow-through on beard and trousers. Build and inspect a custom deformable rig, including multiple views against the saved reference. Target consistent head/ear/beard/clothing silhouette in both Retro and Smooth. The model and its final art quality are not yet complete.
 
-**Strengths:** Excellent agility, fast movement and attack cadence.
+**Proposed character-specific abilities for design review:** Cyclone Vault (Q, short acrobatic leap with a wind burst on landing); Gale Step (rapid wind dodge); Whirlwind Guard (brief upgraded spinning defence); Tempest Sweep (wide staff-and-wind burst). Prioritize one integrated Q ability using existing combat and movement. Keep the others as proposals for the established character ability-loadout system, without opening the universal roster phase.
+
+**Strengths:** Excellent agility, fast movement and attack cadence, mobile staff play.
 
 **Weaknesses:** Lowest health, low defence and knockback resistance, lower damage rating.
 
-**Distinctive mechanics and asset notes:** Mobility-first elemental identity. Do not replace approved monk reference without approval.
+**Starting statistics:** HP 80, damage % 90, movement % 135, attack speed % 130, defence % 70, knockback resistance % 5, critical chance % 10, regeneration HP/s 0. Preserve the approved unlock for clearing a realm within ten minutes.
 
-**Starting statistics:** HP 80, damage % 90, movement % 135, attack speed % 130, defence % 70, knockback resistance % 5, critical chance % 10, regeneration HP/s 0.
-
-**Deferred:** Special, passive and ultimate abilities; progression, upgrades and unlocks.
+**Status:** Owner has reopened design and specified staff, spinning block and acrobatics. Proposed attack sequence and ability details are still design candidates. No Windstrider implementation or final model approval yet.
 
 ## 12 — Frostweaver
 

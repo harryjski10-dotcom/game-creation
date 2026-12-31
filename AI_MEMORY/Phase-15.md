@@ -1,5 +1,5 @@
 # Phase 15 — Character expansion
-Status: **owner-authorized; eleven forms playable in development, Windstrider on owner hold, production art pending**. 31 December 2026.
+Status: **owner-authorized; eleven forms playable in development, Windstrider design reopened, production art pending**. 31 December 2026.
 
 ## Authority and scope
 The owner approved Phase 14 and requested continuous Phase 15 without routine approval. Preserve Eldergrove, enemies, bosses, universal powers, both graphics modes and Ironclad. Use [Character Design](Character-Design.md), [Art Bible](Art-Bible.md), [Economy](Economy-Progression.md), [Ability Design](Ability-Design.md), [Story](Story-Lore.md) and [Phase 14](Phase-14.md). The roster in Character Design is authoritative; conflicting older Nightblade/Dawnwarden/Brewmaster names in Ability Design are not replacement forms. Second starter Embermage is consistent with full-game planning; intro still represents one adventurer discovering the Seal.
@@ -58,6 +58,10 @@ The original catalogue had only two frost powers and three recipes. To preserve 
 - Blender 4.3.2 front and rear review of the new rigs, plus the flying claw and grounded slide poses. Adjusted the robe and knee clearance on the exported geometry. Use `ASH_POSE=slide` or `ASH_POSE=grapple` with `tools/ash/phase15-rig-review.mjs`. Rendered lighting is approximate. These are original development rigs. The selected external model files, production retargets and final visual approval remain outstanding.
 - Chromium was unavailable. Live WebGL, hardware controller and trackpad feel, sound playback and device performance remain unverified. No merge or deployment. Private v12 remains Phase 14.
 
+## Windstrider design review
+
+Owner reopened the final character design. Recovered the exact private monk reference and recorded its identifying details in [Character Design](Character-Design.md#11--windstrider). The owner requires a bō staff, spinning staff block, backflips and varied acrobatics, one-click combos and character-specific abilities. Retain the old stats and unlock. The specific animation sequence and Q ability are proposals in the design register. No source asset redistributed, gameplay code changed or playable status claimed.
+
 ## Exact next action
 
-Wait for the owner to initiate Windstrider design. Review the approved monk image with the owner before modelling or animation. Windstrider stays unavailable.
+Use the recovered reference to develop the original custom monk rig and compare the front, side and rear appearance before final visual approval. Implement the agreed staff combat and acrobatic movement using shared systems, then the innate Q ability and existing unlock path. Windstrider remains unavailable pending implementation and testing.
