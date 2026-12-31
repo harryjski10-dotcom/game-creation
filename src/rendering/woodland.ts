@@ -121,7 +121,7 @@ export function woodland(scene:Scene,world:ReturnType<typeof grove>){
   })
   const foliageAtlas=new Map<string,RawTexture>()
   function foliageTexture(conifer:boolean,mode:Mode){
-    const size=mode==='Retro'?96:mode==='Smooth'?160:256,key=String(conifer)+size
+    const size=mode==='Retro'?96:160,key=String(conifer)+size
     let t=foliageAtlas.get(key)
     if(!t){const p=foliagePixels(conifer,size);t=RawTexture.CreateRGBATexture(p.pixels,size,size,scene,true,false,mode==='Retro'?Texture.NEAREST_NEAREST_MIPLINEAR:Texture.TRILINEAR_SAMPLINGMODE)
       t.name='Original '+(conifer?'pine':'oak')+' leaf sprays '+size;t.hasAlpha=true;t.gammaSpace=true;t.wrapU=t.wrapV=Texture.CLAMP_ADDRESSMODE;t.anisotropicFilteringLevel=4;foliageAtlas.set(key,t)}
@@ -658,7 +658,8 @@ export function woodland(scene:Scene,world:ReturnType<typeof grove>){
     rotor.onDisposeObservable.add(()=>rotors.delete(rotor));
     return rotor;
   }
-  const chunks=new Map<string,{meshes:Mesh[],mat:PBRMaterial,trees:Feature[],base:RawTexture,pixels:Uint8Array,detail?:RawTexture}>();
+  type Chunk={meshes:Mesh[],mat:PBRMaterial,trees:Feature[],base:RawTexture,pixels:Uint8Array,detail?:RawTexture};
+  const chunks=new Map<string,Chunk>();
   const groundRes=240,texelsPerMetre=groundRes/20
   function terrainDetail(base:Uint8Array){
     const n=groundRes*2,out=new Uint8Array(n*n*4)
@@ -676,23 +677,25 @@ export function woodland(scene:Scene,world:ReturnType<typeof grove>){
    if(visualMode!=='Retro'){c.detail??=terrainDetail(c.pixels);c.mat.albedoTexture=c.detail}
    else {c.base.updateSamplingMode(Texture.NEAREST_NEAREST_MIPLINEAR);c.mat.albedoTexture=c.base}
   }
-  function build(X:number,Z:number){
+  function* build(X:number,Z:number):Generator<void,Chunk,void>{
     const ground=new Batch(false),decor=new Batch(),grass=new Batch(),trees:Feature[]=[],meshes:Mesh[]=[];
     const rand=randomStream(seed+X*91+Z*747);
-    const mat=new PBRMaterial('sward',scene);
+    let mat:PBRMaterial|undefined,base:RawTexture|undefined,complete=false;
+    try {
+    mat=new PBRMaterial('sward',scene);
     mat.metallic=0;mat.roughness=1;mat.metallicTexture=groundORM;mat.useRoughnessFromMetallicTextureAlpha=false;mat.useRoughnessFromMetallicTextureGreen=true;mat.useAmbientOcclusionFromMetallicTextureRed=true;
     mat.bumpTexture=scene.getEngine().getCaps().standardDerivatives?groundNormal:null;mat.specularIntensity=.24;mat.directIntensity=1.12;mat.environmentIntensity=.74;
     const pixels=new Uint8Array(groundRes*groundRes*4);
     const paving=world.props.filter(o=>o.style==='paving'&&Math.abs(o.x-X-10)<21&&Math.abs(o.z-Z-10)<21)
     const solidFootprints=world.props.filter(o=>['lodge','mill','watch','paving','relic-plinth','wall','waystone','ruined-arch'].includes(o.style)&&Math.abs(o.x-X-10)<21&&Math.abs(o.z-Z-10)<21)
-    for(let j=0;j<groundRes;j++)for(let i=0;i<groundRes;i++){
-      const x=X+(i+.5)/texelsPerMetre,z=Z+(j+.5)/texelsPerMetre;
+    const xs=Array.from({length:groundRes},(_,i)=>X+(i+.5)/texelsPerMetre),channels=xs.map(channel),banks=xs.map(riverBankWidth);
+    for(let j=0;j<groundRes;j++){for(let i=0;i<groundRes;i++){
+      const x=xs[i]!,z=Z+(j+.5)/texelsPerMetre;
       const pave=paving.reduce((best,o)=>Math.max(best,Math.max(0,Math.min(1,Math.min(o.width/2-Math.abs(x-o.x),o.depth/2-Math.abs(z-o.z))/.45))),0)
-      const col=terrainTexel(x,z,world.ground(x,z),trail(x,z),Math.abs(z-channel(x))*4.6/riverBankWidth(x),pave,texelsPerMetre)
+      const col=terrainTexel(x,z,world.ground(x,z),trail(x,z),Math.abs(z-channels[i]!)*4.6/banks[i]!,pave,texelsPerMetre)
       const p=(j*groundRes+i)*4
-      pixels.set([...col,255],p);
-
-    }
+      pixels[p]=col[0]!;pixels[p+1]=col[1]!;pixels[p+2]=col[2]!;pixels[p+3]=255;
+    }if(j%4===3)yield; }
     // Directional canopy silhouettes plus soft ambient contacts baked into the land
     // texture. No extra shadow-map passes for hundreds of static trees.
     function shade(x:number,z:number,rx:number,rz:number,strength:number,dapple=false){
@@ -721,7 +724,7 @@ export function woodland(scene:Scene,world:ReturnType<typeof grove>){
         shade(o.x,o.z,Math.max(.7,o.width*.74),Math.max(.7,o.depth*.74),.24)
       }
     }
-    const base=RawTexture.CreateRGBATexture(pixels,groundRes,groundRes,scene,true,false,Texture.TRILINEAR_SAMPLINGMODE);base.anisotropicFilteringLevel=4;base.gammaSpace=true;mat.albedoTexture=base;
+    base=RawTexture.CreateRGBATexture(pixels,groundRes,groundRes,scene,true,false,Texture.TRILINEAR_SAMPLINGMODE);base.anisotropicFilteringLevel=4;base.gammaSpace=true;mat.albedoTexture=base;yield;
     const landNormals:number[]=[];
     for(let j=0;j<=20;j++)for(let i=0;i<=20;i++){
       const x=X+i,z=Z+j,k=ground.pos.length/3;
@@ -730,8 +733,9 @@ export function woodland(scene:Scene,world:ReturnType<typeof grove>){
       if(i&&j&&inland(x-.5,z-.5))ground.idx.push(k-22,k-21,k-1,k-1,k-21,k);
     }
     if(ground.idx.length){
-      const land=ground.finish(scene,mat,'meadow',false,landNormals);land.receiveShadows=true;meshes.push(land);
+      const land=ground.finish(scene,mat,'meadow',false,landNormals);land.receiveShadows=true;meshes.push(land);land.setEnabled(false);
     }
+    yield;
     const inside=(x:number,z:number)=>x>=X&&x<X+20&&z>=Z&&z<Z+20;
     for(const o of world.props)if(inside(o.x,o.z)&&o.style!=='water'){
       if(['mill','lodge','watch','rune','pine','oak','tower','pillar','cliff','wall','rock','waystone','ruined-arch','relic-plinth'].includes(o.style)){
@@ -744,8 +748,11 @@ export function woodland(scene:Scene,world:ReturnType<typeof grove>){
         prop(o,decor)
         if(o.style==='chest')meshes.push(lid(o))
       }
+      for(const mesh of meshes)mesh.setEnabled(false);
+      yield;
     }
     for(let i=0;i<680;i++){
+      if(i%32===0)yield;
       const x=X+rand()*20,z=Z+rand()*20,y=world.ground(x,z),path=trail(x,z);
       if(!inland(x,z)||y<waterLevel+.07||solidFootprints.some(o=>Math.abs(x-o.x)<o.width/2+.12&&Math.abs(z-o.z)<o.depth/2+.12))continue;
       if(path<1.8){if(rand()<.045)decor.ashlar(x,y-.025,z,.15+rand()*.19,.055,.12+rand()*.16,0x887c64,rand);continue}
@@ -800,22 +807,46 @@ export function woodland(scene:Scene,world:ReturnType<typeof grove>){
        decor.form(x,world.ground(x,z)-.026,z,.74,.048,.82,[0x858477,0x96907f,0x74776c][Math.abs(i+j)%3]!,1,4,0,0,'stone')
       }
     }
+    yield;
     if(decor.idx.length)meshes.push(decor.finish(scene,shared,'riverbank, masonry and undergrowth'));
+    if(decor.idx.length)meshes.at(-1)!.setEnabled(false);
+    yield;
     if(grass.idx.length){const m=grass.finish(scene,shared,'wind-bent grasses',true);meshes.push(m);wind(m,X+10,Z+10,0,1,true)}
-    const chunk:{meshes:Mesh[],mat:PBRMaterial,trees:Feature[],base:RawTexture,pixels:Uint8Array,detail?:RawTexture}={meshes,mat,trees,base,pixels};applyTerrain(chunk);return chunk;
+    const chunk:Chunk={meshes,mat,trees,base,pixels};applyTerrain(chunk);complete=true;return chunk;
+    }finally{if(!complete){for(const t of trees)treeMeshes.delete(t);for(const m of meshes)m.dispose();mat?.dispose(false,false);base?.dispose()}}
   }
-  let last='';
+  let last='',currentI=-1,currentJ=-1,all=true;
   const pending=new Map<string,[number,number]>();
-  function loadOne(){
-    const first=pending.entries().next().value;
-    if(!first)return;
-    const [key,[a,b]]=first;
-    chunks.set(key,build(a*20-150,b*20-150));pending.delete(key);
+  let active:{key:string,job:Generator<void,Chunk,void>}|undefined;
+  function disposeChunk(key:string,c:Chunk){
+    for(const t of c.trees)treeMeshes.delete(t);
+    for(const m of c.meshes)m.dispose();
+    c.mat.dispose(false,false);c.base.dispose();c.detail?.dispose();chunks.delete(key);
   }
+  function finish(key:string,c:Chunk){
+    chunks.set(key,c);pending.delete(key);
+    const b=Number(key.split(',')[1]);for(const m of c.meshes)m.setEnabled(all||b>=currentJ-1)
+  }
+  function warm(key:string,a:number,b:number){
+    if(chunks.has(key))return;
+    const job=active?.key===key?active.job:build(a*20-150,b*20-150);
+    if(active?.key===key)active=undefined;
+    let next=job.next();while(!next.done)next=job.next();finish(key,next.value)
+  }
+  function loadBudget(){
+    const started=performance.now();
+    do{
+      if(!active){const first=pending.entries().next().value;if(!first)return;
+        const [key,[a,b]]=first;active={key,job:build(a*20-150,b*20-150)}}
+      const next=active.job.next();
+      if(next.done){finish(active.key,next.value);active=undefined}
+    }while(performance.now()-started<7)
+  }
+  scene.onDisposeObservable.add(()=>{active?.job.return(undefined as never);active=undefined;pending.clear()});
   return {treeMeshes,canopies,nearestTorch(x:number,z:number){
     let best=15*15,point:{x:number,y:number,z:number}|undefined
     for(const o of torches){const d=(o.x-x)**2+(o.z-z)**2;if(d<best){best=d;point={x:o.x,y:o.bottom+(o.style==='shrine'?2.08:o.style==='forge'?1.12:o.height+.30),z:o.z}}}return point
-  },configure(mode:Mode,reduced:boolean){visualMode=mode;water.configure(mode,reduced);foliageMaterials.forEach((m,i)=>m.albedoTexture=foliageTexture(i===1,mode));groundNormal.level=mode==='Retro'?.27:mode==='Smooth'?.40:.61;for(const c of chunks.values())applyTerrain(c);horizon.visibility=mode==='Retro'?.81:1},animate(dt:number,opened?:ReadonlySet<number>,reduced=false,x=0,z=0,closeView=false){
+  },configure(mode:Mode,reduced:boolean){visualMode=mode;water.configure(mode,reduced);foliageMaterials.forEach((m,i)=>m.albedoTexture=foliageTexture(i===1,mode));groundNormal.level=mode==='Retro'?.27:.40;for(const c of chunks.values())applyTerrain(c);horizon.visibility=mode==='Retro'?.81:1},animate(dt:number,opened?:ReadonlySet<number>,reduced=false,x=0,z=0,closeView=false){
     if(!reduced)windTime=(windTime+Math.min(.1,Math.max(0,dt)))%3600;windTick+=dt;
     if(reduced!==windWasReduced||!reduced&&windTick>.067){windTick=0;windWasReduced=reduced;for(const [mesh,w] of swaying){if(!mesh.isEnabled()||Math.hypot(w.x-x,w.z-z)>23)continue;const phase=windTime*1.65+w.seed,sx=reduced?0:Math.sin(phase),sz=reduced?0:Math.cos(phase*.76)*.55;for(let i=0;i<w.weights.length;i++){const q=i*3,weight=w.weights[i]!;w.out[q]=w.base[q]!+sx*weight;w.out[q+2]=w.base[q+2]!+sz*weight}mesh.updateVerticesData('position',w.out,false,false)}}
     for(const [body,canopy] of canopies)canopy.visibility=body.visibility
@@ -835,27 +866,31 @@ export function woodland(scene:Scene,world:ReturnType<typeof grove>){
       rotor.visibility=body.visibility;
       if(rotor.isEnabled()&&!reduced)rotor.rotation.z+=Math.min(.1,dt)*.32;
     }
-  },refresh(x:number,z:number,allDirections=false){
-    const i=Math.floor((x+150)/20),j=Math.floor((z+150)/20);
-    // Keep only nearby chunks active. The next ring is prebuilt for camera travel.
+  },get streaming(){return {loaded:chunks.size,pending:pending.size,building:!!active}},refresh(x:number,z:number,allDirections=false,prewarm=false){
+    const i=Math.max(0,Math.min(14,Math.floor((x+150)/20))),j=Math.max(0,Math.min(14,Math.floor((z+150)/20)));
     const region=i+','+j+','+allDirections;
-    if(last===region){loadOne();return;}
-    pending.clear();
-    last=region;
-    const keep=new Set<string>();
+    if(last===region&&!prewarm){loadBudget();return;}
+    const initial=last==='';
+    const jumped=Math.max(Math.abs(i-currentI),Math.abs(j-currentJ))>1;
+    currentI=i;currentJ=j;all=allDirections;last=region;
+    const keep=new Set<string>(),desired:{key:string,a:number,b:number,d:number}[]=[];
     for(let a=Math.max(0,i-2);a<=Math.min(14,i+2);a++)for(let b=Math.max(0,j-2);b<=Math.min(14,j+2);b++){
       const key=a+','+b;keep.add(key);
-      if(!chunks.has(key)){
-        if(Math.abs(i-a)<=1 && Math.abs(j-b)<=1)chunks.set(key,build(a*20-150,b*20-150));
-        else if(allDirections||b>=j-1)pending.set(key,[a,b]);
-      }
-      const c=chunks.get(key);
-      if(c)for(const m of c.meshes)m.setEnabled(allDirections||b>=j-1);
+      if(allDirections||b>=j-1)desired.push({key,a,b,d:(a-i)**2+(b-j)**2});
+      const c=chunks.get(key);if(c)for(const m of c.meshes)m.setEnabled(allDirections||b>=j-1);
     }
-    for(const [key,c] of chunks)if(!keep.has(key)){
-      for(const t of c.trees)treeMeshes.delete(t);
-      for(const m of c.meshes)m.dispose();
-      c.mat.dispose(false,false);c.base.dispose();c.detail?.dispose();chunks.delete(key);
+    if(active&&!keep.has(active.key)){active.job.return(undefined as never);active=undefined}
+    pending.clear();
+    for(const [key,c] of chunks)if(!keep.has(key))disposeChunk(key,c);
+    desired.sort((a,b)=>a.d-b.d||a.a-b.a||a.b-b.b);
+    for(const {key,a,b,d} of desired){
+      if(chunks.has(key))continue;
+      // Explicit loading/teleport setup makes the nearby map ready before gameplay;
+      // ordinary border crossings only prepare the missing centre synchronously.
+      if((initial||prewarm||jumped)&&d<=2||d===0)warm(key,a,b);
+      else pending.set(key,[a,b]);
     }
+    if(active&&!pending.has(active.key)){active.job.return(undefined as never);active=undefined}
+    if(!prewarm&&!initial)loadBudget();
   }};
 }

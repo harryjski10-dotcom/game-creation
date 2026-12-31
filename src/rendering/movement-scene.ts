@@ -208,7 +208,7 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
     const close=cameraMode==='Close',wide=cameraMode==='Tactical'
     const desiredBack=(wide?26:15.8)*gateScale*zoomFactor
     const desiredHeight=(wide?32:13.9)*gateScale*zoomFactor
-    const desiredHeading=close?(orbitManual?orbitHeading:yaw):0
+    const desiredHeading=orbitManual?orbitHeading:close?yaw:0
     const f=snap||instant||reducedFX?1:1-Math.exp(-12*Math.max(0,Math.min(dt,.1)))
     instant=false
     back+=(desiredBack-back)*f;height+=(desiredHeight-height)*f
@@ -316,7 +316,7 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
       const point=fixtures[name];if(!point)return false
       round=undefined;lastResult=undefined;resetRun();gates.reset();relocate(valley,point[1])
       valley.position={x:point[0],y:world.floor(point[0],point[1]),z:point[1]};valley.previous={...valley.position}
-      collisionX=Infinity;refreshColliders();snap();forest.refresh(point[0],point[1],true)
+      collisionX=Infinity;refreshColliders();snap();forest.refresh(point[0],point[1],true,true)
       if(name==='encounter'){
        clearSwarm();swarm=new Swarm(world.floor,world.colliders,inland,randomStream(7812),kinds.length)
        swarmView??=createSwarmView(scene)
@@ -327,6 +327,25 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
         }
        }
       }
+      return true
+    },
+    devEncounter(kind:typeof kinds[number],count=1){
+      if(!sandbox||!kinds.includes(kind))return false
+      this.visualFixture('meadow');combat.invincible=true
+      const p=movement.position,limit=Math.max(1,Math.min(200,Math.floor(count)))
+      clearSwarm();swarm=new Swarm(world.floor,world.colliders,inland,randomStream(7812),limit)
+      swarmView??=createSwarmView(scene)
+      for(let i=0;i<limit*12&&swarm.actors.length<limit;i++){
+        const radius=limit===1?3.2:3.6+Math.sqrt(i)*1.68,angle=i*2.399963
+        swarm.spawn(kind,p.x+Math.sin(angle)*radius,p.z+Math.cos(angle)*radius)
+      }
+      return swarm.actors.length>0
+    },
+    devReaction(kind:'hit'|'block'|'defeat'){
+      if(!sandbox)return false
+      if(kind==='hit')combat.hurtPose=.28
+      if(kind==='block')combat.blockImpact=.23
+      if(kind==='defeat'){combat.hp=0;combat.blocking=false;combat.blockBlend=0}
       return true
     },
     devReward(kind:'upgrade'|'chest'){
@@ -439,21 +458,22 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
     setVisualMode(mode:Mode,reduced=false){
       visualMode=mode;shadowRefresh=1;reducedFX=reduced;if(reduced)cinematic.stop();
       const p=graphicsProfiles[mode];sun.intensity=p.sun;ambient.intensity=p.ambient
-      ambient.groundColor=new Color3(mode==='Realistic'?.22:.27,mode==='Realistic'?.24:.29,.30)
-      sun.diffuse=mode==='Realistic'?new Color3(1,.88,.72):new Color3(1,.92,.80)
-      shadow.usePoissonSampling=mode!=='Realistic';shadow.usePercentageCloserFiltering=mode==='Realistic'
+      ambient.groundColor=new Color3(.27,.29,.30)
+      sun.diffuse=new Color3(1,.92,.80)
+      shadow.usePoissonSampling=true;shadow.usePercentageCloserFiltering=false
       if(shadow.getShadowMap()?.getSize().width!==p.shadowSize)shadow.getShadowMap()?.resize(p.shadowSize)
       configureSilhouettes(scene,mode,cameraMode)
       configureSurfaces(scene,mode);scattering.configure(mode);forest.configure(mode,reduced);atmosphere.configure(mode,reduced);effects.configure(reduced);
     },
     get graphicsMode(){return visualMode},
+    get terrainStreaming(){return forest.streaming},
     get waterDepth(){return gates.inside?0:waterDepth(world.floor,movement.position.x,movement.position.z)},
     get surface(){return gates.inside?'stone':submergedDepth(world.floor,movement.position.x,movement.position.y,movement.position.z)>.04?'water':world.floor(movement.position.x,movement.position.z)>8||bridges.some(b=>Math.abs(movement.position.x-b)<2.6&&Math.abs(movement.position.z-channelForFixture(b))<4)?'stone':trail(movement.position.x,movement.position.z)<1.6?'soil':'grass'},
     fullHorde(){ if(bossTrial)return; // Explicit review control: relocate to the existing open combat clearing.
       if(gates.inside||gates.stage!=='sealed')return;
       relocate(valley,-62);
       movement.position.x=48;movement.position.y=world.floor(48,-62);movement.previous={...movement.position};
-      collisionX=Infinity;refreshColliders();snap();
+      collisionX=Infinity;refreshColliders();snap();forest.refresh(movement.position.x,movement.position.z,true,true);
       startSwarm(200);
     },
     get swarmDrawn(){return swarmView?.drawn??0;},
@@ -479,9 +499,9 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
     get cameraMode(){return cameraMode},
     setCameraMode(mode:CameraMode){if(cameraModes.includes(mode)&&mode!==cameraMode){cameraMode=mode;orbitHeading=yaw;orbitManual=false;instant=true}},
     toggleView(){this.setCameraMode(cameraModes[(cameraModes.indexOf(cameraMode)+1)%cameraModes.length]!)},
-    orbitCamera(dx:number,dy:number){if(cameraMode!=='Close'||cinematic.active)return;orbitHeading=(orbitManual?orbitHeading:yaw)+dx*.005;orbitManual=true;orbitPitch=cameraPitch(orbitPitch+dy*.004);instant=true},
+    orbitCamera(dx:number,dy:number){if(cinematic.active)return;orbitHeading=(orbitManual?orbitHeading:cameraMode==='Close'?yaw:0)+dx*.005;orbitManual=true;if(cameraMode==='Close')orbitPitch=cameraPitch(orbitPitch+dy*.004);instant=true},
     zoomCamera(delta:number){zoomFactor=cameraZoom(zoomFactor*Math.exp(delta*.001));instant=true},
-    cameraInput(input:Intent):Intent{return cameraMode==='Close'&&orbitManual?{...input,...cameraRelative(input.x,input.z,orbitHeading)}:input},
+    cameraInput(input:Intent):Intent{return orbitManual?{...input,...cameraRelative(input.x,input.z,orbitHeading)}:input},
     get cameraZoom(){return zoomFactor},
     resetCameraOrbit(){orbitManual=false;orbitPitch=.23;zoomFactor=1;instant=true},
 
@@ -497,7 +517,7 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
       if(combat.paused&&!input.reset)return;
       if(input.reset&&round){cameraMode='Normal';suspend();return}
       if(input.reset){cameraMode='Normal';gates.reset();resetRun();relocate(valley,SPAWN.z);}
-      if(combat.defeated)return;
+      if(combat.defeated){rig.update(movement,dt,false,combat);return;}
       if(!cinematic.active)filmTransformation();
       if(cinematic.active){
         // Gate and emergence animations advance, but the player cannot be hurt or move during a shot.
@@ -625,7 +645,7 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
         camera.position.copyFrom(Vector3.Lerp(camera.position,shotPosition,shot.blend));camera.setTarget(Vector3.Lerp(camera.getTarget(),new Vector3(shot.target.x,shot.target.y,shot.target.z),shot.blend))}
       drawGates(gates,boss?.phase??1,crystals,reducedFX,boss?.time??0)
       sun.intensity=profile.sun*(1+strength*.16);ambient.intensity=profile.ambient*(gates.inside?1.09:1)*(1-strength*.12)
-      if(!gates.inside){sun.diffuse.set(1,visualMode==='Realistic'?.88:.92,visualMode==='Realistic'?.72:.80);ambient.diffuse.set(.83,.91,1)}
+      if(!gates.inside){sun.diffuse.set(1,.92,.80);ambient.diffuse.set(.83,.91,1)}
       if(wideView){scene.fogStart=66;scene.fogEnd=112}
       else {scene.fogStart=closeView?34:31;scene.fogEnd=closeView?78:64}
       // Wider film-grade vista; gameplay cameras retain their established fog.

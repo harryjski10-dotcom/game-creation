@@ -178,3 +178,14 @@ test('campaign goblin takes exactly two normal sword hits; Warborn updates real 
  const b=add(s,'Barkbound',0,2);c.swingTime=-1
  tick(c,m,s,19);assert.equal(b.hp,63)
 })
+
+test('manual sword toggle, sustained guard, recovery buffer and reset',()=>{
+ const {s,m,c}=setup(),a=add(s,'Barkbound',0,2)
+ c.autoAttack=false;tick(c,m,s,25);assert.equal(c.swinging,false)
+ tick(c,m,s,20,{...idle,block:true,attack:true});assert.ok(c.blocking&&c.blockBlend>.9);assert.equal(c.swinging,false)
+ c.hurt=0;fire(s,c,m,a,'slam');assert.ok(c.hp<MAX_HP)
+ tick(c,m,s,1,{...idle,attack:true});assert.ok(c.swinging)
+ tick(c,m,s,28);tick(c,m,s,1,{...idle,attack:true});tick(c,m,s,7)
+ assert.ok(c.swinging);assert.equal(c.autoAttack,false)
+ c.reset();assert.equal(c.blockBlend,0);assert.equal(c.blocking,false);assert.equal(c.autoAttack,false)
+})

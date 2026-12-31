@@ -1,13 +1,12 @@
-export type Mode = 'Retro' | 'Smooth' | 'Realistic';
+export type Mode = 'Retro' | 'Smooth';
 export const preferenceKey = 'ashwrought.graphics.v1';
-export const modes=['Retro','Smooth','Realistic'] as const
+export const modes=['Retro','Smooth'] as const
 export const graphicsProfiles={
  Retro:{height:720,atlasScale:2,shadowSize:768,shadowCasters:6,sun:1.18,ambient:.82},
- Smooth:{height:Infinity,atlasScale:4,shadowSize:1024,shadowCasters:10,sun:1.22,ambient:.78},
- Realistic:{height:Infinity,atlasScale:8,shadowSize:1536,shadowCasters:16,sun:1.28,ambient:.71}
+ Smooth:{height:Infinity,atlasScale:4,shadowSize:1024,shadowCasters:10,sun:1.22,ambient:.78}
 } as const
 export function modeFrom(value: string | null): Mode {
-  return value === 'Smooth' || value === 'Realistic' ? value : 'Retro';
+  return value === 'Smooth' || value === 'Realistic' ? 'Smooth' : 'Retro';
 }
 export function renderSize(width: number, height: number, mode: Mode) {
   const scale=mode==='Retro'?Math.max(1,height/graphicsProfiles.Retro.height):1;

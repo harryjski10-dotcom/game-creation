@@ -53,7 +53,7 @@ void main(){
  gl_FragColor=vec4(pow(clamp(sky,0.,1.),vec3(.82)),1.0);
 }
 `
-export const scatteringProfiles={Retro:{haze:.36,exposure:1.32},Smooth:{haze:.48,exposure:1.40},Realistic:{haze:.62,exposure:1.40}} as const
+export const scatteringProfiles={Retro:{haze:.36,exposure:1.32},Smooth:{haze:.48,exposure:1.40}} as const
 export function atmosphereHorizon(mode:Mode,arena:boolean,phase=1){
  const depth=scatteringProfiles[mode].haze
  const warmth=Math.max(0,Math.min(2,phase-1));

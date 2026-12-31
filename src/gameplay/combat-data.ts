@@ -13,3 +13,11 @@ export const SHIELD_COOLDOWN=5
 export const BLADE_RANGE=2.6
 export const BLADE_HIT=.15
 export const BLADE_END=.52
+
+// Shared existing balance timings; presentation styles differ, hit time and damage
+// remain the same. Future forms may supply their own preset at the rig layer.
+export const IRONCLAD_COMBAT_PRESETS=[
+ {name:'Crosscut',windup:-1.18,arc:.18,twist:.46,sweep:1.48},
+ {name:'Return cut',windup:-1.05,arc:-.24,twist:.55,sweep:1.55},
+ {name:'Overhead',windup:-1.72,arc:.53,twist:.32,sweep:1.12}
+] as const

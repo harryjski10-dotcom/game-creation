@@ -43,7 +43,7 @@ test('music chooses current scene and volume settings recover safely',()=>{
  const p=parseUiPreferences('{"musicVolume":4,"masterVolume":-2,"effectsVolume":0.3}')
  assert.equal(p.musicVolume,1);assert.equal(p.masterVolume,0);assert.equal(p.effectsVolume,.3)
 })
-test('same visual fixture, three modes and orbit do not modify character or progression',async()=>{
+test('same visual fixture, two modes and orbit do not modify character or progression',async()=>{
  const {createMovementScene}=await load('rendering/movement-scene')
  const engine=new NullEngine({renderWidth:960,renderHeight:540})
  try{
@@ -52,7 +52,7 @@ test('same visual fixture, three modes and orbit do not modify character or prog
  assert.ok(game.visualFixture('encounter'));assert.equal(game.swarmCount,7)
  game.render(1,1/60);assert.ok(game.scene.getMeshByName('Hollowling body').renderOutline)
  assert.ok(game.visualFixture('riverbank'));const water=game.scene.getMeshByName('Blackwater reach');assert.ok(water.material.needAlphaBlending()&&water.material.disableDepthWrite);assert.ok(game.visualFixture('bank'));const start={...game.movement.position}
- for(const mode of ['Retro','Smooth','Realistic']){
+ for(const mode of ['Retro','Smooth']){
   game.setVisualMode(mode,true);game.setCameraMode('Tactical');game.render(1,1/60)
   const wood=game.scene.getMaterialByName('Woodland crafted PBR atlas')
   sizes.push(wood.albedoTexture.getSize().width)
@@ -62,7 +62,7 @@ test('same visual fixture, three modes and orbit do not modify character or prog
   const sward=game.scene.getMaterialByName('sward');assert.ok(sward?.albedoTexture&&sward?.metallicTexture)
   const foliage=game.scene.getMaterialByName('Eldergrove broadleaf sprays')
   assert.ok(foliage.albedoTexture.hasAlpha&&foliage.needAlphaTesting())
-  assert.equal(foliage.albedoTexture.getSize().width,mode==='Retro'?96:mode==='Smooth'?160:256)
+  assert.equal(foliage.albedoTexture.getSize().width,mode==='Retro'?96:160)
   const wide=game.scene.activeCamera.position.clone()
   game.setCameraMode('Close');game.render(1,1/60)
   const close=game.scene.activeCamera.position.clone();assert.ok(close.y<wide.y-15)
@@ -70,7 +70,7 @@ test('same visual fixture, three modes and orbit do not modify character or prog
   assert.deepEqual(game.movement.position,start);assert.equal(game.graphicsMode,mode)
   assert.equal(game.saves.profile.active,null);assert.equal(game.combat.run.level,1)
  }
- assert.deepEqual(sizes,[512,1024,2048])
+ assert.deepEqual(sizes,[512,1024])
  game.scene.dispose()
  }finally{engine.dispose()}
 })
@@ -98,7 +98,7 @@ test('PBR ground microtexture, GPU capability fallback and bounded particle budg
  for(let k=0;k<m.orm.length;k+=4){assert.equal(m.orm[k+2],0);assert.ok(m.normal[k+2]>230);assert.ok(m.orm[k+1]>160)}
  assert.equal(gpuParticlesSupported({supportTransformFeedbacks:false,supportComputeShaders:false}),false)
  assert.equal(gpuParticlesSupported({supportTransformFeedbacks:true,supportComputeShaders:false}),true)
- for(const mode of ['Retro','Smooth','Realistic']){
+ for(const mode of ['Retro','Smooth']){
   assert.equal(gpuParticleBudget(mode,200,true).pollen,0)
   assert.ok(gpuParticleBudget(mode,200,false).pollen<gpuParticleBudget(mode,0,false).pollen)
   assert.ok(gpuParticleBudget(mode,0,false,true).embers>gpuParticleBudget(mode,0,false).embers)
@@ -210,7 +210,7 @@ test('traveller is an original detailed articulated mesh, with persistent PBR ch
   actor.pose(.14,1,0);const a=hip.rotation.x,b=elbow.rotation.x
   actor.pose(.86,0,1)
   assert.notEqual(hip.rotation.x,a);assert.ok(elbow.rotation.x<b-.1)
-  for(const mode of ['Retro','Smooth','Realistic']){configureSurfaces(scene,mode);assert.ok(meshes.every(m=>m.material.albedoTexture&&m.material.metallicTexture))}
+  for(const mode of ['Retro','Smooth']){configureSurfaces(scene,mode);assert.ok(meshes.every(m=>m.material.albedoTexture&&m.material.metallicTexture))}
   actor.root.setEnabled(false);assert.ok(meshes.every(m=>!m.isEnabled()))
   console.log('Original traveller:',meshes.length,'meshes,',triangles,'triangles')
  }finally{scene.dispose();engine.dispose()}

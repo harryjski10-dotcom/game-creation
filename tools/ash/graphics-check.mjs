@@ -28,7 +28,7 @@ try{
     report.captures.push(name)
   }
   const graphics=panel.locator('[data-graphics]'),camera=panel.locator('[data-camera]')
-  for(const mode of ['Retro','Smooth','Realistic']){
+  for(const mode of ['Retro','Smooth']){
     await graphics.selectOption(mode)
     assert.equal(await page.locator('#graphics').inputValue(),mode)
     for(const view of ['Normal','Close','Tactical']){

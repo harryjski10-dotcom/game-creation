@@ -56,7 +56,10 @@ export function createSwarmView(scene:Scene){
  const rigs=instanced?new Map(kinds.map(k=>[k,crowdParts(scene,k).map(p=>({...p,buffer:batch(p.mesh)}))])):undefined
  const cues=instanced?new Map(kinds.map(k=>[k,batch(cueMesh(scene,k),CUE_LIMIT)])):undefined
  const shadows=instanced?contact(scene):undefined
- const fallback=new Map<number,ReturnType<typeof enemyRig>>()
+ type Rig=ReturnType<typeof enemyRig>
+ const fallback=new Map<number,{kind:Kind,rig:Rig}>();const spare=new Map<Kind,Rig[]>();let pooled=0
+ const acquire=(kind:Kind)=>{const list=spare.get(kind),rig=list?.pop();if(rig){pooled--;rig.root.setEnabled(true);return rig}return enemyRig(scene,kind)}
+ const release=(kind:Kind,rig:Rig)=>{if(pooled>=32){rig.root.dispose();return}rig.root.setEnabled(false);const list=spare.get(kind)??[];list.push(rig);spare.set(kind,list);pooled++}
  const root=Matrix.Identity(),local=Matrix.Identity(),combined=Matrix.Identity()
  const q=Quaternion.Identity(),translation=Vector3.Zero(),scale=Vector3.One(),one=Vector3.One(),pose={x:0,y:0,z:0}
  const planes=Array.from({length:6},()=>new Plane(0,0,0,0))
@@ -64,7 +67,7 @@ export function createSwarmView(scene:Scene){
  let drawn=0
  function finish(){for(const parts of rigs?.values()??[])for(const p of parts)p.buffer.flush();for(const b of cues?.values()??[])b.flush();shadows?.flush()}
  function start(){for(const parts of rigs?.values()??[])for(const p of parts)p.buffer.reset();for(const b of cues?.values()??[])b.reset();shadows?.reset()}
- function clear(){start();finish();for(const v of fallback.values())v.root.dispose();fallback.clear();time=0;drawn=0}
+ function clear(){start();finish();for(const v of fallback.values())v.rig.root.dispose();fallback.clear();for(const list of spare.values())for(const rig of list)rig.root.dispose();spare.clear();pooled=0;time=0;drawn=0}
  return {clear,get drawn(){return drawn},render(swarm:Swarm,alpha:number,dt:number,x:number,z:number){
    time+=Math.min(dt,.1);start();drawn=0;crowdDetail(scene,swarm.actors.length)
    const cam=scene.activeCamera
@@ -73,7 +76,7 @@ export function createSwarmView(scene:Scene){
     Frustum.GetPlanesToRef(cam.getTransformationMatrix(),planes,scene.getEngine().isNDCHalfZRange)
    }
    const threatening=swarm.actors.filter(a=>a.motion.phase==='prepare'||a.motion.phase==='attack')
-      .sort((a,b)=>Math.hypot(x-a.motion.x,z-a.motion.z)-Math.hypot(x-b.motion.x,z-b.motion.z)).slice(0,CUE_LIMIT)
+      .sort((a,b)=>((x-a.motion.x)**2+(z-a.motion.z)**2)-((x-b.motion.x)**2+(z-b.motion.z)**2)).slice(0,CUE_LIMIT)
    const activeCue=new Set(threatening.map(a=>a.id))
    const live=new Set<number>()
    for(const a of swarm.fallen.length?[...swarm.actors,...swarm.fallen]:swarm.actors){
@@ -91,7 +94,8 @@ export function createSwarmView(scene:Scene){
     const yaw=heading-(m.kind==='Thornstalker'?Math.PI/2:0)
     const t=time+a.id*.49
     if(!rigs){
-     let v=fallback.get(a.id);if(!v){v=enemyRig(scene,m.kind);fallback.set(a.id,v)}
+     let record=fallback.get(a.id);if(!record){record={kind:m.kind,rig:acquire(m.kind)};fallback.set(a.id,record)}
+     const v=record.rig
      live.add(a.id);v.root.position.set(px,py,pz);v.root.rotation.y=yaw;v.root.rotation.x=a.fall?(.42-a.fall)*2:0;v.root.scaling.setAll(a.fall?Math.max(.03,a.fall/.42):1);v.pose(t,m.walk,m.wind,m.strike);continue
     }
     const life=a.fall?Math.max(.03,a.fall/.42):1
@@ -118,7 +122,7 @@ export function createSwarmView(scene:Scene){
      Matrix.ComposeToRef(scale,q,translation,combined);cues!.get(m.kind)!.put(combined)
     }
    }
-   for(const [id,v] of fallback)if(!live.has(id)){v.root.dispose();fallback.delete(id)}
+   for(const [id,v] of fallback)if(!live.has(id)){release(v.kind,v.rig);fallback.delete(id)}
    finish()
  }}
 }

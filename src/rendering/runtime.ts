@@ -14,7 +14,10 @@ import { RuntimeLifecycle } from '../core/lifecycle';
 import {kitFor,presets,type Preset} from '../gameplay/movement-lab'
 import {flags,type Mechanics} from '../gameplay/traversal'
 import { createMovementScene } from './movement-scene';
-import { KeyboardInput } from '../gameplay/input';
+import {kinds} from './enemies';
+import type {Intent} from '../gameplay/movement';
+import { KeyboardInput,keyLabel,keysFor,padButton,buttonLabel,type Action,type PadAction } from '../gameplay/input';
+import {ControllerNavigation} from '../ui/controller-navigation';
 import {levelMenu} from '../ui/level';
 import {bossMenu} from '../ui/boss-menu';
 import {explorationMenu} from '../ui/exploration-menu';
@@ -24,6 +27,8 @@ type Hooks = { status: (message: string) => void; error: (message: string) => vo
 export class GameRuntime {
   private readonly campaign?:ReturnType<typeof campaignMenu>
   private readonly visualTrial=new URLSearchParams(location.search).get('test')==='visual';
+  private labAutoAttack?:boolean;
+  private animationPreview?:{kind:string,time:number};
   private visualPanel?:HTMLElement;private captureRequested=false;private visualFrames:number[]=[];private lastVisualLabel=0;
   private readonly hudTrial=new URLSearchParams(location.search).get('test')==='hud'
   private readonly bossTrial=location.hash==='#bosses'||new URLSearchParams(location.search).get('test')==='bosses'
@@ -46,6 +51,8 @@ export class GameRuntime {
   private readonly setPass: ReturnType<typeof pixelPass>;
   private lastFrame: number | null = null;
   private readonly input: KeyboardInput;
+  private readonly menuNavigation=new ControllerNavigation();
+  private lastPrompt='';private promptClock=0;
   private readonly place = document.querySelector<HTMLElement>('#place');
   private readonly speed = document.querySelector<HTMLElement>('#speed');
   private readonly dash = document.querySelector<HTMLElement>('#dash-status');
@@ -98,7 +105,8 @@ export class GameRuntime {
     this.content.setCameraMode(this.prefs.values.camera);
     this.audio=realmAudio(this.content,()=>this.prefs.values);
     window.addEventListener('pointerdown',this.audio.interaction);window.addEventListener('keydown',this.audio.interaction);window.addEventListener('click',this.audio.interaction);
-    this.input = new KeyboardInput();
+    this.input = new KeyboardInput(window,()=>this.prefs.values.controls);
+    this.content.combat.autoAttack=this.labAutoAttack??this.prefs.values.controls.autoAttack;
     const resume=()=>{this.input.clear();this.clock.reset();this.lastFrame=null;this.focusGame()}
     this.levels=levelMenu(this.content.combat,()=>this.input.clear(),resume,this.chestAction,this.practice||this.explorationTrial||this.bossTrial||this.chests||this.lab||new URLSearchParams(location.search).has('test'))
     if(this.hudTrial||(!this.lab&&!this.bossTrial&&!this.practice&&!this.chests&&!this.explorationTrial&&!new URLSearchParams(location.search).has('test')))
@@ -132,6 +140,7 @@ export class GameRuntime {
     canvas.addEventListener('wheel',this.zoomCamera,{passive:false});
     window.addEventListener('pointerup',this.releaseAttack);
     window.addEventListener('pointercancel',this.releaseAttack);
+    window.addEventListener('blur',this.blurPointer);
 
     if (this.selector) {
       try { this.selector.value = modeFrom(localStorage.getItem(preferenceKey)); }
@@ -152,6 +161,7 @@ export class GameRuntime {
     const dt = this.lastFrame === null ? 0 : (now - this.lastFrame) / 1000;
     this.lastFrame = now;
     try {
+      this.pollControls(Math.min(.1,dt));
       this.audio.update(dt,!!this.campaign?.preview,!!this.campaign?.paused||this.content.combat.paused||!!this.workshop?.active||!!this.exploration?.active);
       if(this.campaign?.preview){
         this.content.render(1,Math.min(dt,.05),0,this.campaign.turn)
@@ -162,7 +172,8 @@ export class GameRuntime {
       if(this.campaign?.paused)return;
       if(this.workshop?.active||this.exploration?.active)return;
       if(this.content.combat.paused){this.levels.update();return;}
-      const { alpha } = this.clock.advance(dt, (step) => this.content.update(step, this.content.cameraInput(this.input.sample())));
+      this.content.combat.autoAttack=this.labAutoAttack??this.prefs.values.controls.autoAttack;
+      const { alpha } = this.clock.advance(dt, (step) => this.content.update(step, this.content.cameraInput(this.previewIntent(this.input.sample(),step))));
       this.content.render(alpha, dt);
       if(this.visualTrial)this.visualFrame(dt);
       this.campaign?.update()
@@ -194,26 +205,45 @@ export class GameRuntime {
     }
   };
 
+  private previewIntent(input:Intent,dt:number):Intent{
+    const p=this.animationPreview;if(!p)return input
+    const first=p.time===0;p.time+=dt
+    if(p.time>2.4&&!this.visualPanel?.querySelector<HTMLInputElement>('[data-guard]')?.checked){this.animationPreview=undefined;return input}
+    return {x:0,z:p.kind==='walk'||p.kind==='sprint'||p.kind==='slide'?1:0,sprint:p.kind==='sprint',jump:first&&p.kind==='jump',dash:first&&p.kind==='dodge',slide:p.kind==='slide',attack:p.kind==='attack',block:p.kind==='block',ability:first&&p.kind==='ability'}
+  }
   private createVisualPanel(){
     const panel=document.createElement('aside');panel.id='visual-workshop'
-    panel.innerHTML='<h2>Visual comparison</h2><label>Area <select data-fixture><option value="bank">South Bank</option><option value="hamlet">Blackwater Hamlet</option><option value="court">Verdant Court</option><option value="eastwatch">Eastwatch Ruins</option><option value="chapel">Chapel</option><option value="meadow">Stag Meadow</option><option value="encounter">Seven enemy lineup</option><option value="lodge">Lodge</option><option value="interior">Lodge interior</option><option value="river">River centre</option><option value="riverbank">Wading bank</option></select></label><label>Graphics <select data-graphics><option>Retro</option><option>Smooth</option><option>Realistic</option></select></label><label>Camera <select data-camera><option value="Normal">Tactical near</option><option value="Close">Third-person</option><option value="Tactical">Tactical wide</option></select></label><button data-reset>Reset framing</button><button data-horde>200-enemy stress test</button><button data-capture>Save screenshot</button><output data-metrics>Measuring…</output><small>WASD · C switch · right drag orbit · wheel zoom</small>'
+    panel.innerHTML='<h2>Visual comparison</h2><label>Area <select data-fixture><option value="bank">South Bank</option><option value="hamlet">Blackwater Hamlet</option><option value="court">Verdant Court</option><option value="eastwatch">Eastwatch Ruins</option><option value="chapel">Chapel</option><option value="meadow">Stag Meadow</option><option value="encounter">Seven enemy lineup</option><option value="lodge">Lodge</option><option value="interior">Lodge interior</option><option value="river">River centre</option><option value="riverbank">Wading bank</option></select></label><label>Graphics <select data-graphics><option>Retro</option><option>Smooth</option></select></label><label>Camera <select data-camera><option value="Normal">Tactical near</option><option value="Close">Third-person</option><option value="Tactical">Tactical wide</option></select></label><button data-reset>Reset framing</button><button data-horde>200-enemy stress test</button><details><summary>Enemy &amp; animation testing</summary><label>Enemy <select data-enemy>'+kinds.map(k=>'<option>'+k+'</option>').join('')+'</select></label><label>Number <input data-count type="number" min="1" max="200" value="1"></label><button data-spawn>Spawn selected</button><label>Animation <select data-animation><option value="idle">Idle</option><option value="walk">Walk</option><option value="sprint">Sprint</option><option value="jump">Jump and land</option><option value="dodge">Dodge</option><option value="slide">Slide</option><option value="attack">Sword combo</option><option value="block">Shield stance</option><option value="blockImpact">Shield impact</option><option value="ability">Shieldquake</option><option value="hit">Hit reaction</option><option value="defeat">Defeat</option></select></label><button data-preview>Play selected animation</button><label><input data-auto type="checkbox"> Auto sword</label><label><input data-guard type="checkbox"> Hold block preview</label><output data-pose></output></details><button data-capture>Save screenshot</button><output data-metrics>Measuring…</output><small>WASD · C switch · right drag orbit · wheel zoom</small>'
     this.visualPanel=panel;this.app?.append(panel);this.app?.classList.add('visual-trial')
     const box=panel.querySelector<HTMLSelectElement>('[data-fixture]')!,graphics=panel.querySelector<HTMLSelectElement>('[data-graphics]')!,camera=panel.querySelector<HTMLSelectElement>('[data-camera]')!
-    const reset=()=>{this.content.visualFixture(box.value);this.content.resetCameraOrbit();this.content.setCameraMode(camera.value as 'Normal'|'Close'|'Tactical');this.content.combat.invincible=true;this.visualFrames=[];this.focusGame()}
+    const reset=()=>{this.animationPreview=undefined;this.content.visualFixture(box.value);this.content.resetCameraOrbit();this.content.setCameraMode(camera.value as 'Normal'|'Close'|'Tactical');this.content.combat.invincible=true;this.visualFrames=[];this.focusGame()}
     box.onchange=reset;graphics.value=this.selector?.value??'Retro'
     // The normal graphics engine config is reused. No duplicate map or renderer.
     graphics.onchange=()=>{if(this.selector)this.selector.value=graphics.value;this.resize();this.visualFrames=[];this.focusGame()}
     camera.value='Normal';camera.onchange=()=>{this.content.setCameraMode(camera.value as 'Normal'|'Close'|'Tactical');this.visualFrames=[];this.focusGame()}
     panel.querySelector<HTMLButtonElement>('[data-reset]')!.onclick=reset
-    panel.querySelector<HTMLButtonElement>('[data-horde]')!.onclick=()=>{this.content.fullHorde();this.content.combat.invincible=true;this.visualFrames=[];this.focusGame()}
+    panel.querySelector<HTMLButtonElement>('[data-horde]')!.onclick=()=>{this.animationPreview=undefined;this.content.fullHorde();this.content.combat.invincible=true;this.visualFrames=[];this.focusGame()}
     panel.querySelector<HTMLButtonElement>('[data-capture]')!.onclick=()=>{this.captureRequested=true;this.focusGame()}
+
+    const enemy=panel.querySelector<HTMLSelectElement>('[data-enemy]')!,count=panel.querySelector<HTMLInputElement>('[data-count]')!,animation=panel.querySelector<HTMLSelectElement>('[data-animation]')!
+    panel.querySelector<HTMLButtonElement>('[data-spawn]')!.onclick=()=>{this.animationPreview=undefined;this.content.devEncounter(enemy.value as typeof kinds[number],Number(count.value)||1);this.focusGame()}
+    panel.querySelector<HTMLButtonElement>('[data-preview]')!.onclick=()=>{
+      this.content.visualFixture('meadow');this.content.combat.invincible=true
+      const kind=animation.value;this.animationPreview={kind,time:0}
+      if(kind==='hit'||kind==='defeat'||kind==='blockImpact')this.content.devReaction(kind==='blockImpact'?'block':kind)
+      this.focusGame()
+    }
+    const auto=panel.querySelector<HTMLInputElement>('[data-auto]')!,guard=panel.querySelector<HTMLInputElement>('[data-guard]')!
+    auto.checked=this.prefs.values.controls.autoAttack;auto.onchange=()=>{this.labAutoAttack=auto.checked;this.focusGame()}
+    guard.onchange=()=>{if(guard.checked){this.animationPreview={kind:'block',time:0};this.focusGame()}else this.animationPreview=undefined}
     reset()
   }
   private visualFrame(dt:number){
     if(dt>0&&dt<1){this.visualFrames.push(dt*1000);if(this.visualFrames.length>90)this.visualFrames.shift()}
     const now=performance.now();if(now-this.lastVisualLabel>500&&this.visualFrames.length){
       this.lastVisualLabel=now;const sorted=this.visualFrames.slice().sort((a,b)=>a-b),mid=sorted[Math.floor(sorted.length*.5)]!,p95=sorted[Math.floor(sorted.length*.95)]!
-      const output=this.visualPanel?.querySelector<HTMLOutputElement>('[data-metrics]');if(output)output.value=Math.round(1000/mid)+' fps median · '+p95.toFixed(1)+' ms p95 · '+this.content.swarmCount+' enemies'
+      const output=this.visualPanel?.querySelector<HTMLOutputElement>('[data-metrics]');if(output)output.value=Math.round(1000/mid)+' fps median · '+p95.toFixed(1)+' ms p95 · '+this.content.swarmCount+' enemies · terrain '+this.content.terrainStreaming.loaded+' loaded / '+this.content.terrainStreaming.pending+' queued'
+      const pose=this.visualPanel?.querySelector<HTMLOutputElement>('[data-pose]');if(pose)pose.value='Combo '+(this.content.combat.combo+1)+' · swing '+this.content.combat.swingProgress.toFixed(2)+' · guard '+Math.round(this.content.combat.blockBlend*100)+'%'
     }
     if(this.captureRequested){
       this.captureRequested=false;const canvas=this.engine.getRenderingCanvas();if(!canvas)return
@@ -228,18 +258,56 @@ export class GameRuntime {
   private readonly begin=()=>{this.input.clear();if(this.campaign){this.campaign.open();return}if(this.content.swarmActive&&!this.content.combat.defeated)this.content.toggleSwarm();else this.content.startRun(this.chests||this.practice);this.focusGame();};
   private readonly exploreMap=()=>{this.input.clear();this.content.update(1/60,{x:0,z:0,sprint:false,jump:false,dash:false,reset:true});this.focusGame();};
   private readonly activateShield=()=>{this.input.triggerAbility();this.focusGame();};
+  private pollControls(dt:number){
+    let pad:Gamepad|null=null
+    try{pad=Array.from(navigator.getGamepads?.()??[]).find(p=>p?.connected&&p.mapping==='standard')??null}catch{/* unsupported browser */}
+    this.input.poll(pad)
+    const modal=[...document.querySelectorAll<HTMLDialogElement>('dialog[open]')].at(-1)??null
+    this.menuNavigation.update(pad,dt,modal)
+    if(modal){this.app?.setAttribute('data-input-device',this.input.device);this.input.clear();return}
+    const action=(a:Action)=>this.input.consume(a)
+    if(action('pause')){if(this.content.cinematic.active)this.content.skipCinematic();else this.campaign?.pauseRun()}
+    if(this.content.cinematic.active||this.campaign?.paused||this.content.combat.paused||this.workshop?.active||this.exploration?.active)return
+    if(action('map'))this.campaign?.showMap()
+    if(action('camera'))this.switchCamera()
+    if(action('interact'))this.interact()
+    const cam=this.input.cameraMotion(dt);if(cam.x||cam.y)this.content.orbitCamera(cam.x,cam.y);if(cam.zoom)this.content.zoomCamera(cam.zoom)
+    const device=this.input.device,controls=this.prefs.values.controls
+    const signature=device+JSON.stringify(controls.keys)+JSON.stringify(controls.buttons)
+    this.promptClock+=dt;
+    if(this.lastPrompt!==signature||this.promptClock>.3){
+      this.promptClock=0;const changed=this.lastPrompt!==signature;
+      this.lastPrompt=signature;if(changed&&device==='controller')this.audio.interaction(new Event('gamepad'))
+      this.app?.setAttribute('data-input-device',device);
+      const labels:Record<string,string>={}
+      for(const a of ['attack','block','ability','interact','camera','map','pause','jump','dodge','sprint'] as const){
+        labels[a]=device==='controller'?buttonLabel(padButton(a as PadAction,controls)):keyLabel(keysFor(a,controls)[0]??'Unbound')
+      }
+      for(const el of document.querySelectorAll<HTMLElement>('[data-input-action]')){const a=el.dataset.inputAction!;if(labels[a])el.textContent=labels[a]!}
+      const status=document.querySelector('#input-device');if(status)status.textContent=device==='controller'?'Controller':'Keyboard / mouse'
+    }
+  }
+  private interact(){this.content.scanInteractions();if(this.content.exploration.nearby&&this.exploration)this.exploration.open();else this.chestAction()}
+  private switchCamera(){this.content.toggleView();this.prefs.set('camera',this.content.cameraMode);const label=document.querySelector('#camera-label');if(label)label.textContent=this.content.cameraMode}
   private readonly pressAttack=(event:PointerEvent)=>{
     if(this.campaign?.paused||this.content.cinematic.active)return
-    if(event.button===2||event.button===0&&event.altKey){
+    if(event.button===1||event.button===0&&event.altKey){
       event.preventDefault();this.orbitPointer=event.pointerId;this.orbitX=event.clientX;this.orbitY=event.clientY
       ;(event.currentTarget as HTMLCanvasElement)?.setPointerCapture(event.pointerId);return
     }
-    if(event.button===0){this.focusGame();this.input.setAttack(true);}
+    if(event.button===2){event.preventDefault();this.focusGame();this.input.setBlock(true)}
+    if(event.button===0){this.focusGame();this.input.setAttack(true)}
   };
-  private readonly rotateCamera=(event:PointerEvent)=>{if(this.orbitPointer!==event.pointerId||this.campaign?.paused)return;this.content.orbitCamera(event.clientX-this.orbitX,event.clientY-this.orbitY);this.orbitX=event.clientX;this.orbitY=event.clientY}
+  private readonly rotateCamera=(event:PointerEvent)=>{
+    if(this.campaign?.paused||this.content.cinematic.active)return
+    const sensitivity=this.prefs.values.controls.sensitivity
+    if(this.orbitPointer===event.pointerId){this.content.orbitCamera((event.clientX-this.orbitX)*sensitivity,(event.clientY-this.orbitY)*sensitivity);this.orbitX=event.clientX;this.orbitY=event.clientY}
+    else if(this.prefs.values.controls.freeLook&&event.pointerType==='mouse')this.content.orbitCamera(event.movementX*sensitivity,event.movementY*sensitivity)
+  }
   private readonly zoomCamera=(event:WheelEvent)=>{if(this.campaign?.paused||this.content.cinematic.active)return;event.preventDefault();this.content.zoomCamera(event.deltaY)}
   private readonly contextMenu=(event:MouseEvent)=>event.preventDefault()
-  private readonly releaseAttack=()=>{this.orbitPointer=null;this.input.setAttack(false)};
+  private readonly releaseAttack=(event:PointerEvent)=>{if(event.type==='pointercancel'||event.button===1||event.button===0)this.orbitPointer=null;if(event.type==='pointercancel'||event.button===0)this.input.setAttack(false);if(event.type==='pointercancel'||event.button===2)this.input.setBlock(false)};
+  private readonly blurPointer=()=>{this.orbitPointer=null;this.input.clear()};
   private healthTags(alpha:number){
     const cam=this.content.scene.activeCamera,canvas=this.engine.getRenderingCanvas()
     let count=0
@@ -306,28 +374,29 @@ export class GameRuntime {
     for(;n<this.numbers.length;n++)this.numbers[n]!.hidden=true;
   }
   private readonly view = (event: KeyboardEvent): void => {
+    if(event.repeat||event.ctrlKey||event.metaKey||event.altKey||event.target===this.selector)return
+    const target=event.target as HTMLElement|null
+    if(target?.isContentEditable||['INPUT','TEXTAREA','SELECT','BUTTON'].includes(target?.tagName??''))return
+    const action=this.input.actionFor(event.code)
     if(this.campaign?.paused)return
-    if(event.code==='Escape'&&this.content.cinematic.active){this.content.skipCinematic();this.input.clear();this.focusGame();return}
+    if(action==='pause'&&this.content.cinematic.active){event.preventDefault();this.content.skipCinematic();this.input.clear();this.focusGame();return}
     if(this.content.cinematic.active||this.content.combat.paused||this.workshop?.active||this.exploration?.active)return;
-    if(this.lab&&event.code!=='KeyC')return;
-    if(event.code==='KeyR' &&this.content.combat.defeated&&!event.repeat&&!event.ctrlKey&&!event.metaKey&&!event.altKey){if(this.campaign)this.begin();else this.exploreMap();return;}
-    if(event.target===this.selector)return;
-    if(this.campaign&&!event.repeat&&!event.ctrlKey&&!event.metaKey&&!event.altKey){
-      if(event.code==='Escape'){event.preventDefault();this.campaign.pauseRun();return}
-      if(event.code==='Tab'){event.preventDefault();this.campaign.showMap();return}
-    }
-    if(event.code==='KeyB'&&!event.repeat&&!event.ctrlKey&&!event.altKey&&!event.metaKey){
-      this.content.scanInteractions();if(this.content.exploration.nearby&&this.exploration)this.exploration.open();else this.chestAction();return
-    }
-    if(this.campaign&&event.code==='KeyR'&&!event.repeat&&!event.ctrlKey&&!event.metaKey&&!event.altKey){this.begin();return}
-    if(this.campaign&&['KeyG','KeyH','KeyJ'].includes(event.code)){
-      if(event.code==='KeyH'&&!event.repeat)this.begin()
+    // Consume keyboard shortcuts here for immediate camera/interaction response;
+    // controller actions use the identical methods in pollControls.
+    if(action==='camera'){event.preventDefault();this.input.consume(action);this.switchCamera();return}
+    if(this.lab)return
+    if(action==='pause'||action==='map'||action==='interact'){
+      event.preventDefault();this.input.consume(action)
+      if(action==='pause')this.campaign?.pauseRun();else if(action==='map')this.campaign?.showMap();else this.interact()
       return
     }
-    if(event.code==='KeyG' && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey)this.content.preview();
-    if(event.code==='KeyH' && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey) this.content.toggleSwarm();
-    if(event.code==='KeyJ' && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey) this.content.fullHorde();
-    if(event.code==='KeyC' && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey) {this.content.toggleView();this.prefs.set('camera',this.content.cameraMode);const label=document.querySelector('#camera-label');if(label)label.textContent=this.content.cameraMode;}
+    if(action==='reset'&&this.content.combat.defeated){this.input.consume(action);if(this.campaign)this.begin();else this.exploreMap();return}
+    if(this.campaign&&action==='reset'){this.input.consume(action);this.begin();return}
+    if(action)return
+    if(this.campaign&&['KeyG','KeyH','KeyJ'].includes(event.code)){if(event.code==='KeyH')this.begin();return}
+    if(event.code==='KeyG')this.content.preview()
+    if(event.code==='KeyH')this.content.toggleSwarm()
+    if(event.code==='KeyJ')this.content.fullHorde()
   };
 
   private readonly resize = (): void => {
@@ -402,6 +471,7 @@ export class GameRuntime {
     window.removeEventListener('pointerdown',this.audio.interaction);window.removeEventListener('keydown',this.audio.interaction);window.removeEventListener('click',this.audio.interaction);this.audio.dispose();
     window.removeEventListener('pointerup',this.releaseAttack);
     window.removeEventListener('pointercancel',this.releaseAttack);
+    window.removeEventListener('blur',this.blurPointer);
     this.numbers.forEach(n=>n.remove());this.tags.forEach(n=>n.remove());
     this.bosses?.dispose();this.workshop?.dispose();this.exploration?.dispose();this.levels.dispose();this.removeMenu?.();this.input.dispose();
     this.visualPanel?.remove();this.content.scene.dispose();

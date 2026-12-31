@@ -456,15 +456,16 @@ type PoseState={y:number,x:number,z:number}
 const stride={Hollowling:13,Barkbound:4,Thornstalker:7,Ruinboar:10,Blightwisp:5,Sporekeeper:5,Duskfang:12}
 export function limbPose(k:Kind,name:string,t:number,walk:number,wind:number,strike:number,result:PoseState){
   const beat=t*stride[k],body=name==='body',arm=name.startsWith('arm'),sign=name.endsWith('-1')?-1:1
-  const bob=k==='Blightwisp'?.103*Math.sin(beat*.75):.016*Math.sin(t*3)+.05*walk*Math.abs(Math.sin(beat))
+  const step=Math.sin(beat),strideWeight=walk*(1-.62*wind)*(1-.35*strike)
+  const bob=k==='Blightwisp'?.103*Math.sin(beat*.75):.016*Math.sin(t*3)+.045*strideWeight*Math.abs(step)
   result.y=bob-wind*(k==='Sporekeeper'?.12:.035)
-  result.x=body?0:Math.sin(beat)*sign*walk*(arm?-.49:.58)
-  result.z=0
+  result.x=body?-.11*wind+.23*strike:step*sign*strideWeight*(arm?-.49:.58)
+  result.z=body?.05*strideWeight*step:0
   if(!arm)return
   if(k==='Blightwisp')result.z=sign*(.35*Math.sin(beat)+wind-.72*strike)
   else if(k==='Barkbound')result.x+=-2.4*wind-.75*strike
   else if(k==='Duskfang')result.z=sign*(wind-.82*strike)
-  else if(k==='Thornstalker')result.x=0
+  else if(k==='Thornstalker')result.x=-.55*wind+.24*strike
   else if(k==='Sporekeeper')result.z=sign*(1.31*strike-.16*wind)
   else if(k==='Hollowling'&&sign>0)result.x+=-1.6*wind-.4*strike
 }

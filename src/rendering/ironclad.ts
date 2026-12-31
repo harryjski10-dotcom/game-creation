@@ -12,7 +12,7 @@ import { craftedSurface, atlasUV, surfaceLightBias, type Surface } from './surfa
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import type { Movement } from '../gameplay/movement';
 import type { Combat } from '../gameplay/combat';
-import { BLADE_HIT,BLADE_END } from '../gameplay/combat-data';
+import { BLADE_HIT,BLADE_END,IRONCLAD_COMBAT_PRESETS } from '../gameplay/combat-data';
 
 export function createIronclad(scene:Scene) {
   function joint(name:string,parent?:TransformNode,x=0,y=0,z=0){
@@ -55,7 +55,7 @@ export function createIronclad(scene:Scene) {
     mesh.parent=parent;chart(mesh,mat);mesh.position.set(x,y,z);return mesh;
   }
   function oval(parent:TransformNode,name:string,m:PBRMaterial,x:number,y:number,z:number,w:number,h:number,d:number){
-    const mesh=CreateSphere(name,{segments:8,diameterX:w,diameterY:h,diameterZ:d},scene);
+    const mesh=CreateSphere(name,{segments:12,diameterX:w,diameterY:h,diameterZ:d},scene);
     mesh.parent=parent;chart(mesh,m);mesh.position.set(x,y,z);return mesh;
   }
   const root=joint('ironclad'),hips=joint('hips',root,0,.91),body=joint('cuirass',hips);
@@ -65,8 +65,8 @@ export function createIronclad(scene:Scene) {
     const mesh=new Mesh(name,scene),data=new VertexData()
     const positions:number[]=[],uvs:number[]=[],indices:number[]=[],normals:number[]=[]
     rows.forEach(([y,w,z,bow=0],i)=>{
-      for(let j=0;j<=8;j++){
-        const x=j/4-1
+      const columns=12;for(let j=0;j<=columns;j++){
+        const x=j/(columns/2)-1
         positions.push(w*x,y,side*(z-bow*x*x))
         uvs.push(j/8,i/(rows.length-1))
         const n=i*9+j
@@ -234,16 +234,17 @@ export function createIronclad(scene:Scene) {
       return boot
     })
   }
-  let time=0,phase=0,gait=0,pace=0,run=0,dodge=0,air=0,land=0,ground=true;
+  let time=0,phase=0,gait=0,pace=0,run=0,dodge=0,air=0,land=0,ground=true,death=0,turnLean=0,priorFacing=0;
   return {root,
     trails(m:Movement,reduced:boolean){
       for(const w of wakes)w.update(!reduced&&!!w.anchor.isEnabled()&&m.grounded&&Math.hypot(m.velocity.x,m.velocity.z)>2&&!m.rolling)
     },
     update(m:Movement,dt:number,reset=false,combat?:Combat){
-      if(reset){time=phase=gait=pace=run=dodge=air=land=0;ground=true;}
+      if(reset){time=phase=gait=pace=run=dodge=air=land=death=turnLean=0;priorFacing=m.facing;ground=true;}
       const speed=Math.hypot(m.velocity.x,m.velocity.z);
       time+=dt;
       const blend=1-Math.exp(-15*dt);
+      const turn=Math.atan2(Math.sin(m.facing-priorFacing),Math.cos(m.facing-priorFacing));priorFacing=m.facing;turnLean+=(Math.max(-.22,Math.min(.22,turn*2.3))-turnLean)*blend;
       if(!ground && m.grounded)land=1;
       ground=m.grounded;
       land=Math.max(0,land-dt*5);
@@ -265,7 +266,7 @@ export function createIronclad(scene:Scene) {
       const breath=Math.sin(time*2.7);
       hips.position.y=.91-stride*(.078+.014*sprint)+.021*stride*Math.cos(gait*4*Math.PI)-.102*land-.12*dodge;
       body.rotation.x=.04+.10*run+.12*sprint+.52*dodge+.22*land+.015*breath;
-      body.rotation.y=.075*stride*Math.sin(gait*2*Math.PI);
+      body.rotation.y=.075*stride*Math.sin(gait*2*Math.PI);body.rotation.z=-turnLean*run;
       head.rotation.x=-body.rotation.x*.62;
       plume.rotation.x=-.13*run+.04*Math.sin(time*6);
       plume.rotation.y=.09*Math.sin(time*4)+.18*air+.045*Math.sin(gait*2*Math.PI)*stride;
@@ -324,13 +325,14 @@ export function createIronclad(scene:Scene) {
           // smooth return to locomotion. The arm never detaches from the pauldron.
           const smooth=(v:number)=>{const q=Math.max(0,Math.min(1,v));return q*q*(3-2*q)};
           const a=t<BLADE_HIT?smooth(t/BLADE_HIT):1;
-          const sweep=smooth((t-BLADE_HIT)/.135),recover=1-smooth((t-.31)/(BLADE_END-.31));
-          body.rotation.y+=side*(.45*a-.9*sweep)*recover;
-          sword.arm.rotation.x+=( -1.42*a+.38*sweep)*recover;
+          const sweep=smooth((t-(BLADE_HIT-.065))/.13),recover=1-smooth((t-.29)/(BLADE_END-.29));
+          const preset=IRONCLAD_COMBAT_PRESETS[combat.combo]??IRONCLAD_COMBAT_PRESETS[0];
+          body.rotation.y+=side*(preset.twist*a-2*preset.twist*sweep)*recover;
+          sword.arm.rotation.x+=( preset.windup*a+.55*sweep)*recover;
           sword.arm.rotation.z+=(.6*a-.96*sweep*side)*recover;
-          sword.arm.rotation.y=side*(.76*a-1.54*sweep)*recover;
+          sword.arm.rotation.y=side*(.76*a-preset.sweep*sweep)*recover;
           sword.elbow.rotation.x+=(-.35*a+.28*sweep)*recover;
-          const arc=[.22,-.39,.55,-.17,.04][cut]!
+          const arc=preset.arc*[1,.92,1.08,.95,1.03][cut]!
           sword.arm.rotation.x+=arc*(a-1.55*sweep)*recover
           sword.elbow.rotation.z=arc*Math.sin(Math.PI*sweep)*recover
           body.rotation.x+=Math.abs(arc)*.28*sweep*recover
@@ -341,7 +343,18 @@ export function createIronclad(scene:Scene) {
           shield.arm.rotation.x-=1.35*brace;shield.elbow.rotation.x-=.72*brace;
           body.rotation.x+=.25*brace;hips.position.y-=.10*brace;
         }
-        if(combat.defeated){body.rotation.x=.45;hips.position.y=.72;head.rotation.x=.35}
+        // Layer defensive arms over the locomotion legs; shield does not snap to
+        // idle between steps. Impact recoil decays on the same simulation clock.
+        const guard=combat.blockBlend,impact=Math.sin(Math.PI*Math.min(1,combat.blockImpact/.23))
+        shield.arm.rotation.x-=1.06*guard+.46*impact;
+        shield.arm.rotation.y=-.34*guard;shield.arm.rotation.z-=.22*guard
+        shield.elbow.rotation.x-=.95*guard+.35*impact
+        sword.arm.rotation.x-=.22*guard;body.rotation.x+=.12*guard+.15*impact
+        hips.position.y-=.075*guard;body.rotation.y+=.12*guard
+        const recoil=Math.sin(Math.PI*Math.min(1,combat.hurtPose/.28))
+        body.rotation.x-=.24*recoil;head.rotation.x+=.22*recoil
+        death+=(Number(combat.defeated)-death)*(1-Math.exp(-5*dt))
+        body.rotation.x+=death*.92;body.rotation.z+=death*.36;hips.position.y-=death*.46;head.rotation.x+=death*.40
       }
     }
   };

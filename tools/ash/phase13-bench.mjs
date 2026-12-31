@@ -15,7 +15,7 @@ function inspect(){
 }
 try{
  game.devWave(1)
- const modes=process.argv.includes('--baseline')?['Classic','Retro','Smooth']:['Retro','Smooth','Realistic']
+ const modes=process.argv.includes('--baseline')?['Classic','Retro','Smooth']:['Retro','Smooth']
  for(const value of modes){
   game.setVisualMode(modeFrom(value),false)
   for(const camera of ['Normal','Close','Tactical']){

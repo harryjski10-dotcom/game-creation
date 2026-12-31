@@ -17,7 +17,7 @@ export function levelMenu(c:Combat,clear:()=>void,resume:()=>void,open:()=>void,
  const runLevel=document.querySelector('#run-level')!,upgradeCaption=document.querySelector('#upgrade-caption')!
  const build=document.createElement('details'),prompt=document.createElement('button')
  build.id='ability-build';build.open=true;prompt.id='chest-prompt';prompt.type='button';prompt.onclick=open
- prompt.innerHTML=icon('chest')+'<kbd>B</kbd> Open chest · Free'
+ prompt.innerHTML=icon('chest')+'<kbd data-input-action="interact">E</kbd> Open chest · Free'
  prompt.hidden=build.hidden=true
  document.querySelector('#app')!.append(build,prompt)
  const toast=document.createElement('output')
@@ -79,14 +79,14 @@ export function levelMenu(c:Combat,clear:()=>void,resume:()=>void,open:()=>void,
  return {dispose(){if(timer!==undefined)clearTimeout(timer);toast.remove();dialog.remove();prompt.remove();build.remove()},update(){
   prompt.hidden=c.magic.nearby<0||c.paused||c.defeated
   prompt.disabled=c.magic.available===0
-  if(prompt.dataset.full!==String(prompt.disabled)){prompt.dataset.full=String(prompt.disabled);prompt.innerHTML=icon('chest')+(prompt.disabled?'All abilities collected':'<kbd>B</kbd> Open chest · Free')}
+  if(prompt.dataset.full!==String(prompt.disabled)){prompt.dataset.full=String(prompt.disabled);prompt.innerHTML=icon('chest')+(prompt.disabled?'All abilities collected':'<kbd data-input-action="interact">E</kbd> Open chest · Free')}
   const key=[...c.magic.owned,...c.magic.forged,c.swordDamage,c.shieldDamage,run.ranks.power,run.ranks.haste,run.ranks.shield].join(',')
   if(count!==c.magic.owned.size||key!==signature){
    signature=key
    discovered?.remember([...c.magic.owned].filter(id=>!c.magic.borrowed.has(id)))
    count=c.magic.owned.size;build.hidden=practice&&!document.querySelector('#app.campaign-ui')&&!count&&!c.magic.forged.size
    build.innerHTML='<summary>Abilities · '+(count+2)+(c.magic.forged.size?' · Runes '+c.magic.forged.size:'')+'</summary>'+
-    '<p class="ability-row">'+icon('power')+'<span>Bastion Blade <small>Auto / F · Rank '+(run.ranks.power+1)+'</small></span><b>'+c.swordDamage+' dmg</b></p>'+
+    '<p class="ability-row">'+icon('power')+'<span>Bastion Blade <small>Manual / Auto option · Rank '+(run.ranks.power+1)+'</small></span><b>'+c.swordDamage+' dmg</b></p>'+
     '<p class="ability-row">'+icon('shield')+'<span>Shieldquake <small>Q · '+c.shieldDamage+' dmg</small></span><b id="ability-shield-status">Ready</b></p>'
    for(const id of c.magic.owned){
     const [name,tier,,desc]=catalogue[id],row=document.createElement('p')

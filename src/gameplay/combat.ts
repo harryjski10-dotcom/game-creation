@@ -44,6 +44,7 @@ export class Combat {
   if(this.run.choose(index)==='life')this.hp+=30}
  hp=MAX_HP; kills=0; dealt=0; elapsed=0
  cooldown=0; guard=0; hurt=0; shieldPose=0
+ autoAttack=true;blocking=false;blockBlend=0;blockImpact=0;hurtPose=0;combo=0;private attackBuffer=0
  swingTime=-1; swingYaw=0; swingDirection=1; swingCharged=false
  readonly projectiles:Projectile[]=[]
  readonly hazards:Hazard[]=[]
@@ -51,7 +52,7 @@ export class Combat {
  get defeated(){return this.hp<=0}
  get swinging(){return this.swingTime>=0}
  get swingProgress(){return this.swinging?Math.min(1,this.swingTime/BLADE_END):0}
- reset(){this.path='none';this.style='balanced';this.baseHP=MAX_HP;this.invincible=false;this.damageMultiplier=1;this.magic.reset();this.run.reset();this.healing=0;this.hp=MAX_HP;this.kills=this.dealt=this.elapsed=this.cooldown=this.guard=this.hurt=this.shieldPose=0;this.swingTime=-1;this.swingYaw=0;this.swingDirection=1;this.swingCharged=false;this.clearThreats()}
+ reset(){this.path='none';this.style='balanced';this.baseHP=MAX_HP;this.invincible=false;this.damageMultiplier=1;this.magic.reset();this.run.reset();this.healing=0;this.hp=MAX_HP;this.kills=this.dealt=this.elapsed=this.cooldown=this.guard=this.hurt=this.shieldPose=0;this.swingTime=-1;this.swingYaw=0;this.swingDirection=1;this.swingCharged=false;this.blocking=false;this.blockBlend=this.blockImpact=this.hurtPose=this.combo=this.attackBuffer=0;this.clearThreats()}
  clearThreats(){this.projectiles.length=this.hazards.length=this.effects.length=0}
  private effect(kind:EffectKind,p:Point,radius:number,total:number,yaw=0,amount=0){
   if(this.effects.length>=MAX_EFFECTS){
@@ -80,10 +81,10 @@ export class Combat {
   const p=m.position,dx=source.x-p.x,dz=source.z-p.z,d=Math.hypot(dx,dz)||1
   const facing=this.swinging?this.swingYaw:m.facing
   const blocked=frontal&&dot(dx,dz,facing)/d>.45
-  if(blocked){amount=Math.max(1,Math.ceil(amount*(this.path==='fortress'?.3:.55)));this.guard=Math.min(3,this.guard+1)}
+  if(blocked){this.blockImpact=.23;amount=Math.max(1,Math.ceil(amount*(this.path==='fortress'?.3:.55)));this.guard=Math.min(3,this.guard+1)}
   if(this.magic.absorb()){this.effect('shield',p,1.5,.36);this.hurt=.3;return}
   if(this.magic.owned.has('universal.iron'))amount=Math.max(1,Math.round(amount*.8))
-  this.hp=Math.max(0,this.hp-amount);this.hurt=window
+  this.hp=Math.max(0,this.hp-amount);this.hurt=window;if(!blocked)this.hurtPose=.28
   if(push)m.applyKnockback(-dx/d*push,-dz/d*push)
   this.effect(blocked?'block':'hurt',{x:p.x,y:p.y+1.5,z:p.z},.8,.55,0,amount)
  }
@@ -139,6 +140,9 @@ export class Combat {
   this.hurt=Math.max(0,this.hurt-dt);this.cooldown=Math.max(0,this.cooldown-dt);this.shieldPose=Math.max(0,this.shieldPose-dt)
   const tr=m.traversal
   const smashing=tr?.plunge||tr?.blast
+  this.blocking=!!input.block&&!this.swinging&&!smashing&&m.dashRemaining<=0&&this.shieldPose<=0
+  this.blockBlend+=(Number(this.blocking)-this.blockBlend)*(1-Math.exp(-19*dt));this.blockImpact=Math.max(0,this.blockImpact-dt);this.hurtPose=Math.max(0,this.hurtPose-dt)
+  this.attackBuffer=input.attack?.16:Math.max(0,this.attackBuffer-dt)
   if(smashing)this.swingTime=-1
   if(tr?.blast){
    const p={...m.position,y:m.position.y+.12}
@@ -152,10 +156,10 @@ export class Combat {
    const was=this.swingTime;this.swingTime+=dt*(1+.12*this.run.ranks.haste+(this.magic.owned.has('universal.fury')?.25:0))
    if(was<BLADE_HIT&&this.swingTime>=BLADE_HIT)this.slash(m,s)
    if(this.swingTime>=BLADE_END)this.swingTime=-1
-  }else if(!smashing&&this.shieldPose<=0&&m.dashRemaining<=0){
+  }else if(!smashing&&!this.blocking&&this.shieldPose<=0&&m.dashRemaining<=0){
    const target=s&&this.closest(s,m)
-   if(target||input.attack){
-    this.swingTime=0;this.swingDirection*=-1
+   if(target&&this.autoAttack||this.attackBuffer>0){
+    this.attackBuffer=0;this.combo=(this.combo+1)%3;this.swingTime=0;this.swingDirection*=-1
     this.swingYaw=target?Math.atan2(target.motion.x-m.position.x,target.motion.z-m.position.z):m.facing
     this.swingCharged=this.guard>=3
    }

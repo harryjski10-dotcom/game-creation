@@ -1,7 +1,7 @@
 /** Navigation for isolated, existing simulation workshops. No campaign save is opened here. */
 export function devLab(app:HTMLElement){
  const routes=[
- ['Graphics comparison','Inspect the same Eldergrove locations in all three lighting and material modes. Switch cameras, capture screenshots and stress-test a full horde.','visual'],
+ ['Graphics comparison','Inspect the same Eldergrove locations in both lighting and material modes. Switch cameras, inspect single enemies and hordes, preview combat and movement animations, and capture screenshots.','visual'],
  ['Live HUD sandbox','Test the redesigned HUD on any wave or instantly start either boss, with optional invincibility.','hud'],
  ['Boss workshop','Spawn Sentinel or Beast, choose phases, inspect attacks, adjust health and AI.','bosses'],
  ['Ability workshop','Equip implemented abilities and test automatic effects.','abilities'],

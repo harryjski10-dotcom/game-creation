@@ -85,5 +85,5 @@ export function river(scene:Scene){
     mat.setColor3('haze',scene.fogColor);
     mat.setVector2('fogRange',fogRange.set(scene.fogStart,scene.fogEnd));
   });
-  return {configure(mode:Mode,reduce:boolean){reduced=reduce;mat.setFloat('retro',mode==='Retro'?1:0);mat.setFloat('detail',mode==='Realistic'?1:0)}}
+  return {configure(mode:Mode,reduce:boolean){reduced=reduce;mat.setFloat('retro',mode==='Retro'?1:0);mat.setFloat('detail',mode==='Smooth'?.65:0)}}
 }

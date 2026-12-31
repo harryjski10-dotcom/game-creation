@@ -3,7 +3,7 @@ import { COURSE, COURSE_RADIUS, SPAWN } from './course.ts';
 import type { Box } from './course.ts';
 
 export type Position = { x: number; y: number; z: number };
-export type Intent = { x: number; z: number; sprint: boolean; jump: boolean; dash: boolean; reset?: boolean; ability?: boolean; attack?: boolean; roll?: boolean; slide?: boolean; heldJump?: boolean };
+export type Intent = { x: number; z: number; sprint: boolean; jump: boolean; dash: boolean; reset?: boolean; ability?: boolean; attack?: boolean; block?: boolean; roll?: boolean; slide?: boolean; heldJump?: boolean };
 export type MovementProfile = {
   speed: number; sprintSpeed: number; acceleration: number; braking: number;
   airControl: number; jumpSpeed: number; dashSpeed: number; dashDuration: number; dashCooldown: number;

@@ -10,7 +10,7 @@ import type {Mode} from './graphics'
 
 export function atmosphereBudget(mode:Mode,crowd:number,reduced:boolean){
  const dense=crowd>=80
- return {motes:reduced?0:dense?8:mode==='Retro'?12:mode==='Realistic'?30:22,glows:dense?4:7,shafts:reduced||dense?0:mode==='Realistic'?3:mode==='Smooth'?2:1}
+ return {motes:reduced?0:dense?8:mode==='Retro'?12:22,glows:dense?4:7,shafts:reduced||dense?0:mode==='Smooth'?2:1}
 }
 const capacity=60
 // Small, depth-tested world-space additive quads. No fullscreen volumetric or
@@ -111,7 +111,7 @@ export function createAtmosphere(scene:Scene,world:ReturnType<typeof grove>){
     billboard(.042+hash(cx,cz,4)*.040,dust,.40*(1-d/15));made++
    }
    if(!reduced&&crowd<80&&Math.abs(z-channel(x))<20){
-    for(let i=0;i<(mode==='Realistic'?3:mode==='Smooth'?2:1);i++){
+    for(let i=0;i<(mode==='Smooth'?2:1);i++){
      const u=x+(i-1)*9+Math.sin(time*.19+i)*3,w=channel(u)+Math.sin(time*.15+i)*2
      pos.set(u,Math.max(-.05,world.floor(u,w)+.55),w)
      const a=right.scale(4.2),b=up.scale(.67)

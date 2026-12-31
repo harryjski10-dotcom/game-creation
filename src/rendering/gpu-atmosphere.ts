@@ -12,7 +12,7 @@ import type {Mode} from './graphics'
 export function gpuParticleBudget(mode:Mode,crowd:number,reduced:boolean,cinematic=false){
  if(reduced)return {pollen:0,embers:0,spray:0}
  const dense=crowd>=80
- const base=mode==='Retro'?30:mode==='Smooth'?48:72
+ const base=mode==='Retro'?30:48
  return {pollen:dense?Math.floor(base*.38):cinematic?Math.floor(base*1.25):base,embers:dense?10:cinematic?42:18,spray:dense?18:36}
 }
 export function gpuParticlesSupported(caps:{supportTransformFeedbacks:boolean,supportComputeShaders:boolean}){

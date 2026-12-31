@@ -52,7 +52,7 @@ export function surfacePixels(){
    const warp=(u+y)%5===0,weft=(u-y+32)%7===0
    shade=(warp?.56:weft?.72:.91)+.08*p;relief=warp?.28:weft?.40:.62;rough=.91
   }else if(t===3){
-   shade=.72+.20*p+.07*n;relief=.42+.22*p;rough=.77
+   const crease=Math.sin(u*.44+Math.sin(y*.38)*1.35),pore=n<.075;shade=.77+.13*p+.065*crease+(pore?-.12:.03*n);relief=.48+.12*crease+.10*p-(pore?.12:0);rough=.78+.09*p
   }else if(t===4){
    const fissure=(u+Math.floor(y/4)*3+Math.round(2*Math.sin(y*.3)))%17===0&&y%13<11
    const ledge=(y+Math.round(2*Math.sin(u*.31)))%11===0&&u%13>2
@@ -109,12 +109,15 @@ export function detailedSurfacePixels(scale=4){
   // Native detail has a second wavelength between the coarse motifs: no
   // nearest-upscaled checkerboard on clothing, leather or stone in Smooth.
   const micro=grain2*(tile===1?.036:tile===4?.042:tile===2?.028:.019)
-  const nx=(uv(base.normal,0)/127.5-1)+grain*(tile===1?.14:.07)
+  // Long, irregular wear marks and woven crossing threads at native detail scale.
+  const scratch=(tile===0||tile===7)?Math.max(0,Math.sin(v*6.2+u*.12+Math.sin(u*.3))-.975)*18*Math.max(0,Math.sin(u*.8+v*.11)):0
+  const stitch=tile===2?.023*Math.sin(u*8.4)*Math.sin(v*8.4+Math.sin(u*.9)):0
+  const nx=(uv(base.normal,0)/127.5-1)+grain*(tile===1?.14:.07)-scratch*.09
   const ny=(uv(base.normal,1)/127.5-1)+Math.cos(v*6.1+u*.13)*.05
   const nz=Math.max(.1,uv(base.normal,2)/127.5-1),len=Math.hypot(nx,ny,nz)
   for(let c=0;c<3;c++){
-   output.albedo[k+c]=byte(uv(base.albedo,c)/255+fine*grain+micro)
-   output.orm[k+c]=byte(uv(base.orm,c)/255+(c===1?grain*.035:0))
+   output.albedo[k+c]=byte(uv(base.albedo,c)/255+fine*grain+micro+stitch-scratch*.034)
+   output.orm[k+c]=byte(uv(base.orm,c)/255+(c===1?grain*.035+scratch*.07:0))
   }
   output.normal[k]=byte(.5+.5*nx/len);output.normal[k+1]=byte(.5+.5*ny/len);output.normal[k+2]=byte(.5+.5*nz/len)
   output.albedo[k+3]=output.orm[k+3]=output.normal[k+3]=255
@@ -146,7 +149,7 @@ function applySurface(m:PBRMaterial,detail:boolean,mode:Mode,scene:Scene){
  // it in Retro too. Low-cost/crowd material may intentionally opt out.
  m.bumpTexture=detail&&scene.getEngine().getCaps().standardDerivatives?t.normal:null
  const bias=lightBias.get(m)
- m.directIntensity=(mode==='Realistic'?1.40:1.36)*(bias?.direct??1);m.environmentIntensity=(mode==='Realistic'?.96:.89)*(bias?.environment??1);m.specularIntensity=(mode==='Realistic'?.86:.69)*(bias?.specular??1)
+ m.directIntensity=(mode==='Smooth'?1.40:1.36)*(bias?.direct??1);m.environmentIntensity=(mode==='Smooth'?.96:.89)*(bias?.environment??1);m.specularIntensity=(mode==='Smooth'?.78:.69)*(bias?.specular??1)
 }
 export function configureSurfaces(scene:Scene,mode:Mode){
  const r=registry(scene);r.mode=mode
