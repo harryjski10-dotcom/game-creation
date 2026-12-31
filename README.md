@@ -16,7 +16,7 @@ npm run preview -- --host 0.0.0.0
 
 Production static files are in `dist/` (relative asset URLs); a functioning WebGL browser is required for gameplay, not for Developer Lab navigation. Add `?test=dev` for the navigation-only isolated developer hub, `?test=visual` for graphics comparison and 200-enemy test, `?test=bosses` for encounters, and `?test=movement` for movement. Never use workshop rewards in campaign saves.
 
-Current bindings: WASD/arrow keys movement, Shift sprint, Space jump, E dash, V roll, X slide/drift, F/left click sword, Q Shieldquake, B interact, C camera switch, RMB/Alt-LMB drag in Close for orbit and scroll zoom. Phase 14.5 proposes revised remappable/controller bindings; these are not yet implemented.
+Current bindings: WASD/arrows movement, Z/right Shift sprint, left Shift dodge, Space jump, V roll, X slide, F/left click sword, T/right mouse block, Q ability, E/B interact, C instant camera switch, scroll/+/- zoom, U/O/I/K keyboard orbit, Tab map, Esc pause. Shared remappable inputs and standard Gamepad mapping, sensitivity and dead-zone settings; manual blade default with optional auto sword. Retro and Smooth are the only graphics modes. Physical controller and trackpad acceptance remains pending.
 
 ## Source and handover
 - `src/core`, `src/gameplay`: bounded clock, deterministic simulation, progression and data.
@@ -26,4 +26,4 @@ Current bindings: WASD/arrow keys movement, Shift sprint, Space jump, E dash, V 
 - [Current handover](HANDOVER.md), [Mind Bank](AI_MEMORY/INDEX.md), [Phase 14](AI_MEMORY/Phase-14.md), [toolkit](docs/TOOLKIT.md). Read only relevant notes.
 - [Master specification](ASHWROUGHT-Master-Specification.md) and earlier [architecture](ASHWROUGHT-Codex-001-Architecture.md) contain historical design, not current control or deployment instructions.
 
-Work on the review branch; verify, commit and stop for owner approval. No unsolicited deployment, merge, extra frameworks, provider installations or future realm development.
+Work on the review branch; implement and verify Phase 14 continuously with persistent checkpoints. Owner-private v12 is deployed; hardware acceptance remains open. No unsolicited deployment, merge, extra frameworks, provider installations or future realm development.

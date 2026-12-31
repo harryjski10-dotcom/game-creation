@@ -7,6 +7,7 @@ import {CreateBox} from '@babylonjs/core/Meshes/Builders/boxBuilder'
 import {CreatePolyhedron} from '@babylonjs/core/Meshes/Builders/polyhedronBuilder'
 import {registerSilhouette} from './outlines'
 import type {Mesh} from '@babylonjs/core/Meshes/mesh'
+import {Vector3} from '@babylonjs/core/Maths/math.vector'
 import {sentinel} from './sentinel'
 import {beast} from './beast'
 import type {Boss} from '../gameplay/boss'
@@ -30,13 +31,37 @@ export function bossView(scene:Scene,shadow?:ShadowGenerator){
  const waves=Array.from({length:3},(_,i)=>{const q=CreateTorus('impact wave '+i,{diameter:2,thickness:.045,tessellation:32},scene);q.material=ripple;return q})
  const dustMat=new StandardMaterial('woodland impact fragments',scene);dustMat.diffuseColor=Color3.FromHexString('#a68755');dustMat.emissiveColor=new Color3(.12,.08,.045)
  const debris=Array.from({length:24},(_,i)=>{const q=CreatePolyhedron('impact fragment '+i,{type:1,size:.22+(i%4)*.07},scene);q.material=dustMat;return q})
+ // Blend the first fraction of ordinary move transitions, keeping authored
+ // impact poses, root motion, cinematic transformations and telegraphs exact.
+ const transitions=Object.fromEntries(Object.entries(models).map(([kind,model])=>[kind,{
+  joints:model.root.getChildTransformNodes().map(node=>({node,position:Vector3.Zero(),rotation:Vector3.Zero()})),
+  owner:undefined as Boss|undefined,move:'',time:0,blendStart:-1
+ }])) as Record<keyof typeof models,{joints:{node:ReturnType<typeof models.sentinel.root.getChildTransformNodes>[number],position:Vector3,rotation:Vector3}[],owner:Boss|undefined,move:string,time:number,blendStart:number}>
+ const exact=new Set(['emerge','transform','defeat'])
+ function poseBoss(boss:Boss,reduced:boolean){
+  const model=models[boss.kind],state=transitions[boss.kind]
+  if(state.owner!==boss||boss.time<state.time||reduced){state.blendStart=-1;state.owner=boss;state.move=boss.move}
+  else if(state.move!==boss.move){
+   state.blendStart=exact.has(boss.move)||exact.has(state.move)?-1:boss.time
+   if(state.blendStart>=0)for(const j of state.joints){j.position.copyFrom(j.node.position);j.rotation.copyFrom(j.node.rotation)}
+   state.move=boss.move
+  }
+  state.time=boss.time;model.pose(boss.move,boss.progress,boss.phase,boss.time,boss.walking)
+  if(state.blendStart<0)return
+  const t=Math.min(1,(boss.time-state.blendStart)/.095),w=t*t*(3-2*t)
+  if(t>=1||boss.progress>=.35&&boss.move!=='idle'){state.blendStart=-1;return}
+  for(const j of state.joints){
+   Vector3.LerpToRef(j.position,j.node.position,w,j.node.position)
+   for(const axis of ['x','y','z'] as const){const d=j.node.rotation[axis]-j.rotation[axis];j.node.rotation[axis]=j.rotation[axis]+Math.atan2(Math.sin(d),Math.cos(d))*w}
+  }
+ }
  const all=[disk,ring,lane,...vines,contact,...waves,...debris,...roots,...wisps];for(const mesh of all){mesh.setEnabled(false);mesh.isPickable=false}
  for(const model of Object.values(models)){for(const mesh of model.root.getChildMeshes()){shadow?.addShadowCaster(mesh);if(!mesh.name.includes('ember')&&!mesh.material?.name?.includes('light'))registerSilhouette(scene,mesh as Mesh,'boss')}model.root.setEnabled(false)}
  return (boss:Boss|undefined,offset:number,player:{x:number,y:number,z:number},reduced=false)=>{
   for(const [kind,model] of Object.entries(models))model.root.setEnabled(boss?.kind===kind)
   for(const mesh of all)mesh.setEnabled(false)
   if(!boss)return
-  const model=models[boss.kind],p=boss.p;model.root.position.set(p.x+offset,p.y,p.z);model.root.rotation.y=boss.yaw;model.pose(boss.move,boss.progress,boss.phase,boss.time,boss.walking)
+  const model=models[boss.kind],p=boss.p;model.root.position.set(p.x+offset,p.y,p.z);model.root.rotation.y=boss.yaw;poseBoss(boss,reduced)
   contact.setEnabled(true);contact.position.set(p.x+offset,p.y+.028,p.z);contact.scaling.set(boss.kind==='beast'?3.6:2.15,1,boss.kind==='beast'?3.0:1.8)
   if(!reduced&&boss.kind==='sentinel'&&boss.move==='emerge'){
    debris.forEach((q,i)=>{

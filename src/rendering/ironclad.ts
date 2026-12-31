@@ -241,7 +241,7 @@ export function createIronclad(scene:Scene) {
     },
     update(m:Movement,dt:number,reset=false,combat?:Combat){
       if(reset){time=phase=gait=pace=run=dodge=air=land=death=turnLean=0;priorFacing=m.facing;ground=true;}
-      const speed=Math.hypot(m.velocity.x,m.velocity.z);
+      const speed=combat?.defeated?0:Math.hypot(m.velocity.x,m.velocity.z);
       time+=dt;
       const blend=1-Math.exp(-15*dt);
       const turn=Math.atan2(Math.sin(m.facing-priorFacing),Math.cos(m.facing-priorFacing));priorFacing=m.facing;turnLean+=(Math.max(-.22,Math.min(.22,turn*2.3))-turnLean)*blend;

@@ -177,3 +177,6 @@ Isolated repeat (after full regression/build/offline export completed): Retro No
 
 
 **Phase 14 handover (30 December 2026):** Owner explicitly authorised Phase 14 despite remaining Phase 13 verification. The prior approval gate is superseded only for progression to Phase 14, not a claim of verified graphics/audio/performance. Track remaining live graphics, audio and hardware QA under [Phase 14](Phase-14.md), with one owner-approved checkpoint at a time. No new assets or licences in navigation checkpoint 14.1A; existing provenance applies.
+
+### Phase 14 continuation asset register
+No new external media incorporated. Original material atlas now has coherent organic pores/creases, fine steel/brass wear and cloth thread relief. Original Ironclad round fittings and curved plates received denser tessellation. Sources remain the repository procedural generators, original geometry and original texture maps. [Actual material comparison](references/phase14-material-comparison.jpg), [joint evidence](references/phase14-pose-evidence.json) and [Phase 14 verification](Phase-14.md). The seven original review GLBs remain unchanged; Blender transfer is an offline compatibility test, no shipped asset. See [character workflow](../docs/CHARACTER-WORKFLOW.md#phase-14-local-import-and-animation-transfer) for external candidate licences and tool limitations.

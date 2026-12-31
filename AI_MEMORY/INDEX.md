@@ -1,8 +1,8 @@
 # AI Mind Bank
 Status: active | tags: index, navigation
-Start with the short [handover](../HANDOVER.md) and the active [Phase 14](Phase-14.md) checkpoint only. Read additional notes or history only when directly relevant; never load the whole bank or repeat repository research by default. Wiki names correspond to Markdown filenames.
+Start with the short [handover](../HANDOVER.md) and the active [Phase 14](Phase-14.md) checkpoint only. Read additional notes or history only when directly relevant; never load the whole bank or repeat repository research by default. Wiki names correspond to Markdown filenames. Current release: private v12; available functional checks passed, live hardware/visual acceptance pending.
 - [[Roadmap]] [Roadmap](Roadmap.md)
-- [[Phase-14]] [Phase 14 checkpoints, performance evidence and provisional controls](Phase-14.md)
+- [[Phase-14]] [Phase 14 implemented systems, final controls, performance evidence and remaining hardware acceptance](Phase-14.md)
 
 ## Supporting specifications — on demand only
 - [[Stage-11]] [Eldergrove campaign and checkpoints](Stage-11.md)

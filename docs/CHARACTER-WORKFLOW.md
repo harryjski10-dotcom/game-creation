@@ -34,3 +34,16 @@ If necessary set ASH_CHROMIUM to the trusted existing browser executable. Run in
 The committed assets are review GLBs only. All seven loaded with joints, colours and the test clip in headless Chromium/Babylon. Combined GLB size decreased from 769,796 bytes to 408,972 bytes (46.9%). No new game runtime dependencies, no asset service fees. Do not move authoring files into the app bundle or replace the instanced crowd renderer without a measured performance comparison. Use existing toolkit browser and simulation tests.
 
 ![Seven optimized rigged models](stage5-rig-lineup.jpg)
+
+## Phase 14 local import and animation transfer
+The game runtime deliberately uses procedural transform-node rigs and shared crowd batches; it has no runtime glTF loader. The seven original review GLBs are complete local test files, not replacements for approved gameplay models. Blender 4.3.2 can import GLB/glTF, FBX and OBJ and export GLB. Use only trusted, authorised local inputs and never bypass device restrictions.
+
+```sh
+blender -b --factory-startup --disable-autoexec -t 2 --python-exit-code 1 --python tools/character/import-assets.py -- audit tools/character/assets/*.glb
+# Fresh output path outside shipped assets:
+blender -b --factory-startup --disable-autoexec -t 2 --python-exit-code 1 --python tools/character/import-assets.py -- retarget tools/character/assets/Barkbound.glb tools/character/assets/Hollowling.glb /tmp/ash-transfer.glb
+```
+
+Use `convert INPUT OUTPUT.glb` for authorised format conversion; `retarget SOURCE TARGET OUTPUT.glb MAP.json` supplies explicit target-to-source bone names for a compatible skeletal clip. Audit source and output, verify hierarchy, pose in context, feet, material and deformation before approval. Root motion is not transferred because gameplay owns movement. Same-family original clip transfer passed all five joint names and 33 frames, reimported one clip on the weighted target. No external asset was downloaded; no automated humanoid or quadruped retarget is claimed.
+
+Source/licence review: [Adobe Mixamo FAQ](https://helpx.adobe.com/creative-cloud/faq/mixamo-faq.html) documents royalty-free project use of Mixamo assets and bipedal humanoid rigging only; login, per-asset compatibility and redistribution terms must be reviewed before selecting clips. [Poly Haven](https://polyhaven.com/) publishes CC0 PBR textures and models, potentially useful for stone, bark and metal; downsample/atlas after comparing art style and performance. [Blender glTF manual](https://docs.blender.org/manual/en/latest/addons/scene_gltf2.html) documents animation import/export. These are researched candidates, not incorporated assets. All live models and textures remain project-original; authored glTFs remain review-only. Preserve current identity and current rig paths until real visual validation.

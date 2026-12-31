@@ -349,7 +349,7 @@ export class GameRuntime {
     }
     if(this.kills)this.kills.textContent=String(c.kills);
     if(this.survival)this.survival.textContent=time;
-    if(this.guard)this.guard.textContent=c.guard===3?'Charged':c.guard+' / 3';
+    if(this.guard)this.guard.textContent=(c.blocking?'Blocking · ':'')+(c.guard===3?'Charged':c.guard+' / 3');
     if(this.shield){this.shield.disabled=c.cooldown>0||c.defeated;}
     if(this.shieldState)this.shieldState.textContent=c.cooldown>0?c.cooldown.toFixed(1)+'s':'Ready';
     if(this.startRun){this.startRun.textContent=this.campaign?(this.content.round?'Save & leave':'Main menu'):this.content.swarmActive?'End survival':'Start survival';}
