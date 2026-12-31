@@ -283,6 +283,15 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
   let lastResult:RunResult|undefined
   function checkpoint(force=false){
     if(!round)return
+    if(round.endless){
+      if(combat.defeated){
+        lastResult=runResult(combat,exploration,round,'defeat')
+        saves.profile.completedChests+=lastResult.chests
+        saves.write(combat.run.mastery,saves.profile.active,false,lastResult,combat.character)
+        round=undefined
+      }
+      return
+    }
     const done=gates.stage==='complete'
     if(!sandbox)for(const id of frostIds)if(combat.magic.owned.has(id)&&!combat.magic.borrowed.has(id)&&!saves.profile.frostAbilities.includes(id))saves.profile.frostAbilities.push(id)
     const marker=[round.phase,round.ticks-(round.phase==='rest'?round.ticks%900:0),round.defeated,combat.run.mastery,combat.run.coins,combat.run.choices.join(),combat.magic.owned.size,combat.magic.opened.size,combat.magic.offers.join(),combat.magic.forged.size,exploration.used.size,exploration.secretsFound.size,combat.path].join('|')
@@ -295,7 +304,7 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
   function populate(){
     if(!round)return
     swarm=new Swarm(world.floor,world.colliders,inland,randomStream(314159+round.ticks))
-    swarm.wave=round.wave
+    swarm.endless=round.endless;swarm.wave=round.wave
     swarmView??=createSwarmView(scene)
     spawnWait=0
     if(!round.breakTicks)swarm.seedNear(movement.position,Math.min(3,round.remaining,round.activeCap),6,12)
@@ -304,15 +313,15 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
     relocate(valley,-72)
     valley.position={x:48,y:world.floor(48,-72),z:-72}
     valley.previous={...valley.position};snap()
-    startBoss('sentinel',campaignBossHP.sentinel)
+    startBoss('sentinel',Math.round(campaignBossHP.sentinel*(round?.endless?1+round.completed/18:1)))
   }
-  function campaign(resume:boolean,style:Combat['style']='balanced',showIntro=false,character:CharacterId=combat.character){
+  function campaign(resume:boolean,style:Combat['style']='balanced',showIntro=false,character:CharacterId=combat.character,endless=false){
     const saved=resume?saves.profile.active:null
     if(resume&&!saved)return
     const id=saved?.character??(saved?'Ironclad':character)
     if(!playable(id)||!sandbox&&!saves.unlocked(id))return
     effects.cancelReveal();selectCharacter(id);resetRun();combat.run.mastery=saves.masteryFor(id);lastResult=undefined;gates.reset();relocate(valley,SPAWN.z)
-    round=new Round()
+    round=new Round();round.endless=endless&&!resume
     combat.run.interval=campaignBlessingInterval
     combat.style=style
     if(saved){
@@ -611,7 +620,7 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
         if(!swarm||swarm.wave!==round.wave)populate()
         spawnWait-=dt
         const need=Math.min(round.remaining,round.activeCap)-(swarm?.actors.length??0)
-        if(swarm&&need>0&&spawnWait<=0){swarm.seedNear(pos,Math.min(need,3),7,13);spawnWait=.85}
+        if(swarm&&need>0&&spawnWait<=0){swarm.seedNear(pos,Math.min(need,3),7,13);spawnWait=round.endless?.52:.85}
       }
       if(gates.stage!=='sealed'&&swarm)clearSwarm();
       if((round||bossTrial)&&boss&&!boss.finished){
@@ -626,7 +635,11 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
         const i=targetSet.actors.indexOf(b.actor);if(i>=0)targetSet.actors.splice(i,1)
         if(b.finished){
           if(round?.win()){
-            if(b.kind==='sentinel'&&!sandbox)saves.profile.minibossWon=true
+            if(round.endless){
+              combat.magic.draft();combat.hp=Math.min(combat.maxHP,combat.hp+40)
+              combat.run.ranks.power++
+            }
+            if(!round.endless&&b.kind==='sentinel'&&!sandbox)saves.profile.minibossWon=true
             combat.run.earnCoins(b.kind==='beast'?50:25)
             combat.run.drop('Barkbound',movement.position.x,movement.position.y,movement.position.z)
             combat.run.collect(movement.position,()=>true)
@@ -647,7 +660,8 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
         const before=round.phase,completed=round.completed
         round.step(fighting?combat.kills-killsBefore:0)
         if(round.completed>completed){
-          combat.hp=Math.min(combat.maxHP,combat.hp+10)
+          if(round.endless&&round.completed%4===0&&round.fighting)combat.magic.draft()
+          combat.hp=Math.min(combat.maxHP,combat.hp+(round.endless?4:10))
           combat.projectiles.length=combat.hazards.length=0
         }
         if(before!==round.phase){

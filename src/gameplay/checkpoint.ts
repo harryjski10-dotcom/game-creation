@@ -18,7 +18,7 @@ export function snapshot(c:Combat,e:Exploration,r:Round,p:{x:number,z:number},cr
   used:[...e.used],secrets:[...e.secretsFound]}
 }
 type Save=ReturnType<typeof snapshot>
-type Profile={version:number,mastery:number,cleared:boolean,active:Save|null,lastResult?:RunResult|null,formMastery:Partial<Record<CharacterId,number>>,completedChests:number,travelMetres:number,minibossWon:boolean,enemyDefeats:number,jumps:number,shrines:number,forgedRecipes:string[],frostAbilities:string[],fastClear:boolean}
+type Profile={bestSurvival?:number,version:number,mastery:number,cleared:boolean,active:Save|null,lastResult?:RunResult|null,formMastery:Partial<Record<CharacterId,number>>,completedChests:number,travelMetres:number,minibossWon:boolean,enemyDefeats:number,jumps:number,shrines:number,forgedRecipes:string[],frostAbilities:string[],fastClear:boolean}
 const count=(n:number)=>Number.isSafeInteger(n)&&n>=0
 const coord=(n:number)=>Number.isFinite(n)&&Math.abs(n)<=300
 function valid(s:Save){
@@ -75,6 +75,7 @@ export function journal(storage:()=>Pick<Storage,'getItem'|'setItem'>){
  return {profile,masteryFor(id:CharacterId){return id==='Ironclad'?profile.mastery:profile.formMastery[id]??0},unlocked(id:CharacterId){return characterUnlocked(id,profile)},get failed(){return failed},
   write(mastery:number,active:Save|null,clear=false,result?:RunResult,character:CharacterId=active?.character??result?.character??'Ironclad'){
    if(character==='Ironclad')profile.mastery=Math.max(profile.mastery,mastery);else if(playable(character))profile.formMastery[character]=Math.max(profile.formMastery[character]??0,mastery)
+   if(result?.endless)profile.bestSurvival=Math.max(profile.bestSurvival??0,result.elapsed)
    if(result&&profile.active&&active===null)profile.completedChests+=result.chests;profile.active=structuredClone(active);profile.cleared ||= clear;if(result){profile.lastResult=structuredClone(result);if(result.outcome==='clear'&&result.elapsed<=600)profile.fastClear=true}
    try{storage().setItem(key,JSON.stringify(profile));failed=false}catch{failed=true}
   }}

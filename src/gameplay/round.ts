@@ -3,16 +3,17 @@ export type Phase='first'|'sentinel'|'rest'|'second'|'gate'|'beast'|'exit'
 export const waveQuota=(wave:number)=>Math.min(20,3+wave)
 export const WAVE_BREAK=240
 export class Round {
+ endless=false
  phase:Phase='first'
  ticks=0 // Retain legacy checkpoint milestones.
  defeated=0
  breakTicks=0
- get wave(){return Math.min(40,Math.floor(this.ticks/900)+1)}
+ get wave(){return this.endless?Math.floor(this.ticks/900)+1:Math.min(40,Math.floor(this.ticks/900)+1)}
  get fighting(){return this.phase==='first'||this.phase==='second'}
  get total(){return waveQuota(this.wave)}
  get remaining(){return Math.max(0,this.total-this.defeated)}
- get completed(){return this.phase==='first'||this.phase==='second'?this.wave-1:this.phase==='sentinel'||this.phase==='rest'?20:40}
- get activeCap(){return Math.min(this.total, this.wave<=3?3:Math.min(12,4+Math.floor(this.wave/3)))}
+ get completed(){if(this.endless)return Math.floor(this.ticks/900);return this.phase==='first'||this.phase==='second'?this.wave-1:this.phase==='sentinel'||this.phase==='rest'?20:40}
+ get activeCap(){if(this.endless)return Math.min(22,4+Math.floor(this.wave*.8));return Math.min(this.total, this.wave<=3?3:Math.min(12,4+Math.floor(this.wave/3)))}
  step(kills=0){
   if(this.phase==='rest'){
    if(++this.ticks>=18720){this.phase='second';this.ticks=18000;this.breakTicks=0}
@@ -24,12 +25,16 @@ export class Round {
   if(this.remaining)return
   this.defeated=0
   this.ticks=this.wave*900
+  if(this.endless){
+   if(this.wave%8===1)this.phase='sentinel'
+   return
+  }
   if(this.ticks===18000)this.phase='sentinel'
   else if(this.ticks===36000)this.phase='gate'
   else this.breakTicks=WAVE_BREAK
  }
  win(){
-  if(this.phase==='sentinel')this.phase='rest'
+  if(this.phase==='sentinel')this.phase=this.endless?'second':'rest'
   else if(this.phase==='beast')this.phase='exit'
   else return false
   return true

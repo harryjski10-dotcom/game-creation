@@ -19,6 +19,7 @@ const noBoxes:Box[]=[]
 const clamp=(v:number,a:number,b:number)=>Math.max(a,Math.min(b,v))
 /** One shared grid and local steering for the entire crowd. */
 export class Swarm {
+ endless=false
  wave=0
  readonly actors:Actor[]=[]
  readonly attacks:AttackEvent[]=[]
@@ -167,7 +168,10 @@ export class Swarm {
   const radius=radii[kind]
   if(this.actors.length>=Math.min(SWARM_LIMIT,this.max)||!this.free(x,z,radius))return false
   if(this.actors.some(a=>Math.hypot(a.motion.x-x,a.motion.z-z)<a.radius+radius+.2))return false
-  const id=this.serial++,hp=this.wave&&kind==='Hollowling'?50:ENEMY_STATS[kind].hp;this.actors.push({freeze:0,slow:0,root:0,fall:0,hp,maxHp:hp,flash:0,buff:0,knockX:0,knockZ:0,ramHit:false,id,motion:new EnemyMotion(kind,x,z,id%2?1:-1),previous:{x,z},previousYaw:0,radius,y:this.floor(x,z),blocked:false})
+  const id=this.serial++,base=this.wave&&kind==='Hollowling'?50:ENEMY_STATS[kind].hp
+  const elite=this.endless&&this.wave>=4&&id%6===0
+  const hp=this.endless?Math.ceil(base*(1+.075*this.wave)*(elite?2:1)):base
+  this.actors.push({freeze:0,slow:0,root:0,fall:0,hp,maxHp:hp,flash:0,buff:elite?10:0,knockX:0,knockZ:0,ramHit:false,id,motion:new EnemyMotion(kind,x,z,id%2?1:-1),previous:{x,z},previousYaw:0,radius,y:this.floor(x,z),blocked:false})
   return true
  }
  /** Spawn into the connected land near the player; return actual accepted count. */
@@ -232,7 +236,7 @@ export class Swarm {
    a.freeze=Math.max(0,a.freeze-dt);a.root=Math.max(0,a.root-dt);a.slow=Math.max(0,a.slow-dt)
    const cap=this.wave?Math.min(ATTACK_SLOTS,1+Math.floor(this.wave/3)):ATTACK_SLOTS
    const routed=route!==target
-   const pace=this.wave&&this.wave<=3?.78:1
+   const pace=this.endless?Math.min(1.45,.8+.023*this.wave):this.wave&&this.wave<=3?.78:1
    const action=a.freeze>0?undefined:m.tick(dt*pace*(a.slow>0?.45:1),target.x,target.z,a.blocked&&m.phase==='attack',route,clear&&(!routed)&&(!combat||slots<cap))
    if(combat){
     if(phase==='approach'&&m.phase==='prepare'){slots++;a.ramHit=false}

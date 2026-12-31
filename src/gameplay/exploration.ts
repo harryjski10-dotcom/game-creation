@@ -9,6 +9,7 @@ export const forgePrice=12
 export const shrineNames=['Shrine of the Blade','Shrine of the Heart','Shrine of the Wind','Shrine of Gathering'] as const
 export const shrineRanks=['power','life','speed','reach'] as const
 export const merchantStock={
+ scroll:{name:'Sealed scroll',price:14,description:'Choose one of three new abilities.'},
  remedy:{name:'Herbal draught',price:6,description:'Restore 50 HP.'},
  steel:{name:'Honed edge',price:10,description:'Gain one Warborn rank (+15% base attack damage).'},
  vitality:{name:'Heartstone',price:10,description:'Gain 30 maximum and current HP.'}
@@ -70,7 +71,9 @@ export class Exploration{
    // The synchronous validation above ensures spendCoins cannot fail.
    c.run.spendCoins(option.price)
   }else if(s.kind==='merchant'){
+   if(id==='scroll'&&!c.magic.available)return false
    if(!c.run.spendCoins(option.price))return false
+   if(id==='scroll')c.magic.draft()
    this.used.add(s.id+':'+id)
    if(id==='remedy')c.hp=Math.min(c.maxHP,c.hp+50)
    if(id==='steel')c.run.ranks.power++

@@ -41,11 +41,12 @@ export function campaignMenu(game:Game,resume:()=>void,clear:()=>void,prefs:Pref
  const pages=['Home','Characters','Codex','Records','Settings']
  // Existing original ability sigils identify planned classes, not finished portraits.
  const plannedSigils=['universal.fireball','universal.root','speed','universal.iron','universal.guardian','power','universal.chain','universal.regrowth','shield','universal.swift','universal.bolt'] as const
+ let endless=false
  function play(continuing:boolean){
   if(continuing&&!saves.profile.active)return
   if(!continuing&&!saves.unlocked(selected)&&!sandbox)return
   menu.close()
-  game.campaign(continuing,selected==='Ironclad'?allowedKit(kit,c.run.masteryLevel):'balanced',!sandbox,selected)
+  game.campaign(continuing,selected==='Ironclad'?allowedKit(kit,c.run.masteryLevel):'balanced',!sandbox,selected,endless&&!continuing)
   resume()
  }
  const stat=(name:string,value:string|number)=>'<div class="menu-stat"><span>'+name+'</span><strong>'+value+'</strong></div>'
@@ -81,13 +82,13 @@ export function campaignMenu(game:Game,resume:()=>void,clear:()=>void,prefs:Pref
    return '<button type="button" class="roster-card'+(active?' selected':'')+(!unlocked?' unavailable':'')+'" aria-pressed="'+active+'" data-form="'+name+'"'+(!unlocked?' disabled':'')+'><span class="portrait '+(i===0?'ironclad-portrait':'locked-portrait')+'">'+(i?icon(plannedSigils[i-1]!):'')+(!unlocked?'<i class="roster-lock" aria-hidden="true"></i>':'')+'</span><span class="roster-name">'+name+'</span><small>'+description+'</small></button>'
   }).join('')
   const kitCards=selected!=='Ironclad'?'<div class="kit-option active"><strong>'+spec.weapon+'</strong><small>'+spec.guard+' · '+spec.ability+'</small></div>':startingKits.map(k=>'<button type="button" class="kit-option'+(kit===k.id?' active':'')+'" data-kit="'+k.id+'" aria-pressed="'+(kit===k.id)+'"'+(level<k.mastery?' disabled':'')+'><strong>'+k.name+'</strong><small>'+(level<k.mastery?'Character Lv. '+k.mastery:k.description)+'</small></button>').join('')
-  const actions='<div class="preview-actions">'+button('Begin run','begin','menu-primary')+button('Continue','continue','menu-secondary',!save)+'</div>'
+  const actions='<div class="preview-actions">'+button(endless?'Begin Endless':'Begin run','begin','menu-primary')+button('Continue','continue','menu-secondary',!save)+'</div>'
   const confirm=confirmReplace?'<div class="replace-confirm" role="alert"><h3>Replace saved run?</h3><p>Your current run will be lost. Character progress is kept.</p><div>'+button('Replace run','replace','menu-primary')+button('Cancel','cancel','menu-secondary')+'</div></div>':''
   const content:Record<string,string>={
-   Home:'<div class="home-panel"><p class="realm-label">Realm I</p><h2>Eldergrove</h2><div class="home-actions">'+button('Continue','continue',save?'menu-primary':'menu-secondary',!save)+button('New run','play',save?'menu-secondary':'menu-primary')+button('Characters','Characters','menu-secondary')+'</div><div class="save-strip"><span>Checkpoint</span><strong>'+checkpoint+'</strong></div></div>',
+   Home:'<div class="home-panel"><p class="realm-label">Realm I</p><h2>Eldergrove</h2><div class="home-actions">'+button('Continue','continue',save?'menu-primary':'menu-secondary',!save)+button('Campaign','play',save?'menu-secondary':'menu-primary')+button('Endless Survival','survival','menu-secondary')+'</div><div class="save-strip"><span>Checkpoint</span><strong>'+checkpoint+'</strong></div></div>',
    Characters:'<div class="menu-panel roster-panel"><div class="panel-heading"><h2>Select character</h2><span>'+characterRoster.filter(id=>playable(id)&&(sandbox||saves.unlocked(id))).length+' / '+characterRoster.length+' available</span></div><div class="roster-grid">'+roster+'</div><div class="panel-heading kit-heading"><h3>Starting kit</h3></div><div class="kit-grid">'+kitCards+'</div></div>',
    Codex:'<div class="menu-panel data-panel"><div class="panel-heading"><h2>Codex</h2><div class="subtabs">'+button('Abilities','abilities',codexTab==='Abilities'?'active':'')+button('Runes','runes',codexTab==='Runes'?'active':'')+'</div></div><div class="codex-grid">'+(codexTab==='Abilities'?Object.entries(catalogue).map(([id,[name,tier,,desc]])=>'<article class="codex-card" style="--rarity:'+colours[tier]+'">'+icon(id as keyof typeof catalogue)+'<div><h3>'+name+'</h3><small>'+tiers[tier]+' · '+(abilityBook.entries.has(id as keyof typeof catalogue)?'Discovered':'Undiscovered')+'</small><p>'+desc+'</p></div></article>').join(''):Object.entries(recipes).map(([id,r])=>'<article class="codex-card">'+icon(r.requires[0]!)+'<div><h3>'+r.name+'</h3><p>'+(codex.entries.has(id as RuneId)?r.description:'Undiscovered · Forge at an anvil')+'</p></div></article>').join(''))+'</div></div>',
-   Records:'<div class="menu-panel data-panel"><div class="panel-heading"><h2>Records</h2></div><div class="record-sheet"><h3>Character</h3>'+stat(selected+' level',level)+stat('Lifetime XP',c.run.mastery)+stat('Fragments',Number(profile.cleared))+'<h3>Achievements</h3>'+stat('First fragment',profile.cleared?'Earned':'Clear Eldergrove')+stat('Runesmith',codex.entries.size+' / '+Object.keys(recipes).length)+stat('Fortress',level>=10?'Unlocked':'Lv. 10')+stat('Warlord',level>=20?'Unlocked':'Lv. 20')+'<h3>Current run</h3>'+(save?stat('Wave',checkpointWave(save.ticks,save.phase))+stat('Run level',save.run.level)+stat('Enemies defeated',save.combat.kills)+stat('Coins',save.run.coins)+stat('Time',Math.floor(save.combat.elapsed/60)+'m '+Math.floor(save.combat.elapsed%60)+'s'):'<p>No saved run</p>')+(profile.lastResult?'<h3>Last run</h3>'+stat('Outcome',profile.lastResult.outcome==='clear'?'Realm cleared':'Defeat')+stat('Waves cleared',profile.lastResult.waves+' / 40')+stat('Time',formatTime(profile.lastResult.elapsed))+stat('Run level',profile.lastResult.level)+stat('Run XP',profile.lastResult.xp):'')+'</div></div>',
+   Records:'<div class="menu-panel data-panel"><div class="panel-heading"><h2>Records</h2></div><div class="record-sheet"><h3>Character</h3>'+stat('Endless best',formatTime(saves.profile.bestSurvival??0))+stat(selected+' level',level)+stat('Lifetime XP',c.run.mastery)+stat('Fragments',Number(profile.cleared))+'<h3>Achievements</h3>'+stat('First fragment',profile.cleared?'Earned':'Clear Eldergrove')+stat('Runesmith',codex.entries.size+' / '+Object.keys(recipes).length)+stat('Fortress',level>=10?'Unlocked':'Lv. 10')+stat('Warlord',level>=20?'Unlocked':'Lv. 20')+'<h3>Current run</h3>'+(save?stat('Wave',checkpointWave(save.ticks,save.phase))+stat('Run level',save.run.level)+stat('Enemies defeated',save.combat.kills)+stat('Coins',save.run.coins)+stat('Time',Math.floor(save.combat.elapsed/60)+'m '+Math.floor(save.combat.elapsed%60)+'s'):'<p>No saved run</p>')+(profile.lastResult?'<h3>Last run</h3>'+stat('Outcome',profile.lastResult.outcome==='clear'?'Realm cleared':'Defeat')+stat('Waves cleared',profile.lastResult.waves+' / 40')+stat('Time',formatTime(profile.lastResult.elapsed))+stat('Run level',profile.lastResult.level)+stat('Run XP',profile.lastResult.xp):'')+'</div></div>',
    Settings:'<div class="menu-panel data-panel"><div class="panel-heading"><h2>Settings</h2></div>'+settingsMarkup(graphics,window.matchMedia('(prefers-reduced-motion: reduce)').matches)+'</div>'
   }
   const preview=section==='Characters'?'<div class="character-preview-controls"><div class="rotate-controls">'+button('◀','rotate-left','turn-button')+'<span>Rotate</span>'+button('▶','rotate-right','turn-button')+'</div><div class="character-info"><h2>'+selected+'</h2>'+progressMarkup+'<div class="equipment-line"><span>'+icon('power')+' '+spec.weapon+'</span><span>'+icon('shield')+' '+spec.ability+'</span><span>'+icon('life')+' '+health+' HP</span><span>'+spec.range+' m range</span></div>'+(selected==='Windstrider'?'<small>Gale Step · Dodge / Whirlwind Guard · Block / Tempest Sweep · Block + attack</small>':selected!=='Ironclad'?'<small>Playable development prototype · approved model pending</small>':'')+actions+confirm+'</div></div>':
@@ -102,10 +103,11 @@ export function campaignMenu(game:Game,resume:()=>void,clear:()=>void,prefs:Pref
   menu.querySelectorAll<HTMLButtonElement>('[data-kit]').forEach(b=>b.onclick=()=>{kit=allowedKit(b.dataset.kit!,level);page();menu.querySelector<HTMLButtonElement>('[data-kit="'+kit+'"]')?.focus()})
   menu.querySelectorAll<HTMLButtonElement>('[data-action]').forEach(b=>b.onclick=()=>{
    const action=b.dataset.action!
+   if(action==='survival'||action==='play'){endless=action==='survival';page('Characters');return}
    if(action==='continue'){play(true);return}
    if(action==='rotate-left'||action==='rotate-right'){turn+=(action==='rotate-left'?-1:1)*Math.PI/4;return}
    if(action==='ironclad')return
-   if(action==='begin'){if(save){confirmReplace=true;page();menu.querySelector<HTMLButtonElement>('[data-action="cancel"]')?.focus()}else play(false);return}
+   if(action==='begin'){if(save&&!endless){confirmReplace=true;page();menu.querySelector<HTMLButtonElement>('[data-action="cancel"]')?.focus()}else play(false);return}
    if(action==='replace'){confirmReplace=false;play(false);return}
    if(action==='cancel'){confirmReplace=false;page();return}
    if(action==='abilities'||action==='runes'){codexTab=action==='abilities'?'Abilities':'Runes';page('Codex');return}
@@ -221,6 +223,11 @@ export function campaignMenu(game:Game,resume:()=>void,clear:()=>void,prefs:Pref
   if(game.result&&!game.cinematic.active){cinema.hidden=true;app.classList.remove('cinematic-active');showResults();return}
   const r=game.round,b=game.boss
   const objective=waveHud(r,game.gates.stage==='complete')
+  if(r?.endless){
+   objective.title='Endless · '+formatTime(Math.floor(c.elapsed))
+   objective.detail=r.fighting?'Wave '+r.wave+' · '+r.remaining+' remaining':'Ashen Echo · Sentinel'
+   objective.extra='Best '+formatTime(saves.profile.bestSurvival??0)+' · Boss every 8 waves'
+  }
   const cinematic=game.cinematic.active
   app.classList.toggle('cinematic-active',cinematic)
   const shot=game.cinematic.sample;cinema.hidden=!shot;

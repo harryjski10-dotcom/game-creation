@@ -1,6 +1,6 @@
 // Hand-drawn sprites. 1 is the deepest shadow, 5 the specular highlight.
 // Repeated rows are encoded into one horizontal SVG run for each colour.
-import type {Relic} from '../gameplay/relics'
+import {catalogue,type Relic} from '../gameplay/relics'
 import type {Upgrade} from '../gameplay/progression'
 const palettes={
  flame:['722139','bb3431','f06228','ffb632','fff4ac'],
@@ -51,6 +51,10 @@ const art={
 } satisfies Record<string,Art>
 const sprites=new Map<string,string>()
 export function icon(id:Relic|Upgrade|'chest'|'coin'|'level'){
+ if(id.startsWith('universal.U')){
+  const i=Number(id.slice(11))
+  return '<svg class="sigil" aria-hidden="true" viewBox="0 0 32 32"><path fill="none" stroke="currentColor" stroke-width="2" d="M16 1L30 10V22L16 31L2 22V10Z"/><text x="16" y="22" font-size="17" text-anchor="middle" fill="currentColor">'+(i===241?'☽':catalogue[id as Relic][2])+'</text></svg>'
+ }
  const key=id.replace('universal.','') as keyof typeof art
  let result=sprites.get(key)
  if(!result){

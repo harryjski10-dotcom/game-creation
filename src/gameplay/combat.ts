@@ -59,7 +59,10 @@ export class Combat {
    const before=this.maxHP;this.magic.choose(index);this.hp+=this.maxHP-before
    return
   }
-  if(this.run.choose(index)==='life')this.hp+=30}
+  const reward=this.run.choose(index)
+  if(reward==='life')this.hp+=30
+  if(reward&&this.run.interval===3)this.magic.draft()
+ }
  hp=MAX_HP; kills=0; dealt=0; elapsed=0
  cooldown=0; guard=0; hurt=0; shieldPose=0
  autoAttack=true;blocking=false;blockBlend=0;blockImpact=0;hurtPose=0;combo=0;private attackBuffer=0
@@ -255,7 +258,10 @@ export class Combat {
   }
   this.advancePlayerProjectiles(dt,s)
   if(!s)return
-  this.magic.step(dt,this.elapsed,m.position,s,(a,amount)=>this.hit(a,amount,0,m.position))
+  const bonus={hp:this.hp,maxHP:this.maxHP,cooldown:this.cooldown,coins:0,moving:Math.hypot(m.position.x-m.previous.x,m.position.z-m.previous.z)>.005,level:this.run.level}
+  this.magic.step(dt,this.elapsed,m.position,s,(a,amount)=>this.hit(a,amount,0,m.position),bonus)
+  this.hp=Math.min(this.maxHP,bonus.hp);this.cooldown=bonus.cooldown
+  if(bonus.coins)this.run.earnCoins(bonus.coins)
   const player={...m.position,y:m.position.y+.72}
   for(const {actor:a,action} of s.attacks){
    if(a.hp<=0||a.freeze>0||a.motion.phase==='recover'&&action!=='twin')continue

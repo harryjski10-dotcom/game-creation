@@ -10,6 +10,7 @@ type Field=Point&{id:Relic,r:number,life:number,tick:number,trailDamage?:number,
 const distance=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.z-b.z)
 const point=(a:Actor)=>({x:a.motion.x,y:a.y+.75,z:a.motion.z})
 const colours={fire:'#ff702b',ice:'#78eaff',sun:'#ffca46',spirit:'#78ffc4',arc:'#adbbff',well:'#c47aff'}
+import {cast,details,type Benefits} from './resonance'
 export class Magic extends Treasure{
  sparks:Spark[]=[]
  shots:Missile[]=[]
@@ -56,7 +57,7 @@ export class Magic extends Treasure{
  private mark(p:Point,shape:Shape,colour:string,r:number,life=.2,end?:Point){
   if(this.sparks.length<64)this.sparks.push({...p,shape,colour,r,life,end})
  }
- step(dt:number,time:number,feet:Point,s:Swarm,hit:Strike){
+ step(dt:number,time:number,feet:Point,s:Swarm,hit:Strike,benefits:Benefits={hp:1,maxHP:1,coins:0,moving:false,cooldown:0,level:1}){
   if(!this.owned.size)return
   this.barrier=Math.max(0,this.barrier-dt)
   for(let i=this.sparks.length-1;i>=0;i--)if((this.sparks[i]!.life-=dt)<=0)this.sparks.splice(i,1)
@@ -85,6 +86,10 @@ export class Magic extends Treasure{
   if(this.owned.has('universal.oath')&&!this.barrier)this.mark(p,'ring',colours.arc,.91,dt)
   for(const id of this.owned){
    const wait=(this.timers.get(id)??0)-dt
+   if(Object.hasOwn(details,id)){
+    this.timers.set(id,wait>0?wait:cast(id as keyof typeof details,time,p,s,hit,benefits,this.owned,this.forged.size,spark=>{if(this.sparks.length<48)this.sparks.push(spark)}))
+    continue
+   }
    const blade=id==='universal.blade',orb=id==='universal.orb',spirit=id==='universal.guardian'
    const origin=blade?orbit(3.3*time,1.95):orb?orbit(-2*time,3.15):spirit?{...p,x:p.x-1.2,y:p.y+.6}:p
    if(blade||orb||spirit)this.mark(origin,blade?'blade':orb?'bolt':'spirit',blade?'#eeeeff':orb?colours.sun:colours.spirit,orb?.34:.24,dt)

@@ -1,6 +1,7 @@
 export const tiers=['Common','Uncommon','Rare','Epic','Legendary','Mythic'] as const
 export const colours=['#e4dbba','#87e6ac','#80caff','#dba1ff','#ffd173','#ff9595'] as const
 const weights=[36,24,14,7,3,1]
+import {details} from './resonance.ts'
 export const catalogue={
  'universal.fireball':['Fireball',0,'☄','Launch a fiery bolt that bursts on impact.'],
  'universal.swift':['Swift Step',0,'➤','Run and sprint 15% faster.'],
@@ -24,7 +25,8 @@ export const catalogue={
  'universal.rime':['Rime Path',1,'❆','Leave patches of slowing ice behind you as you move.'],
  'universal.halo':['Ice Halo',1,'◯','A rotating ring chills nearby enemies.'],
  'universal.bell':['Glacial Bell',2,'♢','Freeze minor enemies in a pulse every six seconds.'],
- 'universal.echo':['Arcane Echo',5,'✧','Every fourth eligible spell casts twice.']
+ 'universal.echo':['Arcane Echo',5,'✧','Every fourth eligible spell casts twice.'],
+ ...details
 } as const
 export type Relic=keyof typeof catalogue
 export const frostIds:readonly Relic[]=['universal.bolt','universal.storm','universal.rime','universal.halo','universal.bell']
@@ -39,6 +41,10 @@ export class Treasure{
  reset(){this.borrowed.clear();this.owned.clear();this.opened.clear();this.offers=[];this.nearby=-1}
  open(random=Math.random){
   if(this.nearby<0||this.opened.has(this.nearby)||this.offers.length)return
+  this.draft(random,true)
+ }
+ draft(random=Math.random,chest=false){
+  if(this.offers.length)return
   const pool=ids.filter(id=>!this.owned.has(id)||this.borrowed.has(id))
   if(!pool.length)return
   const count=Math.min(3,pool.length)
@@ -48,7 +54,7 @@ export class Treasure{
    const index=pool.findIndex(id=>(draw-=weight(id))<0)
    this.offers.push(pool.splice(index,1)[0]!)
   }
-  this.opened.add(this.nearby);this.nearby=-1
+  if(chest)this.opened.add(this.nearby);this.nearby=-1
  }
  choose(i:number){
   const id=this.offers[i]
