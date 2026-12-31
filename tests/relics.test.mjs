@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {Treasure,ids,catalogue} from '../src/gameplay/relics.ts'
 test('all 18 chests offer three new distinct rewards, with no slot cap or reopening',()=>{
  const t=new Treasure()
- assert.equal(ids.length,20)
+ assert.equal(ids.length,23)
  for(let i=0;i<18;i++){
   t.nearby=i;t.open(()=>.35)
   assert.equal(new Set(t.offers).size,3)

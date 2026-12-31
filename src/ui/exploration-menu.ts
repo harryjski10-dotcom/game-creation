@@ -111,7 +111,7 @@ export function explorationMenu(game:Game,clear:()=>void,resume:()=>void,trial=f
   }
   if(revision!==exp.messageRevision){revision=exp.messageRevision;toast.textContent=exp.message;until=performance.now()+3000}
   toast.hidden=!exp.message||performance.now()>until||dialog.open||c.defeated
-  registry.textContent='Rune Codex · '+(codex?.entries.size??c.magic.forged.size)+'/3'
+  registry.textContent='Rune Codex · '+(codex?.entries.size??c.magic.forged.size)+'/'+recipeRows.length
  }
  return {get active(){return dialog.open},get available(){return !prompt.hidden},open,update,dispose(){
   dialog.remove();prompt.remove();toast.remove();registry.remove();trialPanel?.remove()

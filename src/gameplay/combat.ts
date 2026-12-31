@@ -123,7 +123,7 @@ export class Combat {
   const vy=aligned?Math.max(-v*.25,Math.min(v*.25,(aim.y-y)*v/d)):0
   const damage=this.innateDamage*(this.swingCharged?1.4:1)*(Math.random()<this.spec.crit/100?1.5:1)
   this.playerProjectiles.push({x,y,z,vx:Math.sin(yaw)*v,vz:Math.cos(yaw)*v,life:this.attackRange/v,damage,previous:{x,y,z},vy,colour:this.spec.colour,kind:this.spec.kind==='ranged'?'ranged':'magic'})
-  if(this.character==='Scrapling'||this.character==='Gravecaller')this.effect('release',{x,y,z},.32,.16,yaw)
+  if(this.character==='Scrapling'||this.character==='Gravecaller'||this.character==='Frostweaver')this.effect('release',{x,y,z},.32,.16,yaw)
   if(this.swingCharged)this.guard=0
  }
  private advancePlayerProjectiles(dt:number,s?:Swarm){

@@ -8,7 +8,7 @@ export function abilityLab(c:Combat,clear:()=>void,resume:()=>void){
  menu.innerHTML=`<header><small>IRONCLAD  ◆  PRACTICE ONLY</small>
  <h2 id="lab-title">Ability workshop</h2>
  <p>Combine automatic attacks and passive buffs. Practice XP stays here.</p></header>
- <div class="tools"><button id="all-gifts">Select all 20</button><button id="no-gifts">Clear trials</button>
+ <div class="tools"><button id="all-gifts">Select all powers</button><button id="no-gifts">Clear trials</button>
  <button id="try-gifts">Play</button></div><section></section>`
  document.body.append(menu)
  const selected=new Set<Relic>(),apply=menu.querySelector<HTMLButtonElement>('#try-gifts')!

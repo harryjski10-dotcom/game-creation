@@ -3,18 +3,20 @@ Status: provisional development models; approved asset selections retained in [C
 
 | Form | Approved reference | Integrated runtime art | Status |
 |---|---|---|---|
-| Ironclad | Strong Knight | Approved existing original Ironclad (silver armour, red plume, sword and shield) | Unchanged |
+| Ironclad | Strong Knight | Approved existing original Ironclad (silver armour, red plume, sword and shield) | Design preserved, shared gait and knee slide updated |
 | Embermage | Lunara the Arcane Flame, Ar3Designer | `src/rendering/expansion-rig.ts`, original flame-staff development rig | Selected external file not present; provisional |
 | Thornwalker | Forest Warrior, annclid | `src/rendering/expansion-rig.ts`, original longbow development rig | Selected external file not present; provisional |
 | Rift Rider | Stylized Fantasy Character + selected hoverboard | `src/rendering/expansion-rig.ts`, original energy-gauntlet rider and board | Selected files not present; provisional |
 | Runegolem | Volcanic Golem; blue fissures | `src/rendering/golem-rig.ts`, original stone anatomy and blue runic hammer | Selected file not present; provisional |
 | Gravecaller | Mint Lich Undead Sorcerer | Original src/rendering/gravecaller.ts shroud, ivory mask, crozier and spectral seal, 6,060 idle triangles | Provisional, selected file pending |
 | Bloodforged | Crimson Templar; differentiated silhouette | Original src/rendering/bloodforged.ts asymmetric oxblood plates, crescent axe and guard, 6,816 idle triangles | Provisional, selected file pending |
-| Scrapling | Barrel Robot | Original src/rendering/scrapling.ts staves, coils, launcher, gripper and shutters, 8,692 idle triangles | Provisional, selected file pending |
-| Rootkeeper | Treeman | Not integrated | Planned |
-| Runesmith | Dwarf Blacksmith | Not integrated | Planned |
+| Scrapling | Barrel Robot | Original src/rendering/scrapling.ts staves, coils, launcher, detachable grappling claw, cable and shutters, 8,764 idle triangles | Provisional, selected file pending |
+| Rootkeeper | Treeman | Original `src/rendering/rootkeeper.ts` bark, sap channels, branch crown and timber fists, 6,096 idle triangles | Provisional, selected file pending |
+| Runesmith | Dwarf Blacksmith | Original `src/rendering/runesmith.ts` short armour, beard, apron, hammer and rune barrier, 4,380 idle triangles | Provisional, selected file pending |
 | Windstrider | Approved original custom monk; recover image | Not integrated | Planned |
-| Frostweaver | [Sorceress Character](https://sketchfab.com/3d-models/sorceress-character-42f68cb8517c43d0a9dfd1a7a8dbd9fb), Karin.Granlund | Not integrated | Planned; exact matching listing recovered |
+| Frostweaver | [Sorceress Character](https://sketchfab.com/3d-models/sorceress-character-42f68cb8517c43d0a9dfd1a7a8dbd9fb), Karin.Granlund | Original `src/rendering/frostweaver.ts` braid, split train, crystal crown and five orbiting shards, 5,066 idle triangles | Provisional, selected file pending |
+
+The 15D additions reuse `src/rendering/seal-rig.ts` and `rig-mesh.ts`. The claw adds a 28-triangle cable while extended. The new movements are original joint animation driven by movement and attack timing. Blender review uses the real mesh positions, textures and camera poses exported by the development tool.
 
 Prototype provenance: original purpose-built mesh geometry, UV charts, transform-joint animation and existing original surface atlas, authored for this repository. No new third-party dependencies, downloaded models, textures, motion clips or protected game assets. Both modes share native Babylon geometry/materials; selected models cannot be called integrated or production-approved until actual files, licence and fit are verified. Review pipeline: `tools/ash/phase15-rig-review.mjs` exports rig geometry for existing Blender offline inspector, `tools/ash/phase15-character-check.mjs` checks real browser where available. Offline evidence is not equivalent to in-game WebGL.
 

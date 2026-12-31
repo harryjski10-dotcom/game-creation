@@ -26,6 +26,7 @@ export function realmAudio(game:Game,prefs:()=>UiPreferences){
  let wind:GainNode,river:GainNode,track:Track|undefined,activeVoices=0,hidden=false,disposed=false
  const entries=new Map<Track,{element:HTMLAudioElement;gain:GainNode;target:number}>()
  const lastCue=new Map<Cue,number>();let lastMix='',lastBoss='',lastShot='',lastShotTime=-1,lastPhase=0,lastMove='',lastLevel=1,lastXP=0,lastCoins=0,lastChests=0,lastUsed=0,lastResult='',distance=0,lastX=0,lastZ=0,grounded=true,birdAt=0
+ let clawState='idle'
  let effectsSeen=new WeakSet<object>(),magicSeen=new WeakSet<object>()
  function installNoise(type:BiquadFilterType,frequency:number,destination:GainNode){
   const src=ctx!.createBufferSource(),filter=ctx!.createBiquadFilter(),gain=ctx!.createGain()
@@ -86,6 +87,13 @@ export function realmAudio(game:Game,prefs:()=>UiPreferences){
   target(wind,game.gates.inside?.027:.045+.008*Math.sin(ctx.currentTime*.5),.5);target(river,water*.14,.3)
   if(menu){distance=0;lastX=position.x;lastZ=position.z;return}
   if(!paused&&ctx.currentTime>birdAt&&!game.gates.inside&&!b){cue('bird',2,1,ambient);birdAt=ctx.currentTime+6+Math.random()*9}
+  const hook=m.traversal?.grapple
+  const claw=hook?.attached?'latched':hook?.tip?'firing':'idle'
+  if(!paused&&claw!==clawState){
+   if(claw==='firing')cue('ratchet',.06)
+   if(claw==='latched')cue('forge',.08,.72)
+   clawState=claw
+  }
   const moved=Math.hypot(position.x-lastX,position.z-lastZ);lastX=position.x;lastZ=position.z
   if(!paused&&moved<2&&m.grounded&&!game.cinematic.active){distance+=moved;if(distance>1.26){distance%=1.26;cue(game.surface,.17,Math.min(1,.55+Math.hypot(m.velocity.x,m.velocity.z)*.06))}}
   if(!paused&&m.grounded!==grounded){cue(m.grounded?'land':'jump',.15);grounded=m.grounded}
@@ -97,8 +105,8 @@ export function realmAudio(game:Game,prefs:()=>UiPreferences){
   lastXP=c.run.earned;lastCoins=c.run.coins;lastLevel=c.run.level;lastChests=c.magic.opened.size;lastUsed=game.exploration.used.size
   for(const effect of c.effects)if(!effectsSeen.has(effect)){
    effectsSeen.add(effect)
-   const key:Cue=effect.kind==='release'?(c.character==='Scrapling'?'ratchet':'spectral'):
-    effect.kind==='slash'?(c.character==='Bloodforged'?'axe':'blade'):effect.kind==='shield'||effect.kind==='block'?'shield':effect.kind==='hurt'?'hurt':effect.kind==='slam'||effect.kind==='ram'||effect.kind==='rally'?'enemy':'hit';cue(key,key==='hit'?.09:.18)
+   const key:Cue=effect.kind==='release'?(c.character==='Scrapling'?'ratchet':c.character==='Frostweaver'?'magic':'spectral'):
+    effect.kind==='slash'?(c.character==='Bloodforged'?'axe':c.character==='Rootkeeper'?'land':c.character==='Runesmith'?'forge':'blade'):effect.kind==='shield'||effect.kind==='block'?'shield':effect.kind==='hurt'?'hurt':effect.kind==='slam'||effect.kind==='ram'||effect.kind==='rally'?'enemy':'hit';cue(key,key==='hit'?.09:.18)
   }
   for(const spark of c.magic.sparks)if(!magicSeen.has(spark)){magicSeen.add(spark);cue('magic',.25,.7)}
   const boss=b&&!b.finished?b.kind:''

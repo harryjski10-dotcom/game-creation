@@ -21,9 +21,13 @@ export const catalogue={
  'universal.well':['Gravity Well',3,'◉','Pull nearby enemies towards a dark vortex.'],
  'universal.thunder':['Thunderheart',4,'ϟ','Call down lightning on up to eight enemies.'],
  'universal.oath':["Guardian’s Oath",4,'♢','Block a hit. The barrier renews after 8 seconds.'],
+ 'universal.rime':['Rime Path',1,'❆','Leave patches of slowing ice behind you as you move.'],
+ 'universal.halo':['Ice Halo',1,'◯','A rotating ring chills nearby enemies.'],
+ 'universal.bell':['Glacial Bell',2,'♢','Freeze minor enemies in a pulse every six seconds.'],
  'universal.echo':['Arcane Echo',5,'✧','Every fourth eligible spell casts twice.']
 } as const
 export type Relic=keyof typeof catalogue
+export const frostIds:readonly Relic[]=['universal.bolt','universal.storm','universal.rime','universal.halo','universal.bell']
 export const ids=Object.keys(catalogue) as Relic[]
 export class Treasure{
  owned=new Set<Relic>()

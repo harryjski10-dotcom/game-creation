@@ -46,3 +46,15 @@ test('controller edges, radial deadzone, held guard and remappable keys',()=>{
   input.poll(null);send(target,'keydown','KeyP');assert.equal(input.sample().attack,true);assert.equal(input.device,'keyboard')
  }finally{input.dispose()}
 })
+test('grapple is held and released with G, right stick or a rebound key',()=>{
+ const target=new EventTarget(),settings=normalizeControls({}),input=new KeyboardInput(target,()=>settings)
+ try{
+  send(target,'keydown','KeyG');assert.ok(input.sample().grapple);assert.ok(input.sample().grapple)
+  send(target,'keyup','KeyG');assert.ok(!input.sample().grapple)
+  settings.keys.grapple='KeyL';send(target,'keydown','KeyL');assert.ok(input.sample().grapple)
+  send(target,'keyup','KeyL')
+  const pad={connected:true,mapping:'standard',axes:[],buttons:Array.from({length:16},()=>({pressed:false,value:0}))}
+  pad.buttons[11].pressed=true;input.poll(pad);assert.ok(input.sample().grapple)
+  input.poll(null);assert.ok(!input.sample().grapple)
+ }finally{input.dispose()}
+})

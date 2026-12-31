@@ -2,7 +2,7 @@
 // Non-Ironclad ranges/timings are provisional world-unit tuning. Planned
 // profiles stay unavailable until their rig and gameplay are implemented.
 import {BALANCED,LIGHT,HEAVY} from './movement'
-import {makeKit} from './traversal'
+import {makeKit,type Kit} from './traversal'
 import {kitFor} from './movement-lab'
 export const characterRoster=['Ironclad','Embermage','Thornwalker','Rift Rider','Runegolem','Gravecaller','Bloodforged','Scrapling','Rootkeeper','Runesmith','Windstrider','Frostweaver'] as const
 export type CharacterId=typeof characterRoster[number]
@@ -23,15 +23,15 @@ export const characters:Record<CharacterId,CharacterSpec>={
  Gravecaller:{...spec([85,115,95,90,70,10,9],'light','magic','Necromancer staff','Spectral ward','Spectral pulse',14,16,'#bc87e3','Defeat 1,000 enemies',true,{damage:38,radius:4.2,shape:'target',knock:-8,absorb:false}),attackHit:.31,attackEnd:.79,attackMove:.84,guardMove:.54},
  Bloodforged:{...spec([130,135,105,100,100,25,10],'balanced','melee','Crimson battle axe','Crimson guard','Crimson pulse',3,0,'#e97b84','Clear Eldergrove',true,{damage:64,radius:4.1,shape:'cone',knock:8,absorb:false}),attackHit:.24,attackEnd:.61,attackMove:.81,guardMove:.63},
  Scrapling:{...spec([105,90,120,135,90,20,8],'agile','ranged','Scrap launcher','Mechanical guard','Scrap pulse',12,22,'#d6b078','Jump 250 times',true,{damage:24,radius:3.8,shape:'self',knock:13,absorb:true}),attackHit:.14,attackEnd:.49,attackMove:.96,guardMove:.68},
- Rootkeeper:spec([185,110,70,75,150,50,4],'heavy','melee','Wooden arms','Bark ward','Root pulse',3,0,'#8cbc77','Visit 20 shrines'),
- Runesmith:spec([145,120,90,95,125,35,6],'balanced','melee','Forge hammer','Rune barrier','Forge pulse',2.8,0,'#e5b975','Forge five distinct recipes'),
+ Rootkeeper:{...spec([185,110,70,75,150,50,4],'heavy','melee','Wooden arms','Bark ward','Root pulse',3,0,'#8cbc77','Visit 20 shrines',true,{damage:43,radius:4.6,shape:'self',knock:9,absorb:true}),attackHit:.32,attackEnd:.71,attackMove:.57,guardMove:.43},
+ Runesmith:{...spec([145,120,90,95,125,35,6],'balanced','melee','Forge hammer','Rune barrier','Forge pulse',2.8,0,'#e5b975','Forge five distinct recipes',true,{damage:58,radius:3.75,shape:'cone',knock:11,absorb:false}),attackHit:.225,attackEnd:.62,attackMove:.78,guardMove:.54},
  Windstrider:spec([80,90,135,130,70,5,10],'wall','magic','Elemental magic','Wind ward','Wind pulse',8,25,'#b4a9ed','Clear a realm within ten minutes'),
- Frostweaver:spec([90,110,115,95,80,10,8],'light','magic','Frost crystals','Crystal ward','Frost pulse',14,20,'#a9e4ff','Discover five distinct frost abilities')
+ Frostweaver:{...spec([90,110,115,95,80,10,8],'light','magic','Frost crystals','Crystal ward','Frost pulse',14,20,'#a9e4ff','Discover five distinct frost abilities',true,{damage:34,radius:4.4,shape:'target',knock:5,absorb:false}),attackHit:.245,attackEnd:.68,attackMove:.87,guardMove:.58}
 }
 export function isCharacter(value:unknown):value is CharacterId{return typeof value==='string'&&Object.hasOwn(characters,value)}
 export function playable(value:unknown):value is CharacterId{return isCharacter(value)&&characters[value].implemented}
 export const playableCharacters=characterRoster.filter(playable)
-type UnlockProgress={completedChests:number,travelMetres:number,minibossWon:boolean,enemyDefeats:number,cleared:boolean,jumps:number}
+type UnlockProgress={completedChests:number,travelMetres:number,minibossWon:boolean,enemyDefeats:number,cleared:boolean,jumps:number,shrines:number,forgedRecipes:string[],frostAbilities:string[]}
 export function characterUnlocked(id:CharacterId,progress:UnlockProgress){
  if(!playable(id))return false
  switch(id){
@@ -42,13 +42,16 @@ export function characterUnlocked(id:CharacterId,progress:UnlockProgress){
   case 'Gravecaller':return progress.enemyDefeats>=1000
   case 'Bloodforged':return progress.cleared
   case 'Scrapling':return progress.jumps>=250
+  case 'Rootkeeper':return progress.shrines>=20
+  case 'Runesmith':return new Set(progress.forgedRecipes).size>=5
+  case 'Frostweaver':return new Set(progress.frostAbilities).size>=5
   default:return false
  }
 }
 export function characterKit(id:CharacterId){
  if(id==='Ironclad')return kitFor('Ironclad') // Preserve the approved live kit exactly.
  const c=characters[id],base=c.family==='heavy'?HEAVY:c.family==='light'||c.family==='agile'||c.family==='wall'?LIGHT:BALANCED
- const kit=c.family==='board'?kitFor('Rune board'):c.family==='wall'?kitFor('Wall runner'):makeKit(base)
+ const kit:Kit=c.family==='board'?kitFor('Rune board'):c.family==='wall'?kitFor('Wall runner'):makeKit(base)
  const ratio=c.move/100
  Object.assign(kit.profile,{speed:BALANCED.speed*ratio,sprintSpeed:BALANCED.sprintSpeed*ratio,knockbackResistance:c.resist/100})
  // Tune response independently of the approved top-speed ratios. These are
@@ -56,7 +59,10 @@ export function characterKit(id:CharacterId){
  switch(id){
   case 'Gravecaller':Object.assign(kit.profile,{acceleration:34,braking:38,turnRate:14,dashSpeed:18,dashDuration:.21});break
   case 'Bloodforged':Object.assign(kit.profile,{acceleration:50,braking:56,turnRate:17,jumpSpeed:9.6,dashSpeed:21});break
-  case 'Scrapling':Object.assign(kit.profile,{acceleration:68,braking:74,turnRate:23,jumpSpeed:10.6,dashSpeed:24,dashDuration:.15});break
+  case 'Rootkeeper':Object.assign(kit.profile,{acceleration:32,braking:47,dashDuration:.145,dashSpeed:16});break
+  case 'Runesmith':Object.assign(kit.profile,{acceleration:42,braking:59,jumpSpeed:8.6,dashSpeed:18});break
+  case 'Frostweaver':Object.assign(kit.profile,{acceleration:49,braking:48,turnRate:18,dashSpeed:22});break
+  case 'Scrapling':kit.grapple=true;Object.assign(kit.profile,{acceleration:68,braking:74,turnRate:23,jumpSpeed:10.6,dashSpeed:24,dashDuration:.15});break
  }
  return kit
 }

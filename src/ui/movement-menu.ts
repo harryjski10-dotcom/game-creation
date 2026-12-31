@@ -15,7 +15,7 @@ export function movementMenu(game:ReturnType<typeof createMovementScene>,canvas:
  <div class="lab-buttons"><button id="reposition">Return · R</button><button id="restore">Defaults</button></div>
  <details><summary>Mechanics</summary><div id="mechanics"></div></details>
  <details><summary>Fine tuning</summary><div id="sliders"></div></details>
- <a href="?test=abilities#abilities">Test all 20 abilities ↗</a><p id="move-hint"></p><a id="fight-preset">Test preset + mechanics in combat ↗</a>`
+ <a href="?test=abilities#abilities">Test abilities ↗</a><p id="move-hint"></p><a id="fight-preset">Test preset + mechanics in combat ↗</a>`
  document.querySelector('#app')!.append(panel)
  const select=panel.querySelector<HTMLSelectElement>('#preset')!,station=panel.querySelector<HTMLSelectElement>('#station')!
  for(const k of Object.keys(presets))select.add(new Option(k,k))

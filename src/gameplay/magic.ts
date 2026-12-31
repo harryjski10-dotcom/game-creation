@@ -19,6 +19,10 @@ export class Magic extends Treasure{
  private casts=0
  private last?:Point
  private lastTrailTime=0
+ private lastRime?:Point
+ private wardDelay=0
+ private thermalDelay=0
+ private chillNext=false
  readonly forged=new Set<RuneId>()
  barrier=0
  override reset(){super.reset();this.forged.clear();this.clearCasts()}
@@ -41,6 +45,7 @@ export class Magic extends Treasure{
  }
  clearTransient(){this.clearCasts()}
  private clearCasts(){
+  this.lastRime=undefined;this.wardDelay=this.thermalDelay=0;this.chillNext=false
   this.sparks=[];this.shots=[];this.fields=[];this.timers.clear()
   this.casts=this.barrier=this.lastTrailTime=0;this.last=undefined
  }
@@ -69,6 +74,13 @@ export class Magic extends Treasure{
    for(const a of s.actors)if(a.hp>0&&Math.hypot(a.motion.x-centre.x,a.motion.z-centre.z)<=r+a.radius&&
      Math.abs(a.y+.75-centre.y)<2.6&&s.lineClear(centre,point(a)))apply(a)
   }
+  this.wardDelay=Math.max(0,this.wardDelay-dt)
+  if(this.forged.has('thermal-cycle')&&(this.thermalDelay-=dt)<=0){
+   this.thermalDelay=3
+   area(p,3.75,a=>{if(this.chillNext)a.slow=Math.max(a.slow,1.2);else hit(a,18)})
+   this.mark({...feet,y:feet.y+.13},'ring',this.chillNext?colours.ice:colours.fire,3.75,.37)
+   this.chillNext=!this.chillNext
+  }
   const orbit=(angle:number,r:number)=>({...p,x:p.x+Math.sin(angle)*r,z:p.z+Math.cos(angle)*r})
   if(this.owned.has('universal.oath')&&!this.barrier)this.mark(p,'ring',colours.arc,.91,dt)
   for(const id of this.owned){
@@ -86,12 +98,32 @@ export class Magic extends Treasure{
    if(blade||orb){
     if(s.lineClear(p,origin))area(origin,orb?1.2:.78,a=>{
      if(frosted)a.slow=Math.max(a.slow,1.35)
+     if(orb&&this.forged.has('solar-ward')&&!this.wardDelay&&this.barrier>0){
+      this.barrier=Math.max(0,this.barrier-1);this.wardDelay=3;this.mark(p,'ring',colours.sun,1.1,.35)
+     }
      hit(a,orb?26:19)
     })
     if(frostOrigin&&s.lineClear(p,frostOrigin))area(frostOrigin,.85,a=>{
      a.slow=Math.max(a.slow,1.35);hit(a,12)
     })
     this.timers.set(id,.16);continue
+   }
+   if(id==='universal.halo'){
+    this.mark(orbit(time*2.8,2.7),'bolt',colours.ice,.18,.13)
+    area(p,2.7,a=>{a.slow=Math.max(a.slow,.38)})
+    this.timers.set(id,.1);continue
+   }
+   if(id==='universal.bell'){
+    area(p,4.6,a=>{if(!a.bossDamage)a.freeze=Math.max(a.freeze,.78)})
+    this.mark({...feet,y:feet.y+.17},'ring',colours.ice,4.6,.4)
+    this.timers.set(id,6);continue
+   }
+   if(id==='universal.rime'){
+    if(!this.lastRime||distance(this.lastRime,p)>.9){
+     this.fields.push({...p,id,r:1.3,life:1.36,tick:0})
+     this.lastRime=p
+    }
+    this.timers.set(id,.34);continue
    }
    if(id==='universal.trail'){
     if(!this.last||distance(this.last,p)>.85){
@@ -163,6 +195,11 @@ export class Magic extends Treasure{
    const root=f.id==='universal.root',well=f.id==='universal.well'
    f.tick=.25
    const ground={x:f.x,y:s.groundY(f.x,f.z)+.15,z:f.z}
+   if(f.id==='universal.rime'){
+    this.mark(ground,'ring',colours.ice,f.r,.27)
+    area(f,f.r,a=>{a.slow=Math.max(a.slow,1.1)})
+    continue
+   }
    this.mark(ground,'ring',root?colours.spirit:well?colours.well:colours.fire,f.r,.27)
    if((f.trailDamage??10)>10)this.mark({...ground,y:ground.y+.18},'ring',colours.fire,f.r*.67,.27)
    // The primary well pulls for a second before its fireburst expands.

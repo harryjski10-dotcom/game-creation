@@ -1,5 +1,5 @@
 # Phase 15 — Character expansion
-Status: **owner-authorized; eight playable forms in development, production art pending**. 31 December 2026.
+Status: **owner-authorized; eleven forms playable in development, Windstrider on owner hold, production art pending**. 31 December 2026.
 
 ## Authority and scope
 The owner approved Phase 14 and requested continuous Phase 15 without routine approval. Preserve Eldergrove, enemies, bosses, universal powers, both graphics modes and Ironclad. Use [Character Design](Character-Design.md), [Art Bible](Art-Bible.md), [Economy](Economy-Progression.md), [Ability Design](Ability-Design.md), [Story](Story-Lore.md) and [Phase 14](Phase-14.md). The roster in Character Design is authoritative; conflicting older Nightblade/Dawnwarden/Brewmaster names in Ability Design are not replacement forms. Second starter Embermage is consistent with full-game planning; intro still represents one adventurer discovering the Seal.
@@ -29,5 +29,35 @@ The Lab supports full weapon cycles, turns, runs, rolls, impact while guarding a
 
 34/34 character, combat and campaign checks passed, including eight forms in Retro and Smooth across three camera views at 640×360 in Babylon NullEngine. Expanded campaign check also passed through first clear, unlock thresholds and saved runs. Production build/typecheck and nine-route entry probe passed. Chromium and Playwright binaries unavailable. Live WebGL, audio, hardware input and final assets remain open. No deployment.
 
-## Continuation
-Owner next request on 31 December supersedes the original Scrapling traversal restriction. Implement a travelling grappling claw with swing physics, improve running and grounded knee slides, then Rootkeeper, Runesmith and Frostweaver. Wait for owner before any Windstrider work. Keep selected references and unlock thresholds.
+## Checkpoint 15D
+
+Continued from 15C GitHub `f01e850` (161/161 tests) under the owner's 31 December request. [Character Design](Character-Design.md#08--scrapling) records the traversal amendment. [Character Assets](Character-Assets.md) records the sources and measurements. No changes to Windstrider, Ironclad equipment, realm design or boss content.
+
+### Scrapling and movement
+
+- Use Scrapling's default movement in Eldergrove or the Visual Lab. Face or move towards a tall tree or ruin, hold G or right-stick click, steer with movement input and let go to coast. Bindings are configurable. The claw travels from the wrist, latches and pulls on a shortening cable under gravity. The existing collision controller resolves movement. Release, dash, roll, slide or obstruction breaks the tether. The separate boss arena has no grapple targets. The launcher, Q repulse and retractable guard remain available.
+- Provisional values in `src/gameplay/grapple.ts` are a 3–25 m search radius to object centres, a 55 m/s claw, a 24 m/s speed limit while attached and up to 0.42 s of free momentum after release. The HUD shows firing, swinging or a missed anchor. Surface targeting uses Eldergrove collision volumes and terrain. The wire is a single straight segment and does not wrap around obstacles.
+- The shared gait caps sprint cadence and coordinates opposing arms and steps. Hold X or LB to slide. Legged forms lower onto their knees with trailing shins. Knee contact accounts for leg length and armour thickness. The board carves and Gravecaller lowers with the shroud drawn behind him.
+
+### Three new playable forms
+
+All three use the shared weapon contact clock, five attack variants, held defence, per-form mastery, unlock journal, character selection, save/resume and isolated Lab. Ranges, Q actions and balance are provisional. No new permanent loadouts or unrestricted mid-combat changes.
+
+| Form | Combat | Requirement |
+|---|---|---|
+| Rootkeeper | 185 HP, slower wooden arm strikes at 3 m, bark ward and a radial nature pulse | 20 successful shrine uses |
+| Runesmith | 145 HP, short stride, forge hammer at 2.8 m, rune barrier and forward hammer pulse | Forge five distinct recipes |
+| Frostweaver | 90 HP, light movement, 14 m casts from five orbiting crystals, crystal ward and a target burst | Discover five distinct frost abilities |
+
+The original catalogue had only two frost powers and three recipes. To preserve the approved five-of-each conditions, this checkpoint adds only U013 Rime Path, U014 Ice Halo and U016 Glacial Bell from [Ability Design](Ability-Design.md), plus two provisional pairings. Thermal Cycle alternates fire and chill from Fireball and Frostbolt. Solar Ward uses Solar Orb hits to reduce Guardian’s Oath recovery. Borrowed powers and Lab sessions give no campaign credit. No wider universal roster work. Frostweaver's basic shot has no automatic slow.
+
+### Verification and limitations
+
+- 167/167 full tests passed, followed by 55/55 affected character, movement, control, combat, forge and traversal tests after adjustments. Production build with TypeScript and all nine entry routes passed. Existing large runtime bundle warning remains.
+- Babylon NullEngine exercised eleven forms in Retro and Smooth with Normal, Close and Tactical cameras, plus sandbox isolation. Confirmed the rendered claw reaches a real Stag Meadow anchor, release resets the wrist, a thin wall blocks a shot and a simulated swing carries momentum past the trunk. Keyboard and standard gamepad input are simulated.
+- Blender 4.3.2 front and rear review of the new rigs, plus the flying claw and grounded slide poses. Adjusted the robe and knee clearance on the exported geometry. Use `ASH_POSE=slide` or `ASH_POSE=grapple` with `tools/ash/phase15-rig-review.mjs`. Rendered lighting is approximate. These are original development rigs. The selected external model files, production retargets and final visual approval remain outstanding.
+- Chromium was unavailable. Live WebGL, hardware controller and trackpad feel, sound playback and device performance remain unverified. No merge or deployment. Private v12 remains Phase 14.
+
+## Exact next action
+
+Wait for the owner to initiate Windstrider design. Review the approved monk image with the owner before modelling or animation. Windstrider stays unavailable.

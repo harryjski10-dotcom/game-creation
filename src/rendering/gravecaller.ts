@@ -62,8 +62,8 @@ export function gravecaller({mesh,hip,spine,head,arms}:Bones){
  return (p:Pose)=>{
   const {time,breath,ward:block,wind,hit,follow,pulse,air,pace,impact,combo,death}=p
   const reach=[.93,.59,1.25,.75,1.08][combo]!,sweep=[.34,-.36,.11,-.17,.51][combo]!
-  train.rotation.set(shroudPitch(time,pace,air),p.turning*.6,.032*Math.sin(time*2))
-  mantle.rotation.set(.17+.42*pace+.15*air+.068*Math.sin(time*3),-.4*p.turning,.07*breath)
+  train.rotation.set(shroudPitch(time,pace,air)+.92*p.slide,p.turning*.6,.032*Math.sin(time*2))
+  mantle.rotation.set(.17+.62*p.slide+.42*pace+.15*air+.068*Math.sin(time*3),-.4*p.turning,.07*breath)
   spine.rotation.y+=sweep*(wind-hit)-.18*block
   head.rotation.x+=.14*wind-.15*pulse
   for(const {side,arm,elbow} of arms){

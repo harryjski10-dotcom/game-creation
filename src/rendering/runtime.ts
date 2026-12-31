@@ -254,7 +254,9 @@ export class GameRuntime {
       this.lastVisualLabel=now;const sorted=this.visualFrames.slice().sort((a,b)=>a-b),mid=sorted[Math.floor(sorted.length*.5)]!,p95=sorted[Math.floor(sorted.length*.95)]!
       const output=this.visualPanel?.querySelector<HTMLOutputElement>('[data-metrics]');if(output)output.value=Math.round(1000/mid)+' fps median · '+p95.toFixed(1)+' ms p95 · '+this.content.swarmCount+' enemies · terrain '+this.content.terrainStreaming.loaded+' loaded / '+this.content.terrainStreaming.pending+' queued'
       const stats=this.visualPanel?.querySelector<HTMLOutputElement>('[data-character-stats]'),c=this.content.combat
-      if(stats)stats.value=c.spec.weapon+' · '+c.spec.guard+' · '+c.attackRange+' m · '+c.swordDamage+' base damage · '+c.maxHP+' HP · '+c.spec.ability+' '+c.shieldDamage+' dmg · '+c.dealt+' total dealt'+(this.content.devTarget?' · Target '+this.content.devTarget.distance.toFixed(1)+' m: '+this.content.devTarget.hp+'/'+this.content.devTarget.max+' HP':'')
+      const hook=this.content.movement.traversal?.grapple
+      const travel=hook?(hook.attached?'Swinging · release to coast':hook.tip?'Firing claw':hook.missed?'Release and aim towards a tall object':'Hold grapple towards a tree or tower')+' · ':''
+      if(stats)stats.value=travel+c.spec.weapon+' · '+c.spec.guard+' · '+c.attackRange+' m · '+c.swordDamage+' base damage · '+c.maxHP+' HP · '+c.spec.ability+' '+c.shieldDamage+' dmg · '+c.dealt+' total dealt'+(this.content.devTarget?' · Target '+this.content.devTarget.distance.toFixed(1)+' m: '+this.content.devTarget.hp+'/'+this.content.devTarget.max+' HP':'')
       const pose=this.visualPanel?.querySelector<HTMLOutputElement>('[data-pose]');if(pose)pose.value='Combo '+(c.combo||(c.swinging?c.comboCount:0))+' · swing '+this.content.combat.swingProgress.toFixed(2)+' · guard '+Math.round(this.content.combat.blockBlend*100)+'%'
     }
     if(this.captureRequested){
@@ -361,7 +363,9 @@ export class GameRuntime {
     }
     if(this.kills)this.kills.textContent=String(c.kills);
     if(this.survival)this.survival.textContent=time;
-    if(this.guard)this.guard.textContent=(c.blocking?'Blocking · ':'')+(c.guard===3?'Charged':c.guard+' / 3');
+    const hook=this.content.movement.traversal?.grapple,controls=this.prefs.values.controls
+    const hookLabel=hook?(hook.attached?'Swinging':hook.tip?'Firing':hook.missed?'No anchor':(this.input.device==='controller'?buttonLabel(padButton('grapple',controls)):keyLabel(keysFor('grapple',controls)[0]??'Unbound'))+' · Hold grapple')+' · ':''
+    if(this.guard)this.guard.textContent=hookLabel+(c.blocking?'Blocking · ':'')+(c.guard===3?'Charged':c.guard+' / 3');
     if(this.shield){this.shield.disabled=c.cooldown>0||c.defeated;const label=this.shield.querySelector('span')?.firstChild;if(label&&label.textContent!==c.spec.ability)label.textContent=c.spec.ability;}
     if(this.shieldState)this.shieldState.textContent=c.cooldown>0?c.cooldown.toFixed(1)+'s':'Ready';
     if(this.startRun){this.startRun.textContent=this.campaign?(this.content.round?'Save & leave':'Main menu'):this.content.swarmActive?'End survival':'Start survival';}
@@ -404,6 +408,7 @@ export class GameRuntime {
     }
     if(action==='reset'&&this.content.combat.defeated){this.input.consume(action);if(this.campaign)this.begin();else this.exploreMap();return}
     if(this.campaign&&action==='reset'){this.input.consume(action);this.begin();return}
+    if(action==='grapple'&&event.code==='KeyG'&&this.content.combat.character!=='Scrapling'&&!this.campaign){this.content.preview();return}
     if(action)return
     if(this.campaign&&['KeyG','KeyH','KeyJ'].includes(event.code)){if(event.code==='KeyH')this.begin();return}
     if(event.code==='KeyG')this.content.preview()

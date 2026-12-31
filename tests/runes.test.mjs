@@ -22,6 +22,7 @@ test('recipes require two earned sources, retain both, reject trial-only sources
  const m=new Magic()
  for(const [id,{requires}] of Object.entries(recipes)){
   const [a,b]=requires
+  m.reset()
   assert.equal(m.canForge(id),false)
   m.owned.add(a)
   assert.equal(m.forge(id),false)
@@ -33,9 +34,10 @@ test('recipes require two earned sources, retain both, reject trial-only sources
   assert.ok(m.owned.has(a)&&m.owned.has(b))
   assert.equal(m.forge(id),false)
  }
+ for(const id of Object.keys(recipes))if(!m.forged.has(id))equip(id,m)
  m.preview(ids);m.preview([])
- assert.equal(m.forged.size,3)
- assert.equal(m.owned.size,6)
+ assert.equal(m.forged.size,5)
+ assert.equal(m.owned.size,9)
  assert.equal(m.forge('invalid'),false)
  m.reset();assert.equal(m.forged.size,0);assert.equal(m.owned.size,0)
 })
@@ -81,7 +83,7 @@ test('Blazing Velocity grants genuine speed-scaled damage and size only while mo
  for(let i=0;i<24;i++)m.step(dt,i*dt,{...here,x:i*dt*4},s,()=>{})
  assert.ok(m.fields.length>0&&m.fields.every(f=>f.r===1.25&&f.trailDamage===10))
 })
-test('all twenty abilities plus three forged runes stay bounded in a crowded simulation',()=>{
+test('all abilities plus five forged runes stay bounded in a crowded simulation',()=>{
  const m=new Magic(),s=makeSwarm()
  for(const id of ids)m.owned.add(id)
  for(const id of Object.keys(recipes))assert.ok(m.forge(id))
@@ -92,4 +94,19 @@ test('all twenty abilities plus three forged runes stay bounded in a crowded sim
   assert.ok(m.fields.every(f=>Number.isFinite(f.r)&&f.r>0))
  }
  m.reset();assert.equal(m.sparks.length+m.fields.length+m.shots.length+m.forged.size,0)
+})
+test('frost discoveries chill, freeze minor enemies and leave bounded fields',()=>{
+ for(const id of ['universal.halo','universal.rime','universal.bell']){
+  const m=new Magic(),s=makeSwarm(),a=add(s,0,1)
+  m.owned.add(id);m.step(dt,dt,here,s,()=>{})
+  assert.ok(id==='universal.bell'?a.freeze>0:a.slow>0)
+ }
+})
+test('thermal cycle alternates without extra projectiles and solar contact helps a spent ward',()=>{
+ const m=equip('thermal-cycle'),s=makeSwarm(),enemy=add(s,0,2),hits=[]
+ m.step(dt,0,here,s,(_,n)=>hits.push(n));assert.ok(hits.includes(18));assert.equal(m.shots.length,2)
+ m.step(3.01,3.01,here,s,()=>{});assert.ok(enemy.slow>0)
+ const ward=equip('solar-ward'),fuel=makeSwarm()
+ add(fuel,0,3.15);assert.ok(ward.absorb());ward.step(dt,0,here,fuel,()=>{})
+ assert.ok(ward.barrier<7)
 })

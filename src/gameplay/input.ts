@@ -1,13 +1,13 @@
 import type {Intent} from './movement.ts'
 export const bindings={
  up:['KeyW','ArrowUp'],down:['KeyS','ArrowDown'],left:['KeyA','ArrowLeft'],right:['KeyD','ArrowRight'],
- sprint:['KeyZ','ShiftRight'],jump:['Space'],dodge:['ShiftLeft'],roll:['KeyV'],slide:['KeyX'],
+ sprint:['KeyZ','ShiftRight'],jump:['Space'],dodge:['ShiftLeft'],grapple:['KeyG'],roll:['KeyV'],slide:['KeyX'],
  attack:['KeyF'],block:['KeyT'],ability:['KeyQ'],reset:['KeyR'],interact:['KeyE','KeyB'],camera:['KeyC'],map:['Tab'],pause:['Escape'],
  orbitLeft:['KeyU'],orbitRight:['KeyO'],orbitUp:['KeyI'],orbitDown:['KeyK'],zoomIn:['Equal'],zoomOut:['Minus']
 } as const
 export type Action=keyof typeof bindings
 export type KeyBindings=Partial<Record<Action,string>>
-export const buttonBindings={attack:7,block:6,ability:5,jump:0,dodge:1,interact:2,camera:3,sprint:10,slide:4,map:8,pause:9,zoomIn:12,zoomOut:13} as const
+export const buttonBindings={attack:7,block:6,grapple:11,ability:5,jump:0,dodge:1,interact:2,camera:3,sprint:10,slide:4,map:8,pause:9,zoomIn:12,zoomOut:13} as const
 export type PadAction=keyof typeof buttonBindings
 export type PadBindings=Partial<Record<PadAction,number>>
 export type ControlSettings={keys:KeyBindings;buttons:PadBindings;sensitivity:number;deadzone:number;autoAttack:boolean;freeLook:boolean}
@@ -98,6 +98,7 @@ export class KeyboardInput {
   const has=(a:Action)=>this.heldAction(a),edge=(a:Action)=>this.consume(a)
   const intent:Intent={x:Math.max(-1,Math.min(1,Number(has('right'))-Number(has('left'))+this.move.x)),z:Math.max(-1,Math.min(1,Number(has('up'))-Number(has('down'))-this.move.y)),sprint:has('sprint'),jump:edge('jump'),dash:edge('dodge'),reset:edge('reset'),ability:edge('ability'),attack:this.pointer||has('attack')||edge('attack')}
   this.consume('attack')
+  if(has('grapple'))intent.grapple=true
   if(edge('roll'))intent.roll=true
   if(has('slide')||edge('slide'))intent.slide=true
   if(has('jump'))intent.heldJump=true

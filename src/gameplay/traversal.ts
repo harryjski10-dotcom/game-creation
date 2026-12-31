@@ -1,3 +1,4 @@
+import {Grapple} from './grapple.ts'
 import type { Movement, Intent, MovementProfile } from './movement.ts'
 function approachFall(v:number,dt:number){
  if(v>=-1.5)return v
@@ -9,7 +10,7 @@ export const flags={
  impact:'Heavy landing',bounce:'Rebound',float:'Slow fall',lift:'Levitate',ice:'Ice glide'
 }
 export type Mechanics=Record<keyof typeof flags,boolean>
-export type Kit={profile:MovementProfile,features:Mechanics}
+export type Kit={profile:MovementProfile,features:Mechanics,grapple?:boolean}
 export function makeKit(base:MovementProfile,on:(keyof Mechanics)[]=[],overrides:Partial<MovementProfile>={}):Kit{
  const features=Object.fromEntries(Object.keys(flags).map(k=>[k,false])) as Mechanics
  features.roll=features.slide=features.slope=features.sprint=features.jump=features.dash=true
@@ -20,7 +21,8 @@ export class Traversal {
  running=false;wallTime=0;side=0;plunge=false;blast=false;recharge=0
  private slideDelay=0; private boost=0; private charge=0; private held=false
  extra=true; wallLock=0; lifting=0; slide=false; drifting=false; glide=false; floating=false; landing=0; bank=0
- readonly kit:Kit; constructor(kit:Kit){this.kit=kit}
+ readonly kit:Kit; readonly grapple?:Grapple
+ constructor(kit:Kit){this.kit=kit;if(kit.grapple)this.grapple=new Grapple()}
  reset(){Object.assign(this,new Traversal(this.kit))}
  private wall(m:Movement){
   const p=m.position
@@ -32,6 +34,7 @@ export class Traversal {
   }
  }
  prepare(m:Movement,i:Intent,dt:number){
+  this.grapple?.step(m,i,dt)
   const f=this.kit.features,v=m.velocity
   this.wallLock=Math.max(0,this.wallLock-dt);this.landing=Math.max(0,this.landing-dt*4)
   this.blast=false;this.recharge=Math.max(0,this.recharge-dt)
@@ -77,7 +80,7 @@ export class Traversal {
  }
  steer(m:Movement,dt:number,moving:boolean){
   const f=this.kit.features,p=m.position,v=m.velocity
-  if(this.running)return 0
+  if(this.running||this.grapple?.freeMotion)return 0
   if(f.slope&&m.grounded&&(this.slide||this.drifting||f.ice||f.board)){
    const grade=(x:number,z:number)=>Math.max(-.7,Math.min(.7,(m.floor(p.x-x,p.z-z)-m.floor(p.x+x,p.z+z))/.6))
    v.x+=grade(.3,0)*24*dt;v.z+=grade(0,.3)*24*dt

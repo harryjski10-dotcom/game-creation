@@ -1,4 +1,4 @@
-import {gaitStep,legPose} from './ironclad-gait'
+import {advanceGait,gaitStep,legPose,kneeSlide,slideHeight} from './ironclad-gait'
 import {CreateRibbon} from '@babylonjs/core/Meshes/Builders/ribbonBuilder';
 import type { Scene } from '@babylonjs/core/scene';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
@@ -252,7 +252,7 @@ export function createIronclad(scene:Scene) {
       const moved=Math.min(.5,Math.hypot(m.position.x-m.previous.x,m.position.z-m.previous.z))
       const sprint=Math.max(0,Math.min(1,(speed-5.4)/2.6))
       pace+=(Math.min(1,speed/2.2)-pace)*(1-Math.exp(-12*dt))
-      if(m.grounded&&speed>.12&&m.dashRemaining<=0)gait=(gait+moved/(2.65+.65*sprint))%1
+      if(m.grounded&&speed>.12&&m.dashRemaining<=0)gait=advanceGait(gait,moved,dt,sprint)
       air+=(Number(!ground)-air)*blend;
       dodge+=(Number(m.dashRemaining>0)-dodge)*blend;
       phase+=Math.min(speed,8)*dt*2.35*(1-air)*(1-dodge);
@@ -262,7 +262,7 @@ export function createIronclad(scene:Scene) {
       for(const boot of skates)boot.setEnabled(skating)
       if(riding&&!board)board=deck();
       board?.setEnabled(riding);
-      const stride=pace*(1-air)*(1-dodge)*(riding||skating?0:1);
+      const stride=pace*(1-air)*(1-dodge)*(1-tuck)*(riding||skating?0:1);
       const breath=Math.sin(time*2.7);
       hips.position.y=.91-stride*(.078+.014*sprint)+.021*stride*Math.cos(gait*4*Math.PI)-.102*land-.12*dodge;
       body.rotation.x=.04+.10*run+.12*sprint+.52*dodge+.22*land+.015*breath;
@@ -299,20 +299,22 @@ export function createIronclad(scene:Scene) {
         const slide=tuck*(1-hover),carve=tuck*hover*lean
         hips.rotation.x=roll*2*Math.PI
         hips.rotation.z=-lean*.28+wallLean*.83+beat*skate*.18-carve*.22
-        hips.rotation.y=hover*.93+slide*.57+skate*.20*beat
-        hips.position.y+=hover*(.34+.035*Math.sin(time*5))+.11*frost-.34*slide-.17*tuck*hover-.18*tr.landing-.07*skate
-        body.rotation.x+=.26*tuck+.45*tr.landing+.42*drive+.56*curl+.16*skate
+        hips.rotation.y=hover*.93+slide*.14+skate*.20*beat
+        hips.position.y+=hover*(.34+.035*Math.sin(time*5))+.11*frost-.17*tuck*hover-.18*tr.landing-.07*skate
+        hips.position.y=slideHeight(hips.position.y,slide,1,.158)
+        body.rotation.x+=.26*tuck-.59*slide+.45*tr.landing+.42*drive+.56*curl+.16*skate
         body.rotation.y+=carve*.42
         if(board){board.rotation.z=-lean*.32-carve*.27;board.rotation.y=-carve*.58;board.position.y=.19+.035*Math.sin(time*5)}
-        for(const {arm,elbow,knee,leg,s} of limbs){
+        for(const {arm,elbow,knee,ankle,leg,s} of limbs){
           const push=Math.max(0,s*beat)*skate
           arm.rotation.z+=s*(hover*.65+flight*.88+.36*skate+Math.abs(wallLean)*.47)
           arm.rotation.x+=s*skate*beat*.7+drive*(s>0?-2.3:.45)
           if(strike&&s>0){arm.rotation.x=-body.rotation.x;elbow.rotation.x=0;arm.rotation.z=.07}
           leg.rotation.z=s*(.067+.36*push+.13*hover)
           leg.rotation.y=s*(.36*push+.16*frost)
-          leg.rotation.x-=slide*(s>0?1.45:.65)+curl*1.24+hover*(.31+.42*s)+skate*.23-.52*push
-          knee.rotation.x+=slide*(s>0?.16:1.52)+curl*1.68+hover*.58+tr.landing*.54+.29*skate
+          leg.rotation.x-=curl*1.24+hover*(.31+.42*s)+skate*.23-.52*push
+          knee.rotation.x+=curl*1.68+hover*.58+tr.landing*.54+.29*skate
+          kneeSlide(leg,knee,ankle,s,slide)
           if(tr.running){leg.rotation.x=.88*s*Math.sin(phase);knee.rotation.x=.25+Math.max(0,s*Math.cos(phase))*.92}
         }
       }
@@ -341,7 +343,7 @@ export function createIronclad(scene:Scene) {
         if(combat.shieldPose>0){
           const brace=Math.sin(Math.PI*Math.min(1,combat.shieldPose/.4));
           shield.arm.rotation.x-=1.35*brace;shield.elbow.rotation.x-=.72*brace;
-          body.rotation.x+=.25*brace;hips.position.y-=.10*brace;
+          body.rotation.x+=.25*brace;hips.position.y-=.10*brace*(1-tuck);
         }
         // Layer defensive arms over the locomotion legs; shield does not snap to
         // idle between steps. Impact recoil decays on the same simulation clock.
@@ -350,7 +352,7 @@ export function createIronclad(scene:Scene) {
         shield.arm.rotation.y=-.34*guard;shield.arm.rotation.z-=.22*guard
         shield.elbow.rotation.x-=.95*guard+.35*impact
         sword.arm.rotation.x-=.22*guard;body.rotation.x+=.12*guard+.15*impact
-        hips.position.y-=.075*guard;body.rotation.y+=.12*guard
+        hips.position.y-=.075*guard*(1-tuck);body.rotation.y+=.12*guard
         const recoil=Math.sin(Math.PI*Math.min(1,combat.hurtPose/.28))
         body.rotation.x-=.24*recoil;head.rotation.x+=.22*recoil
         death+=(Number(combat.defeated)-death)*(1-Math.exp(-5*dt))

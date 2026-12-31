@@ -1,3 +1,4 @@
+import {frostIds} from '../gameplay/relics'
 import {createSealRig} from './seal-rig'
 import {characterKit,playable,type CharacterId} from '../gameplay/characters'
 import {createGolemRig} from './golem-rig'
@@ -103,7 +104,7 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
     const old=rigs.get(id);if(old)return old
     const next=id==='Runegolem'?createGolemRig(scene):
       id==='Embermage'||id==='Thornwalker'||id==='Rift Rider'?createExpansionRig(scene,id):
-      id==='Gravecaller'||id==='Bloodforged'||id==='Scrapling'?createSealRig(scene,id):createIronclad(scene)
+      id==='Gravecaller'||id==='Bloodforged'||id==='Scrapling'||id==='Rootkeeper'||id==='Runesmith'||id==='Frostweaver'?createSealRig(scene,id):createIronclad(scene)
     next.root.parent=player
     for(const mesh of next.root.getChildMeshes()){
       if(mesh.metadata?.heroDetail)continue
@@ -120,6 +121,7 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
   let visualMode:Mode='Retro';const landscapeCasters=new Set<import('@babylonjs/core/Meshes/mesh').Mesh>();let shadowRefresh=1,shadowX=Infinity,shadowZ=Infinity;
   const nearby:Box[]=[];
   const valley=new Movement(HEAVY,nearby,radius,lab?(x,z)=>Math.max(world.floor(x,z),bank(x,z)):world.floor);
+  valley.grappleSurfaces=world.colliders
   const obstacles=lab?drawCourse(scene):[];
   valley.setKit(kitFor('Ironclad'));
   const arena=new Movement(HEAVY,[],arenaRadius);
@@ -282,7 +284,7 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
   function checkpoint(force=false){
     if(!round)return
     const done=gates.stage==='complete'
-    if(!sandbox)for(const id of ['universal.bolt','universal.storm'] as const)if(combat.magic.owned.has(id)&&!combat.magic.borrowed.has(id)&&!saves.profile.frostAbilities.includes(id))saves.profile.frostAbilities.push(id)
+    if(!sandbox)for(const id of frostIds)if(combat.magic.owned.has(id)&&!combat.magic.borrowed.has(id)&&!saves.profile.frostAbilities.includes(id))saves.profile.frostAbilities.push(id)
     const marker=[round.phase,round.ticks-(round.phase==='rest'?round.ticks%900:0),round.defeated,combat.run.mastery,combat.run.coins,combat.run.choices.join(),combat.magic.owned.size,combat.magic.opened.size,combat.magic.offers.join(),combat.magic.forged.size,exploration.used.size,exploration.secretsFound.size,combat.path].join('|')
     if(!force&&!done&&!combat.defeated&&stamp===marker&&performance.now()<nextSave)return
     stamp=marker;nextSave=performance.now()+5000
@@ -568,7 +570,7 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
       if(combat.paused&&!input.reset)return;
       if(input.reset&&round){cameraMode='Normal';suspend();return}
       if(input.reset){cameraMode='Normal';gates.reset();resetRun();relocate(valley,SPAWN.z);}
-      if(combat.defeated){rig.update(movement,dt,false,combat);return;}
+      if(combat.defeated){movement.traversal?.grapple?.release();rig.update(movement,dt,false,combat);return;}
       if(!cinematic.active)filmTransformation();
       if(cinematic.active){
         // Gate and emergence animations advance, but the player cannot be hurt or move during a shot.
@@ -582,7 +584,7 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
       if(!gates.inside)refreshColliders();
       if(gates.stage==='complete')return;
       const magic=combat.magic
-      const intent=boss&&boss.stun>0?{...input,x:0,z:0,jump:false,dash:false,roll:false,slide:false,sprint:false}:input
+      const intent=boss&&boss.stun>0?{...input,x:0,z:0,jump:false,dash:false,roll:false,slide:false,sprint:false,grapple:false}:input
       movement.update(dt,intent,(combat.character==='Ironclad'?1:combat.blocking?combat.spec.guardMove:combat.swinging?combat.spec.attackMove:1)*(1+.08*combat.run.ranks.speed+(magic.owned.has('universal.swift')?.15:0))*(gates.inside?1:wadingSpeed(submergedDepth(world.floor,movement.position.x,movement.position.y,movement.position.z))),magic.owned.has('universal.feather')?1.2:1);
       const pos=movement.position;
       if(gates.inside){

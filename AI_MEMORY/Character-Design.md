@@ -248,7 +248,7 @@ Reuse existing licensed animation clips and movement controllers first; retarget
 
 **Identity:** Mobile mechanical specialist.
 
-**Movement:** Mechanical grounded; high agility; quick smooth acceleration. Spring-like jump, compact roll, mechanical slide and dash; no extra traversal.
+**Movement:** Mechanical grounded; high agility; quick smooth acceleration. Spring-like jump, compact roll, mechanical knee slide and dash. On 31 December 2026 the owner superseded the earlier traversal restriction. Scrapling fires his claw as a grappling hook, swings from scenery and carries momentum on release. Keep the launcher and retractable guard.
 
 **Basic gameplay and defence:** Five mechanical launcher animation variants with identical basic projectile behaviour; fast rhythm; near-normal movement. Hold retractable mechanical guard; reduced movement.
 

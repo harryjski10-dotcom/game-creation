@@ -3,7 +3,7 @@ import type {Combat} from './combat'
 import type {Exploration} from './exploration'
 import {waveQuota,WAVE_BREAK,type Round} from './round'
 import {upgrades} from './progression'
-import {ids} from './relics'
+import {ids,frostIds} from './relics'
 import {recipes} from './runes'
 import {validRunResult,type RunResult} from './run-result'
 
@@ -60,7 +60,7 @@ export function journal(storage:()=>Pick<Storage,'getItem'|'setItem'>){
     data.jumps=count(data.jumps)?data.jumps:0
     data.shrines=count(data.shrines)?data.shrines:0
     data.forgedRecipes=Array.isArray(data.forgedRecipes)?[...new Set(data.forgedRecipes.filter(v=>Object.hasOwn(recipes,v)))]:[]
-    data.frostAbilities=Array.isArray(data.frostAbilities)?[...new Set(data.frostAbilities.filter(v=>v==='universal.bolt'||v==='universal.storm'))]:[]
+    data.frostAbilities=Array.isArray(data.frostAbilities)?[...new Set(data.frostAbilities.filter(v=>frostIds.some(id=>id===v)))]:[]
     data.fastClear=data.fastClear===true
     data.travelMetres=Number.isFinite(data.travelMetres)&&data.travelMetres>=0?data.travelMetres:0
     try{if(data.active!==null&&!valid(data.active))throw Error()}catch{failed=true;data.active=null}

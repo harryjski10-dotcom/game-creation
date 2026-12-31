@@ -1,8 +1,9 @@
+import {Vector3} from '@babylonjs/core/Maths/math.vector'
 import type {Bones,Pose} from './seal-rig'
 
 // A coopered automaton. The lens swivels, the casing pitches on suspension,
 // the barrel slides inside a fixed jacket and two shutters fold over the lens.
-export function scrapling({mesh,spine,head,arms,legs}:Bones){
+export function scrapling({mesh,spine,head,arms,legs,cable}:Bones){
  const {joint,material,shell,tube}=mesh
  const wood=material('oak staves','#946342','bark'),steel=material('gunmetal','#394454','steel')
  const brass=material('worn copper','#c08343','brass'),patina=material('verdigris','#437475','steel')
@@ -64,7 +65,23 @@ export function scrapling({mesh,spine,head,arms,legs}:Bones){
  }
  const claw=arms[0]!.wrist
  shell('gripper',claw,steel,[[-.066,.072,.062],[-.013,.112,.107],[.091,.104,.106],[.21,.068,.065]],16)
- for(const s of [-1,1])tube('pincers',claw,brass,[[s*.04,-.02,0],[s*.103,-.079,.022],[s*.098,-.157,.034],[s*.054,-.199,.062]],[.047,.039,.026,.004],8)
+ const hook=joint('flying claw',claw),line=joint('cable',claw)
+ const wire=material('braided wire','#e4be76','steel',false,true)
+ tube('cable',line,wire,[[0,0,0],[0,0,1]],[.023,.023],8)
+ line.setEnabled(false)
+ const tip=Vector3.Zero()
+ cable.update=m=>{
+  const end=m.traversal?.grapple?.tip
+  line.setEnabled(!!end)
+  if(!end){hook.position.setAll(0);hook.rotation.setAll(0);return}
+  // Resolve the moving wrist after camera-facing combat yaw and interpolation.
+  const inv=claw.computeWorldMatrix(true).clone().invert()
+  Vector3.TransformCoordinatesFromFloatsToRef(end.x,end.y,end.z,inv,tip)
+  line.lookAt(tip);line.scaling.z=tip.length()
+  hook.position.copyFrom(tip);hook.rotation.copyFrom(line.rotation);hook.rotation.x-=Math.PI/2
+ }
+ shell('claw socket',hook,steel,[[-.064,.068,.067],[-.02,.087,.084],[.006,.046,.046],[.029,0,0]],12)
+ for(const s of [-1,1])tube('pincers',hook,brass,[[s*.04,-.02,0],[s*.103,-.079,.022],[s*.098,-.157,.034],[s*.054,-.199,.062]],[.047,.039,.026,.004],8)
  const launcher=arms[1]!.elbow,barrel=joint('recoil slide',launcher)
  shell('launcher jacket',launcher,steel,[[-.27,.145,.145],[-.118,.147,.145],[-.061,.111,.111],[.089,.087,.087],[.112,0,0]],18)
  shell('bore',barrel,brass,[[-.399,.001,.001],[-.447,.084,.084],[-.45,.136,.136],[-.4,.135,.135],[-.376,.113,.113],[-.141,.112,.112]],20)
@@ -100,6 +117,7 @@ export function scrapling({mesh,spine,head,arms,legs}:Bones){
     arm.rotation.x-=.45+(.47+cycle)*hit+.72*ward+.52*pulse
     elbow.rotation.x+=.23*swing-.52*wind-.17*recoil
     claw.rotation.y=.38*Math.sin(time*3)+cycle*hit
+    if(line.isEnabled()){arm.rotation.x=-1.38;elbow.rotation.x=-.63;claw.rotation.y=0}
     arm.rotation.z-=cycle*(hit+.7*follow)
    }
   }

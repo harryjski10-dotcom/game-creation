@@ -3,7 +3,7 @@
 import type {Scene} from '@babylonjs/core/scene'
 import {TransformNode} from '@babylonjs/core/Meshes/transformNode'
 import {rigMesh} from './rig-mesh'
-import {gaitStep,legPose} from './ironclad-gait'
+import {advanceGait,gaitStep,legPose,kneeSlide,slideHeight} from './ironclad-gait'
 import type {Movement} from '../gameplay/movement'
 import type {Combat} from '../gameplay/combat'
 export function createExpansionRig(scene:Scene,id:'Embermage'|'Thornwalker'|'Rift Rider'){
@@ -102,15 +102,16 @@ export function createExpansionRig(scene:Scene,id:'Embermage'|'Thornwalker'|'Rif
   shell('inlaid glowing perimeter',board,light,[[-.027,.305,1.005],[-.01,.319,1.028]],48)
   for(const sign of [-1,1])tube('stabilizer wing',board,wood,[[sign*.14,-.005,-.37],[sign*.31,-.03,-.49],[sign*.35,-.06,-.66],[sign*.17,-.025,-.81]],[.052,.043,.027,.003],10)
  }
- let clock=0,gait=0,pace=0,air=0,tuck=0,death=0,land=0,ground=true,priorFacing=0,lean=0
+ let clock=0,gait=0,slide=0,pace=0,air=0,tuck=0,death=0,land=0,ground=true,priorFacing=0,lean=0
  return {root,trails(_m:Movement,_reduced:boolean){},update(m:Movement,dt:number,reset=false,c?:Combat){
-  if(reset){clock=gait=pace=air=tuck=death=land=lean=0;ground=true;priorFacing=m.facing}
+  if(reset){clock=gait=slide=pace=air=tuck=death=land=lean=0;ground=true;priorFacing=m.facing}
   clock+=dt;const speed=c?.defeated?0:Math.hypot(m.velocity.x,m.velocity.z),smooth=1-Math.exp(-15*dt),sprint=Math.min(1,Math.max(0,(speed-6)/4))
   pace+=(Math.min(1,speed/2.1)-pace)*smooth;air+=(Number(!m.grounded)-air)*smooth
   tuck+=(Number(!!m.traversal?.slide||m.dashRemaining>0)-tuck)*smooth
   const turn=Math.atan2(Math.sin(m.facing-priorFacing),Math.cos(m.facing-priorFacing));priorFacing=m.facing;lean+=(Math.max(-.21,Math.min(.21,turn*2))-lean)*smooth
+  slide+=(Number(!!m.traversal?.slide&&m.grounded&&!m.dashRemaining)-slide)*smooth
   if(!ground&&m.grounded)land=1;ground=m.grounded;land=Math.max(0,land-dt*5)
-  if(m.grounded)gait=(gait+Math.min(.45,Math.hypot(m.position.x-m.previous.x,m.position.z-m.previous.z))/(mage?2.65:2.4))%1
+  if(m.grounded&&!m.dashRemaining)gait=advanceGait(gait,Math.hypot(m.position.x-m.previous.x,m.position.z-m.previous.z),dt,sprint)
   const riding=rider&&!!m.traversal?.kit.features.board
   board?.setEnabled(riding)
   const stride=riding?0:pace*(1-air)*(1-tuck),breath=Math.sin(clock*2.6),cast=c?.swinging?Math.sin(Math.PI*c.swingProgress):0
@@ -121,16 +122,20 @@ export function createExpansionRig(scene:Scene,id:'Embermage'|'Thornwalker'|'Rif
   hips.rotation.z=death*1.44-lean;hips.rotation.y=riding?Math.PI/2:0;body.rotation.set(.06+.13*stride+.22*tuck,.10*Math.sin(gait*6.28)*stride+accent*cast,lean)
   head.rotation.x=-body.rotation.x*.5;coat.rotation.x=-.15*pace+.08*Math.sin(clock*5)+.18*air
   if(riding&&board){const bank=m.traversal?.bank??0;board.position.y=.16+.028*Math.sin(clock*5);board.rotation.z=-bank*.25;board.rotation.x=.15*air;hips.position.y+=.08-.1*tuck;hips.rotation.z=-bank*.27+death*1.44;body.rotation.x+=.22+.15*tuck;body.rotation.y-=.82}
+  const kneel=riding?0:slide
+  hips.position.y=slideHeight(hips.position.y,kneel)
+  body.rotation.x-=.54*kneel;coat.rotation.x+=((mage?1.31:1.04)-coat.rotation.x)*kneel
   for(const {s,leg,knee,ankle,arm,elbow} of limbs){
    const step=gaitStep(gait+(s===1?.5:0),sprint),pose=legPose(hips.position.y-.075-step.lift*stride,step.z*stride)
    leg.rotation.x=pose.hip*stride-air*(.45+s*.2)-tuck*(.4+s*.22);knee.rotation.x=.13+pose.knee*stride+.78*air+.73*tuck+.65*land;ankle.rotation.x=pose.ankle*stride
-   arm.rotation.set(-.2+.45*Math.sin(gait*6.28)*stride*s-.55*air,-s*.08,s*.15)
+   arm.rotation.set(-.2+1.28*step.z*stride-.55*air,-s*.08,s*.15)
    elbow.rotation.x=-.55-.25*stride
    if(mage){arm.rotation.x-=cast*(s===1?1.38:1)+ward*.8+pulse*1.15;arm.rotation.z+=s*(cast*.40+ward*.47+pulse*.42);elbow.rotation.x-=cast*.5+ward*.35}
    else if(rider){arm.rotation.x-=cast*(s===1?1.45:.8)+ward*.9+pulse;arm.rotation.z+=s*(.25+cast*.3+ward*.55);elbow.rotation.x-=cast*.4+ward*.4}
    else {arm.rotation.x-=cast*(s===-1?1.2:.89)+ward*.72+pulse*.9;arm.rotation.y+=cast*(s===1?-.8:.12)+accent;arm.rotation.z+=s*(cast*(s===1?.56:.24)+ward*.65);elbow.rotation.x-=cast*(s===1?1.05:.15)}
    if(riding){leg.rotation.x-=.10;knee.rotation.x+=.38+tuck*.4;leg.rotation.z=s*.68;ankle.rotation.x=-.18;arm.rotation.z+=s*.18}else leg.rotation.z=0
-   arm.rotation.x+=(c?.hurtPose??0)*2.2
+   kneeSlide(leg,knee,ankle,s,kneel)
+   arm.rotation.x+=(c?.hurtPose??0)*2.2-.23*kneel*(1-cast)
   }
   weapon.rotation.set(mage?.15-.5*cast:.06, mage?accent*cast:1.02-.5*cast,mage?-.18+.3*cast:.12)
  }}

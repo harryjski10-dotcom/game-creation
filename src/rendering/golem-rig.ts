@@ -7,7 +7,7 @@ import {VertexData} from '@babylonjs/core/Meshes/mesh.vertexData'
 import {Color3} from '@babylonjs/core/Maths/math.color'
 import {craftedSurface,atlasUV,surfaceLightBias,type Surface} from './surfaces'
 import {taperedTube} from './procedural-mesh'
-import {gaitStep,legPose} from './ironclad-gait'
+import {advanceGait,gaitStep,legPose,kneeSlide,slideHeight} from './ironclad-gait'
 import type {Movement} from '../gameplay/movement'
 import type {Combat} from '../gameplay/combat'
 type Pt=readonly [number,number,number]
@@ -78,23 +78,26 @@ export function createGolemRig(scene:Scene){
  const face=joint('hammer head',hammer,0,.74,0)
  mass('etched hammer',face,granite,[[-.13,.14,.16],[-.09,.36,.19],[.06,.39,.20],[.15,.27,.16],[.18,.09,.09],[.19,0,0]],22,20)
  seam('hammer blue binding',face,[[-.28,-.02,.139],[-.13,.03,.188],[0,-.01,.201],[.16,.05,.179],[.31,.024,.13]],.014)
- let clock=0,gait=0,pace=0,tuck=0,air=0,land=0,death=0,ground=true
+ let clock=0,gait=0,slide=0,pace=0,tuck=0,air=0,land=0,death=0,ground=true
  return {root,trails(_m:Movement,_reduced:boolean){},update(m:Movement,dt:number,reset=false,c?:Combat){
-  if(reset){clock=gait=pace=tuck=air=land=death=0;ground=true}
+  if(reset){clock=gait=slide=pace=tuck=air=land=death=0;ground=true}
   clock+=dt;const dtBlend=1-Math.exp(-10*dt),speed=c?.defeated?0:Math.hypot(m.velocity.x,m.velocity.z)
   pace+=(Math.min(1,speed/2.5)-pace)*dtBlend;air+=(Number(!m.grounded)-air)*dtBlend;tuck+=(Number(!!m.traversal?.slide||m.dashRemaining>0)-tuck)*dtBlend
+  slide+=(Number(!!m.traversal?.slide&&m.grounded&&!m.dashRemaining)-slide)*dtBlend
   if(!ground&&m.grounded)land=1;ground=m.grounded;land=Math.max(0,land-dt*3.4)
-  if(m.grounded)gait=(gait+Math.min(.5,Math.hypot(m.position.x-m.previous.x,m.position.z-m.previous.z))/2.8)%1
+  if(m.grounded&&!m.dashRemaining)gait=advanceGait(gait,Math.hypot(m.position.x-m.previous.x,m.position.z-m.previous.z),dt,Math.min(1,speed/7))
   const stride=pace*(1-air)*(1-tuck),wind=c?.swinging?Math.sin(Math.PI*c.swingProgress):0,pulse=(c?.shieldPose??0)/.4,guard=c?.blockBlend??0
   death+=(Number(!!c?.defeated)-death)*(1-Math.exp(-3*dt))
   hips.position.y=.97-.075*stride-.19*land-.20*tuck-.62*death
   hips.rotation.z=death*1.32;hips.rotation.x=m.rolling&&m.dashRemaining>0?Math.PI*2*(1-m.dashRemaining/m.dodgeDuration):0
   torso.rotation.set(.1+.1*stride+.22*castRecover(c)+.25*land,.18*(c?.swingDirection??1)*wind*(1-(c?.swingProgress??0)),.055*Math.sin(gait*6.28)*stride)
+  hips.position.y=slideHeight(hips.position.y,slide,1,.195);torso.rotation.x-=.25*slide
   head.rotation.x=-torso.rotation.x*.45
   for(const {s,leg,knee,ankle,arm,elbow} of limbs){
    const step=gaitStep(gait+(s===1?.5:0),.2),pose=legPose(.84-step.lift*stride,step.z*stride)
    leg.rotation.x=pose.hip*stride-.38*air-s*.23*tuck;knee.rotation.x=.10+pose.knee*stride+.60*air+.8*land+.45*tuck;ankle.rotation.x=pose.ankle*stride
-   arm.rotation.set(-.18+s*.42*Math.sin(gait*6.28)*stride-(s===1?1.9:1.05)*wind-.9*pulse-.62*guard,wind*(s===1?.68:-.20),s*(.20+.18*wind+.40*guard))
+   kneeSlide(leg,knee,ankle,s,slide)
+   arm.rotation.set(-.18+1.28*step.z*stride-(s===1?1.9:1.05)*wind-.9*pulse-.62*guard,wind*(s===1?.68:-.20),s*(.20+.18*wind+.40*guard))
    elbow.rotation.x=-.35-.48*wind-.65*guard
    arm.rotation.x+=(c?.hurtPose??0)*1.5
   }

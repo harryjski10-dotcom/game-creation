@@ -60,17 +60,26 @@ export function combatView(scene:Scene){
    const f=e.life/e.total,t=1-f
    if(e.kind==='release'){
     if(reduce)continue
-    const spark=c.character==='Scrapling'
+    const spark=c.character==='Scrapling',tint=Color3.FromHexString(c.spec.colour)
     for(let i=0;i<5;i++){
      const angle=e.yaw+.4*(i-2),d=e.radius*(spark?1+t:1.6-t),r=(spark?.036:.057)*f
      const x=e.x+Math.sin(angle)*d,y=e.y+Math.sin(i*4)*t*.19,z=e.z+Math.cos(angle)*d
-     quad([x-r,y,z],[x,y+r,z],[x+r,y,z],[x,y-r,z],spark?[1,.77,.32,f]:[.79,.55,1,f])
+     quad([x-r,y,z],[x,y+r,z],[x+r,y,z],[x,y-r,z],spark?[1,.77,.32,f]:[tint.r,tint.g,tint.b,f])
     }
    }else if(e.kind==='slash'){
     const yaw=e.yaw+(e.amount>=0?-1:1)*(.7-t*1.4)
     const tint=Color3.FromHexString(c.spec.colour)
     ring(e.x,e.y+.08,e.z,e.radius*.94,.43,c.character!=='Ironclad'?[tint.r,tint.g,tint.b,.9*f]:Math.abs(e.amount)>1?[.46,.88,1,.95*f]:[1,.76,.37,.90*f],yaw-.92,1.84,23)
     ring(e.x,e.y+.13,e.z,e.radius,.09,[1,1,.83,.96*f],yaw-.92,1.84,23)
+    if(!reduce&&(c.character==='Rootkeeper'||c.character==='Runesmith')){
+     const leaf=c.character==='Rootkeeper'
+     for(let i=0;i<6;i++){
+      const a=e.yaw+(i-2.5)*.21,d=e.radius*(.57+.41*t)
+      const x=e.x+Math.sin(a)*d,y=e.y+.14+Math.sin(i*7)*.12+t*(leaf?.5:1.5)-1.05*t*t,z=e.z+Math.cos(a)*d
+      const w=(leaf?.064:.029)*f,h=w*(leaf?.73:2.6),skew=w*Math.sin(i+t*9)
+      quad([x-w,y,z],[x+skew,y+h,z],[x+w,y,z],[x-skew,y-h,z],[tint.r,tint.g,tint.b,f])
+     }
+    }
    }else if(e.kind==='ram'){
     ring(e.x,e.y,e.z,e.radius*(1+t),.14,[1,.56,.28,.78*f],e.yaw-.8,1.6,12,floor)
    }else if(e.kind==='shield'||e.kind==='slam'||e.kind==='rally'){

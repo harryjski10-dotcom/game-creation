@@ -14,3 +14,22 @@ export function legPose(down:number,z:number){
  const hip=Math.atan2(-z,down)-Math.atan2(lower*Math.sin(knee),upper+lower*Math.cos(knee))
  return {hip,knee,ankle:-hip-knee}
 }
+
+// Bound cadence at high speed. An uncapped fixed stride cycles tiny legs
+// six times per second on a sprint. Use the same phase for shoulder and foot.
+export function advanceGait(gait:number,distance:number,dt:number,sprint:number,scale=1){
+ return (gait+Math.min(distance/((2.62+.79*sprint)*scale),dt*(2.35+.52*sprint)/Math.sqrt(scale)))%1
+}
+type Joint={rotation:{x:number,y:number,z:number}}
+export function kneeSlide(leg:Joint,knee:Joint,ankle:Joint,side:number,weight:number){
+ // Thigh inclines forward, knees on the ground, both shins trailing almost
+ // horizontally. Counterrotate the boots so the toes do not dig into the floor.
+ const pitch=-.425+side*.045
+ leg.rotation.x+=(pitch-leg.rotation.x)*weight
+ leg.rotation.z+=(side*.116-leg.rotation.z)*weight
+ knee.rotation.x+=(1.613-pitch-knee.rotation.x)*weight
+ ankle.rotation.x+=(-1.79-ankle.rotation.x)*weight
+}
+export function slideHeight(from:number,weight:number,scale=1,pad=.094){
+ return from+(pad+.424*scale*.905-from)*weight
+}

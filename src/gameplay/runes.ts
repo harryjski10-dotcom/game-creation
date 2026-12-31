@@ -1,8 +1,16 @@
 import type {Relic} from './relics'
 
 /** Stable run-only recipe IDs. Sources remain equipped when a rune is forged. */
-export type RuneId='solar-collapse'|'glacial-orbit'|'blazing-velocity'
+export type RuneId='solar-collapse'|'glacial-orbit'|'blazing-velocity'|'thermal-cycle'|'solar-ward'
 export const recipes:Record<RuneId,{name:string,requires:readonly Relic[],description:string}>={
+ 'thermal-cycle':{
+  name:'Thermal Cycle',requires:['universal.fireball','universal.bolt'],
+  description:'Alternate a close fire pulse with a chilling pulse every three seconds.'
+ },
+ 'solar-ward':{
+  name:'Solar Ward',requires:['universal.orb','universal.oath'],
+  description:'Solar Orb hits shorten the wait for your next ward by one second, at most once every three seconds.'
+ },
  'solar-collapse':{
   name:'Solar Collapse',requires:['universal.fireball','universal.well'],
   description:'Gravity Wells gather foes, then release a spreading fireburst. Each foe is struck once per burst.'

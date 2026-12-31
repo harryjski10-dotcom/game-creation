@@ -17,15 +17,15 @@ function setup(id,boxes=[]){
  return {c,m,s}
 }
 test('approved 12 form registry, distinct ranges and movement, no unfinished form selection',()=>{
- assert.equal(characterRoster.length,12);assert.deepEqual(playableCharacters,['Ironclad','Embermage','Thornwalker','Rift Rider','Runegolem',...additions])
+ assert.equal(characterRoster.length,12);assert.deepEqual(playableCharacters,['Ironclad','Embermage','Thornwalker','Rift Rider','Runegolem',...additions,'Rootkeeper','Runesmith','Frostweaver'])
  assert.ok(characterKit('Thornwalker').profile.speed>characterKit('Embermage').profile.speed)
  assert.ok(characterKit('Embermage').profile.speed>characterKit('Ironclad').profile.speed)
  for(const id of characterRoster)assert.ok(characters[id].hp>0&&characters[id].range>0)
- const c=new Combat();assert.equal(c.selectCharacter('Rootkeeper'),false);assert.equal(c.hp,160)
+ const c=new Combat();assert.equal(c.selectCharacter('Windstrider'),false);assert.equal(c.hp,160)
  for(const [id,hp] of [['Embermage',90],['Thornwalker',95],['Rift Rider',100],['Runegolem',210],['Gravecaller',85],['Bloodforged',130],['Scrapling',105]]){assert.ok(c.selectCharacter(id));c.reset();assert.equal(c.hp,hp)}
 })
 test('ranged weapon travels, strikes distant target, does not hit the player; walls stop shots',()=>{
- for(const id of ['Embermage','Thornwalker','Rift Rider','Gravecaller','Scrapling']){
+ for(const id of ['Embermage','Thornwalker','Rift Rider','Gravecaller','Scrapling','Frostweaver']){
   const {c,m,s}=setup(id);s.spawn('Barkbound',0,9);const a=s.actors[0],hp=a.hp
   c.step(1/60,m,{...idle,attack:true},s)
   for(let i=0;i<23;i++)c.step(1/60,m,idle,s)
@@ -81,6 +81,23 @@ test('all available forms render both modes and all cameras; lab does not write 
    }
    assert.ok(g.devEncounter('Barkbound',1));assert.equal(g.combat.character,id)
   }
+  assert.ok(g.selectCharacter('Scrapling'));assert.ok(g.visualFixture('meadow'))
+  const hook=g.movement.traversal.grapple
+  for(let i=0;i<8&&!hook.tip;i++){
+   g.update(1/60,idle)
+   g.movement.facing=Math.PI*i/4
+   g.update(1/60,{...idle,grapple:true})
+  }
+  assert.ok(hook.tip,'expected an accessible anchor in the meadow')
+  const claw=g.scene.getTransformNodeByName('Scrapling flying claw')
+  for(let i=0;i<40&&!hook.attached;i++)g.update(1/60,{...idle,grapple:true})
+  assert.ok(hook.attached)
+  g.render(1,1/60)
+  const p=claw.getAbsolutePosition()
+  assert.ok(Math.hypot(p.x-hook.tip.x,p.y-hook.tip.y,p.z-hook.tip.z)<.01)
+  g.update(1/60,idle);g.render(1,1/60)
+  assert.equal(claw.position.length(),0)
+  assert.ok(!g.scene.getTransformNodeByName('Scrapling cable').isEnabled())
   assert.ok(g.selectCharacter('Embermage'));assert.ok(g.devEncounter('Barkbound',1,8,true))
   const at=g.devTarget.distance;assert.ok(Math.abs(at-8)<.2)
   g.combat.autoAttack=false;g.update(1/60,{...idle,attack:true})
@@ -149,4 +166,49 @@ test('spectral implosion, axe arc and close mechanical repulse use distinct targ
  bot.c.step(1/60,bot.m,{...idle,ability:true},bot.s)
  assert.equal(bot.c.projectiles.length,1);assert.ok(bot.c.projectiles[0].z>7)
  assert.equal(bot.s.actors[0].hp,76);assert.ok(bot.s.actors[0].knockZ<0)
+})
+test('Rootkeeper, Runesmith and Frostweaver require distinct earned progress across loads',async()=>{
+ const {frostIds}=await load('relics'),{recipes}=await load('runes')
+ let raw=null
+ const read=()=>journal(()=>({getItem:()=>raw,setItem:(_,v)=>raw=v}))
+ let j=read()
+ const runeIds=Object.keys(recipes)
+ Object.assign(j.profile,{shrines:19,forgedRecipes:[...runeIds.slice(0,4),runeIds[0],'fake'],frostAbilities:[...frostIds.slice(0,4),frostIds[0],'universal.fireball']})
+ j.write(0,null);j=read()
+ const ids=['Rootkeeper','Runesmith','Frostweaver']
+ for(const id of ids)assert.equal(j.unlocked(id),false)
+ j.profile.shrines++;j.profile.forgedRecipes.push(runeIds[4]);j.profile.frostAbilities.push(frostIds[4])
+ j.write(0,null,true);j=read()
+ assert.equal(j.unlocked('Windstrider'),false)
+ for(const id of ids){
+  assert.ok(j.unlocked(id))
+  const {c,m,s}=setup(id)
+  s.spawn('Barkbound',0,2.5)
+  c.step(1/60,m,{...idle,attack:true},s)
+  for(let i=0;i<35;i++)c.step(1/60,m,idle,s)
+  assert.ok(c.dealt>0)
+  const dealt=c.dealt
+  c.step(1/60,m,{...idle,ability:true},s)
+  assert.ok(c.dealt>dealt)
+ }
+})
+test('Scrapling fires a moving claw, swings past a trunk, coasts on release and cannot fire through a wall',()=>{
+ const tree={kind:'ruin',x:0,z:14,bottom:0,width:1,depth:1,height:9}
+ const testHook=(boxes)=>{
+  const {m}=setup('Scrapling',boxes)
+  m.setKit(characterKit('Scrapling'))
+  return m
+ }
+ const m=testHook([tree]),hold={...idle,grapple:true},hook=m.traversal.grapple
+ m.update(1/60,hold)
+ assert.ok(hook.tip.z>0&&hook.tip.z<1);assert.equal(hook.attached,false)
+ for(let i=1;i<90;i++)m.update(1/60,hold)
+ assert.ok(hook.attached);assert.ok(m.position.y>2&&m.position.z>14)
+ const before=m.velocity.z
+ m.update(1/60,idle)
+ assert.equal(hook.tip,undefined);assert.ok(before>10&&m.velocity.z>=before-.01)
+ m.reset();assert.equal(m.traversal.grapple.attached,false)
+ const blocked=testHook([tree,{...tree,z:3.075,width:10,height:3,depth:.02}])
+ blocked.update(1/60,hold);assert.equal(blocked.traversal.grapple.tip,undefined)
+ assert.ok(!characterKit('Ironclad').grapple)
 })
