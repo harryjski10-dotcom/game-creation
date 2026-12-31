@@ -9,15 +9,33 @@
   <body>
     <main id="app">
       <canvas id="game-canvas" aria-label="ASHWROUGHT Eldergrove" tabindex="0"></canvas>
+      <div id="combat-numbers" aria-hidden="true"></div>
+      <span id="player-locator" aria-hidden="true" hidden></span>
       <header class="hud">
         <h1>ASHWROUGHT</h1>
         <p id="status" role="status" aria-live="polite">Initialising renderer…</p>
-        <div class="metrics"><span>Speed <strong id="speed">0.0 m/s</strong></span><span>Dodge <strong id="dash-status">Ready</strong></span></div>
+        <div class="health-row"><label for="health">IRONCLAD</label><strong id="health-value">160 / 160</strong></div>
+        <progress id="health" max="160" value="160" aria-label="Health"></progress>
+        <div id="rank"><strong id="xp-caption"></strong><progress id="xp" aria-label="Run XP"></progress><small id="mastery"></small></div>
+        <div class="metrics"><span id="purse">Coins<strong><svg viewBox="0 0 18 18" aria-hidden="true" shape-rendering="crispEdges"><path fill="#a4581e" d="M5 1h8v2h2v2h2v9h-2v2h-2v1H5v-1H3v-2H1V5h2V3h2z"/><path fill="#ffc84a" d="M5 1h8v2h2v2h2v7h-2v2h-2v1H5v-1H3v-2H1V5h2V3h2z"/><path fill="#ffefa1" d="M5 1h8v2H5v2H3v5H1V5h2V3h2z"/><path fill="#bd6c23" d="M8 3h2v2h2v2h2v2h-2v2h-2v2H8v-2H6V9H4V7h2V5h2z"/><path fill="#ffe77d" d="M8 6h2v4H8z"/></svg><b id="coin-count">0</b></strong></span><span>Defeated <strong id="kills">0</strong></span><span>Survival <strong id="survival">0:00</strong></span><span>Speed <strong id="speed">0.0 m/s</strong></span><span>Dodge <strong id="dash-status">Ready</strong></span><span>Enemies <strong id="swarm-status">Off</strong></span></div>
       </header>
       <label class="graphics">Graphics <select id="graphics">
         <option>Retro</option><option selected>Classic</option><option>Smooth</option>
       </select></label>
-      <aside class="notice"><div class="keys"><span><kbd>W A S D</kbd> Move</span><span><kbd>Shift</kbd> Sprint</span><span><kbd>Space</kbd> Jump</span><span><kbd>E</kbd> Dodge</span><span><kbd>C</kbd> Close-up</span><span><kbd>G</kbd> Gate preview</span><span><kbd>R</kbd> Reset</span></div><small id="place">South Bank</small></aside>
+      <div class="combat-actions">
+        <a class="ability-link" href="?test=abilities#abilities">Test abilities</a>
+        <button id="lab-launch" hidden type="button">Change abilities</button>
+        <a class="ability-link" href="?test=exploration#exploration">Exploration lab</a>
+        <a class="open-lab"  href="?test=movement#movement">Movement lab</a>
+        <button id="start-run" type="button">Start survival</button>
+        <button id="shieldquake" type="button"><kbd>Q</kbd><span>Shieldquake<small id="shield-state">Ready</small></span></button>
+        <div class="guard-meter">Bastion charge <strong id="guard">0 / 3</strong></div>
+      </div>
+      <section id="defeat" class="defeat" hidden aria-labelledby="defeat-title">
+        <div><h2 id="defeat-title">Ironclad has fallen</h2><p id="final-score">0 defeated</p>
+        <button id="retry-run" type="button">Try again</button><button id="explore" type="button">Explore Eldergrove</button></div>
+      </section>
+      <aside class="notice"><div class="lab-keys">WASD Move · Shift Sprint · Space Jump · E Dash · V Roll · X Slide / Drift · C Camera</div><div class="keys"><span><kbd>W A S D</kbd> Move</span><span><kbd>Shift</kbd> Sprint</span><span><kbd>Space</kbd> Jump</span><span><kbd>E</kbd> Dash</span><span><kbd>V</kbd> Roll</span><span><kbd>X</kbd> Slide</span><span><kbd>F / Click</kbd> Sword (auto nearby)</span><span><kbd>C</kbd> Close-up</span><span><kbd>B</kbd> Interact</span><span><kbd>H</kbd> Survival on/off</span><span><kbd>J</kbd> Full horde</span><span><kbd>G</kbd> Gate preview</span><span><kbd>R</kbd> Reset</span></div><small id="place">South Bank</small></aside>
       <section id="error" hidden role="alert" aria-labelledby="error-title" class="error-card">
         <h2 id="error-title">Unable to start the 3D renderer</h2>
         <p id="error-detail"></p>

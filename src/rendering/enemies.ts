@@ -8,6 +8,8 @@ import { Color3 } from '@babylonjs/core/Maths/math.color'
 import { Vector3 as V } from '@babylonjs/core/Maths/math.vector'
 import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture'
 import { Texture } from '@babylonjs/core/Materials/Textures/texture'
+import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial'
+import { atlasUV, craftedSurface, surfaceForColor, linear, fastCrowdSurface } from './surfaces'
 
 export const kinds=['Hollowling','Barkbound','Thornstalker','Ruinboar','Blightwisp','Sporekeeper','Duskfang'] as const
 export type Kind=typeof kinds[number]
@@ -26,10 +28,33 @@ function paint(scene:Scene){
     px.set([v,v,v,255],4*i)
   }
   mat.diffuseTexture=RawTexture.CreateRGBATexture(px,16,16,scene,false,false,Texture.NEAREST_SAMPLINGMODE)
-  mat.specularColor=new Color3(.12,.12,.14)
+  mat.specularColor=new Color3(.15,.16,.18)
+  mat.specularPower=42
   mat.backFaceCulling=false
   palette.set(scene,mat)
   return mat
+}
+// The native V3 shapes keep their authoring palette; live batches share one PBR atlas.
+const crowdPalette=new WeakMap<Scene,PBRMaterial>()
+function crowdPaint(scene:Scene){
+ const cached=crowdPalette.get(scene);if(cached)return cached
+ const mat=craftedSurface(scene,'Horde crafted PBR atlas',true,true)
+ mat.environmentIntensity=.83;mat.directIntensity=1.52
+ crowdPalette.set(scene,mat);return mat
+}
+type CrowdChart={mesh:Mesh,raw:Float32Array,physical:Float32Array}
+const crowdCharts=new WeakMap<Scene,{fast:boolean,charts:CrowdChart[]}>()
+export function crowdDetail(scene:Scene,count:number){
+ const state=crowdCharts.get(scene);if(!state)return
+ // Hysteresis prevents recompiling shaders as a horde crosses the boundary.
+ const dense=state.fast?count>=72:count>=96
+ if(dense===state.fast)return
+ state.fast=dense
+ const mat=dense?fastCrowdSurface(scene):crowdPaint(scene)
+ for(const chart of state.charts){
+  chart.mesh.material=mat
+  chart.mesh.setVerticesData('color',dense?chart.raw:chart.physical,false,4)
+ }
 }
 // Build a single indexed surface per articulated region, in local pivot space.
 class Part {
@@ -79,10 +104,39 @@ class Part {
   path(col:number,r:number,...pts:P[]){
     for(let i=1;i<pts.length;i++)this.rod(col,pts[i-1]!,pts[i]!,r)
   }
-  mesh(name:string,scene:Scene){
+  mesh(name:string,scene:Scene,forCrowd=false){
     const m=new Mesh(name,scene),d=new VertexData()
     d.positions=this.p;d.indices=this.f;d.normals=this.n;d.colors=this.c;d.uvs=this.uv
-    d.applyToMesh(m);m.material=paint(scene);m.position.set(...this.joint);m.isPickable=false
+    if(forCrowd){
+      const clean:number[]=[]
+      // Remove collapsed tips and orient surfaces against the original authored normals.
+      // Babylon left-handed normals use clockwise front-face winding.
+      for(let i=0;i<this.f.length;i+=3){
+       const a=this.f[i]!,b=this.f[i+1]!,c=this.f[i+2]!,A=a*3,B=b*3,C=c*3
+       const ux=this.p[B]!-this.p[A]!,uy=this.p[B+1]!-this.p[A+1]!,uz=this.p[B+2]!-this.p[A+2]!
+       const vx=this.p[C]!-this.p[A]!,vy=this.p[C+1]!-this.p[A+1]!,vz=this.p[C+2]!-this.p[A+2]!
+       const x=uy*vz-uz*vy,y=uz*vx-ux*vz,z=ux*vy-uy*vx
+       if(x*x+y*y+z*z<1e-14)continue
+       const dot=x*(this.n[A]!+this.n[B]!+this.n[C]!)+y*(this.n[A+1]!+this.n[B+1]!+this.n[C+1]!)+z*(this.n[A+2]!+this.n[B+2]!+this.n[C+2]!)
+       if(dot>1e-9)clean.push(a,c,b);else clean.push(a,b,c)
+      }
+      d.indices=clean
+      d.colors=this.c.map((v,i)=>i%4===3?v:linear(v))
+      const uv:number[]=[]
+      for(let i=0;i<this.uv.length;i+=2){
+       const j=i*2,tile=surfaceForColor(this.c[j]!,this.c[j+1]!,this.c[j+2]!)
+       uv.push(...atlasUV(tile,this.uv[i]!,this.uv[i+1]!))
+      }
+      d.uvs=uv
+    }
+    d.applyToMesh(m);m.material=forCrowd?crowdPaint(scene):paint(scene);m.position.set(...this.joint);m.isPickable=false
+    if(forCrowd){
+      let state=crowdCharts.get(scene)
+      if(!state){state={fast:false,charts:[]};crowdCharts.set(scene,state)}
+      const raw=new Float32Array(this.c),physical=new Float32Array(this.c.map((v,i)=>i%4===3?v:linear(v)))
+      state.charts.push({mesh:m,raw,physical})
+      if(state.fast){m.material=fastCrowdSurface(scene);m.setVerticesData('color',raw,false,4)}
+    }
     return m
   }
 }
@@ -355,7 +409,12 @@ function sculpt(k:Kind){
     part.joint[1]=height(y)
     for(let j=0;j<part.p.length;j+=3){
       part.p[j]=part.p[j]!*width
-      part.p[j+1]=height(part.p[j+1]!+y)-part.joint[1]
+      const originalY=part.p[j+1]!+y
+      part.p[j+1]=height(originalY)-part.joint[1]
+      const slope=originalY<hip?1+lift/hip:upper
+      const nx=part.n[j]!/width,ny=part.n[j+1]!/slope,nz=part.n[j+2]!
+      const len=Math.hypot(nx,ny,nz)||1
+      part.n[j]=nx/len;part.n[j+1]=ny/len;part.n[j+2]=nz/len
     }
   }
   return parts
@@ -379,28 +438,39 @@ export function enemyRig(scene:Scene,k:Kind){
   const pieces=Object.entries(model.parts).map(([name,m])=>{
     const mesh=m.createInstance(k+' '+name)
     mesh.parent=root;mesh.isPickable=false
-    return {mesh,name,sign:name.endsWith('-1')?-1:1}
+    return {mesh,name}
   })
+  const poseState={y:0,x:0,z:0}
   function pose(t:number,walk=0,wind=0,strike=0){
-    const beat=t*({Hollowling:13,Barkbound:4,Thornstalker:7,Ruinboar:10,Blightwisp:5,Sporekeeper:5,Duskfang:12})[k]
-    const bob=k==='Blightwisp'?.103*Math.sin(beat*.75):.016*Math.sin(t*3)+.05*walk*Math.abs(Math.sin(beat))
-    for(const {mesh,name,sign} of pieces){
-      const body=name==='body',arm=name.startsWith('arm')
-      mesh.position.y=model!.parts[name]!.position.y+bob
-      mesh.rotation.x=body?0:Math.sin(beat)*sign*walk*(arm?-.49:.58)
-      mesh.rotation.z=0
-      if(body){
-        mesh.position.y-=wind*(k==='Sporekeeper'?.24:.065)
-        mesh.rotation.x=(k==='Ruinboar'?.24:.079)*wind-.04*strike
-      }else if(arm){
-        if(k==='Blightwisp')mesh.rotation.z=sign*(.35*Math.sin(beat)+wind-.72*strike)
-        else if(k==='Barkbound')mesh.rotation.x+=-2.4*wind-.75*strike
-        else if(k==='Duskfang')mesh.rotation.z=sign*(wind-.82*strike)
-        else if(k==='Thornstalker')mesh.rotation.x=-.15*wind+.19*strike
-        else if(k==='Sporekeeper')mesh.rotation.z=sign*(1.31*strike-.16*wind)
-        else if(k==='Hollowling'&&sign>0)mesh.rotation.x+=-1.6*wind-.4*strike
-      }
+    for(const {mesh,name} of pieces){
+      limbPose(k,name,t,walk,wind,strike,poseState)
+      mesh.position.y=model!.parts[name]!.position.y+poseState.y
+      mesh.rotation.x=poseState.x;mesh.rotation.z=poseState.z
     }
   }
   return {root,pose}
+}
+// Shared native and batched rig pose. No skeletal or asset substitution.
+type PoseState={y:number,x:number,z:number}
+const stride={Hollowling:13,Barkbound:4,Thornstalker:7,Ruinboar:10,Blightwisp:5,Sporekeeper:5,Duskfang:12}
+export function limbPose(k:Kind,name:string,t:number,walk:number,wind:number,strike:number,result:PoseState){
+  const beat=t*stride[k],body=name==='body',arm=name.startsWith('arm'),sign=name.endsWith('-1')?-1:1
+  const bob=k==='Blightwisp'?.103*Math.sin(beat*.75):.016*Math.sin(t*3)+.05*walk*Math.abs(Math.sin(beat))
+  result.y=bob-wind*(k==='Sporekeeper'?.12:.035)
+  result.x=body?0:Math.sin(beat)*sign*walk*(arm?-.49:.58)
+  result.z=0
+  if(!arm)return
+  if(k==='Blightwisp')result.z=sign*(.35*Math.sin(beat)+wind-.72*strike)
+  else if(k==='Barkbound')result.x+=-2.4*wind-.75*strike
+  else if(k==='Duskfang')result.z=sign*(wind-.82*strike)
+  else if(k==='Thornstalker')result.x=0
+  else if(k==='Sporekeeper')result.z=sign*(1.31*strike-.16*wind)
+  else if(k==='Hollowling'&&sign>0)result.x+=-1.6*wind-.4*strike
+}
+export function crowdParts(scene:Scene,k:Kind){
+  return Object.entries(sculpt(k)).map(([name,part])=>{
+    const mesh=part.mesh(k+' batch '+name,scene,true),pivot=mesh.position.clone()
+    mesh.position.setAll(0);mesh.freezeWorldMatrix()
+    return {name,mesh,pivot}
+  })
 }

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createServer } from 'vite';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine.js';
 test('headless Babylon scene renders, follows player, resets and checks occluders',async()=>{
- const host=await createServer({server:{middlewareMode:true},appType:'custom'});
+ const host=await createServer({server:{middlewareMode:true,hmr:false},appType:'custom'});
  const engine=new NullEngine({renderWidth:640,renderHeight:480});
  try {
    const {createMovementScene,obstructsCamera}=await host.ssrLoadModule('/src/rendering/movement-scene.ts');
@@ -28,7 +28,7 @@ test('headless Babylon scene renders, follows player, resets and checks occluder
 });
 
 test('Ironclad animates independently of collision and switches between elevated and trailing cameras',async()=>{
- const host=await createServer({server:{middlewareMode:true},appType:'custom'});
+ const host=await createServer({server:{middlewareMode:true,hmr:false},appType:'custom'});
  const engine=new NullEngine();
  try {
    const {createMovementScene}=await host.ssrLoadModule('/src/rendering/movement-scene.ts');
@@ -75,7 +75,7 @@ test('Ironclad animates independently of collision and switches between elevated
 });
 
 test('mill clears the player sightline, turns its sails and releases the rotor on unload',async()=>{
- const host=await createServer({server:{middlewareMode:true},appType:'custom'});
+ const host=await createServer({server:{middlewareMode:true,hmr:false},appType:'custom'});
  const engine=new NullEngine()
  try {
   const {createMovementScene}=await host.ssrLoadModule('/src/rendering/movement-scene.ts')
@@ -96,5 +96,151 @@ test('mill clears the player sightline, turns its sails and releases the rotor o
    visit(0,-12)
    assert.ok(sails.isDisposed())
   }finally{game.scene.dispose()}
+ }finally{engine.dispose();await host.close()}
+})
+
+test('swarm preview is isolated, spawns seven types and resets without touching the gate',async()=>{
+ const host=await createServer({server:{middlewareMode:true,hmr:false},appType:'custom'});
+ const engine=new NullEngine({renderWidth:640,renderHeight:480});
+ try{
+  const {createMovementScene}=await host.ssrLoadModule('/src/rendering/movement-scene.ts');
+  const g=createMovementScene(engine),idle={x:0,z:0,sprint:false,jump:false,dash:false};
+  assert.equal(g.swarmActive,false);
+  g.toggleSwarm();g.update(1/60,idle);g.render(1,1/60);
+  assert.equal(g.swarmActive,true);assert.ok(g.swarmCount>=15 && g.swarmCount<=23);
+  assert.equal(g.gates.stage,'sealed');
+  g.toggleSwarm();assert.equal(g.swarmCount,0);
+  g.fullHorde();assert.equal(g.swarmCount,200)
+  assert.deepEqual({x:g.movement.position.x,z:g.movement.position.z},{x:48,z:-62})
+  g.update(1/60,idle);g.render(1,1/60);
+  assert.equal(g.swarmDrawn,200)
+  for(let i=0;i<1800&&!g.combat.defeated;i++){if(g.combat.run.paused)g.combat.choose(0);g.update(1/60,{...idle,ability:i===110})}
+  assert.ok(g.combat.kills>0);assert.equal(g.combat.defeated,true)
+  const t=g.combat.elapsed;g.update(1/60,idle);assert.equal(g.combat.elapsed,t)
+  g.startRun();g.update(1/60,idle);g.render(1,1/60)
+  const run=g.combat.run
+  run.drop("Duskfang",g.movement.position.x+6,g.movement.position.y,g.movement.position.z)
+  g.render(1,1/60);assert.ok(g.scene.getMeshByName("shard")?.isEnabled());assert.ok(g.scene.getMeshByName("mark")?.isEnabled())
+  for(let i=0;i<38;i++)run.drop('Hollowling',g.movement.position.x,g.movement.position.y,g.movement.position.z)
+  g.update(1/60,idle);assert.equal(run.level,5);assert.ok(run.paused)
+  const frozen=g.combat.elapsed,mastery=run.mastery
+  g.update(1/60,{...idle,z:1});assert.equal(g.combat.elapsed,frozen)
+  g.combat.choose(1);g.update(1/60,idle);assert.ok(g.combat.elapsed>frozen)
+  g.startRun();assert.equal(run.level,1);assert.equal(run.mastery,mastery)
+  assert.equal(g.combat.hp,160);assert.equal(g.combat.kills,0);assert.equal(g.swarmCount,18)
+  assert.equal(g.combat.projectiles.length+g.combat.hazards.length,0)
+  assert.equal(g.gates.stage,'sealed');
+  g.update(1/60,{...idle,reset:true});assert.equal(g.swarmActive,false);
+  assert.equal(g.gates.stage,'sealed');g.scene.dispose();
+ }finally{engine.dispose();await host.close();}
+})
+test('practice stations, every rig preset and reset work in the isolated movement scene',async()=>{
+ const host=await createServer({server:{middlewareMode:true,hmr:false},appType:'custom'})
+ const engine=new NullEngine()
+ try{
+ const {createMovementScene}=await host.ssrLoadModule('/src/rendering/movement-scene.ts')
+ const {stations,presets}=await host.ssrLoadModule('/src/gameplay/movement-lab.ts')
+ const game=createMovementScene(engine,true)
+ const idle={x:0,z:0,jump:false,dash:false,sprint:false}
+ for(const [name,[x,z]] of Object.entries(stations)){
+  game.goTo(name);game.update(1/60,idle);game.render(1,.016)
+  assert.equal(game.movement.position.x,x);assert.equal(game.movement.position.z,z)
+  assert.ok(game.movement.grounded)
+ }
+ for(const name of Object.keys(presets)){
+  game.selectPreset(name);game.update(1/60,{...idle,jump:true});game.render(1,.016)
+  assert.equal(!!game.scene.getTransformNodeByName('Rune board')?.isEnabled(),name==='Rune board')
+  game.update(1/60,{...idle,reset:true})
+ }
+ const wakes=()=>game.scene.meshes.filter(m=>m.name==='Fading frost wake'&&m.isEnabled())
+ for(const name of ['Rune board','Frost skate']){
+  game.selectPreset(name);game.goTo('Wall lane')
+  for(let j=0;j<20;j++)game.update(1/60,{...idle,z:1})
+  for(let j=0;j<5;j++){game.update(1/60,{...idle,z:1});game.render(1,1/60)}
+  assert.equal(wakes().length,2)
+  for(const w of wakes()){
+   const vs=w.getVerticesData('position')
+   assert.ok(vs.every(Number.isFinite)&&Math.abs(vs[2]-vs[48+2])>.1)
+  }
+  game.setVisualMode('Classic',true);game.render(1,1/60);assert.equal(wakes().length,0)
+  game.setVisualMode('Classic',false)
+ }
+ assert.equal(game.scene.meshes.filter(m=>m.name==='Crystal runner'&&m.isEnabled()).length,2)
+ assert.equal(game.swarmActive,false);game.scene.dispose()
+ }finally{engine.dispose();await host.close()}
+})
+test('chest playtest starts in range, freezes the swarm and grants a free run-only ability',async()=>{
+ const host=await createServer({server:{middlewareMode:true,hmr:false},appType:'custom'})
+ const engine=new NullEngine()
+ try{
+  const {createMovementScene}=await host.ssrLoadModule('/src/rendering/movement-scene.ts')
+  const g=createMovementScene(engine),i={x:0,z:0,jump:false,dash:false,sprint:false},c=g.combat
+  g.startRun(true);g.update(1/60,i);g.render(1,1/60)
+  assert.equal(c.magic.nearby,0);g.openChest();assert.equal(c.magic.offers.length,3)
+  const t=c.elapsed;g.update(1/60,i);assert.equal(c.elapsed,t)
+  c.choose(0);g.update(1/60,i);assert.ok(c.elapsed>t);assert.equal(c.magic.owned.size,1)
+  assert.equal(c.run.coins,0);g.openChest();assert.ok(!c.paused)
+  const {ids}=await host.ssrLoadModule('/src/gameplay/relics.ts')
+  for(const id of ids)c.magic.owned.add(id)
+  for(let k=0;k<20;k++){g.update(1/60,i);if(k%5===0)g.render(1,1/60)}
+  assert.ok(c.magic.sparks.length>0)
+  g.startRun();assert.equal(c.magic.owned.size,0);g.scene.dispose()
+ }finally{engine.dispose();await host.close()}
+})
+test('exploration chests carry into survival, actual enemy defeats grant XP and level up',async()=>{
+ const host=await createServer({server:{middlewareMode:true,hmr:false},appType:'custom'})
+ const engine=new NullEngine()
+ try{
+  const {createMovementScene}=await host.ssrLoadModule('/src/rendering/movement-scene.ts')
+  const {sites}=await host.ssrLoadModule('/src/gameplay/eldergrove.ts')
+  const g=createMovementScene(engine),i={x:0,z:0,jump:false,dash:false,sprint:false},c=g.combat
+  const m=g.movement
+  for(const {x,z} of sites.filter(s=>s.type==='chest')){
+   m.position={x,y:m.floor(x,z-2),z:z-2}
+   g.update(1/60,i);g.openChest();assert.equal(c.magic.offers.length,3,'at '+x+','+z)
+   c.choose(0);g.openChest();assert.equal(c.magic.offers.length,0)
+  }
+  assert.equal(c.magic.owned.size,18)
+  g.startRun();assert.equal(c.magic.owned.size,18)
+  g.startRun(true);assert.equal(c.magic.owned.size,0)
+  for(let j=0;j<1200&&c.run.level<2&&!c.defeated;j++)g.update(1/60,{...i,ability:j%60===0})
+  console.log('chest spawn',c.kills,'kills',c.run.earned,'XP',c.run.level,'level')
+  assert.ok(c.kills>0&&c.run.earned>=25&&!c.run.paused&&c.run.level===2&&c.run.coins>0)
+  assert.equal(c.run.mastery,c.run.earned)
+  g.scene.dispose()
+ }finally{engine.dispose();await host.close()}
+})
+test('all exploration landmarks and secrets have safe trial approaches; forging survives combat and clears on reset',async()=>{
+ const host=await createServer({server:{middlewareMode:true,hmr:false},appType:'custom'})
+ const engine=new NullEngine()
+ try{
+  const {createMovementScene}=await host.ssrLoadModule('/src/rendering/movement-scene.ts')
+  const g=createMovementScene(engine),e=g.exploration,c=g.combat
+  const {recipes}=await host.ssrLoadModule('/src/gameplay/runes.ts')
+  g.startExplorationTrial()
+  assert.equal(c.run.coins,100);assert.equal(c.magic.owned.size,6)
+  assert.equal(e.stations.length,11);assert.equal(e.secrets.length,3)
+  for(const station of e.stations){
+   assert.ok(g.visitTrial(station.id),'approach '+station.name)
+   assert.equal(e.nearby?.id,station.id,station.name)
+  }
+  for(const secret of e.secrets){
+   assert.ok(g.visitTrial(secret.id),'approach '+secret.name)
+   assert.ok(e.secretsFound.has(secret.id),secret.name)
+  }
+  assert.equal(c.run.coins,115)
+  assert.ok(g.visitTrial('forge:0'))
+  for(const id of Object.keys(recipes))assert.ok(g.useStation('forge:0',id))
+  assert.equal(c.run.coins,79);assert.equal(c.magic.forged.size,3)
+  assert.ok(g.visitTrial('shrine:0'));assert.ok(g.useStation('shrine:0','blessing'))
+  assert.ok(g.visitTrial('merchant:0'));assert.ok(g.useStation('merchant:0','steel'))
+  assert.ok(g.visitTrial('fountain:0'));assert.ok(g.useStation('fountain:0','heal'))
+  assert.equal(c.hp,c.maxHP)
+  g.testForgingSwarm()
+  for(let i=0;i<120;i++){g.update(1/60,{x:0,z:1,jump:false,dash:false,sprint:true});if(i%20===0)g.render(1,1/60)}
+  assert.equal(c.magic.forged.size,3);assert.ok(g.swarmActive);assert.ok(c.elapsed>0)
+  g.update(1/60,{x:0,z:0,jump:false,dash:false,sprint:false,reset:true})
+  assert.equal(e.used.size,0);assert.equal(e.secretsFound.size,0);assert.equal(c.magic.forged.size,0)
+  g.scene.dispose()
  }finally{engine.dispose();await host.close()}
 })

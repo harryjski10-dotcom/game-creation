@@ -1,15 +1,30 @@
+import {abilityLab} from '../ui/ability-lab'
+import {movementMenu} from '../ui/movement-menu';
 import { placeName } from '../gameplay/eldergrove';
 import { modeFrom, preferenceKey, renderSize } from './graphics';
 import { pixelPass } from './pixel-pass';
 import { Engine } from '@babylonjs/core/Engines/engine';
+import { Vector3, Matrix } from '@babylonjs/core/Maths/math.vector';
 import { FixedStepClock } from '../core/fixed-step';
 import { RuntimeLifecycle } from '../core/lifecycle';
+import {kitFor,presets,type Preset} from '../gameplay/movement-lab'
+import {flags,type Mechanics} from '../gameplay/traversal'
 import { createMovementScene } from './movement-scene';
 import { KeyboardInput } from '../gameplay/input';
+import {levelMenu} from '../ui/level';
+import {explorationMenu} from '../ui/exploration-menu';
 
 type Hooks = { status: (message: string) => void; error: (message: string) => void };
 
 export class GameRuntime {
+  private readonly practice=location.hash==='#abilities'||new URLSearchParams(location.search).get('test')==='abilities'
+  private readonly chests=location.hash==='#chests'||new URLSearchParams(location.search).get('test')==='chests'
+  private readonly explorationTrial=location.hash==='#exploration'||new URLSearchParams(location.search).get('test')==='exploration'
+  private readonly exploration?:ReturnType<typeof explorationMenu>
+  private workshop?:ReturnType<typeof abilityLab>
+  private readonly levels:ReturnType<typeof levelMenu>;
+  private readonly lab=location.hash==='#movement'||new URLSearchParams(location.search).get('test')==='movement';
+  private removeMenu?:()=>void;
   private readonly engine: Engine;
   private readonly content: ReturnType<typeof createMovementScene>;
   private readonly clock = new FixedStepClock();
@@ -22,6 +37,27 @@ export class GameRuntime {
   private readonly place = document.querySelector<HTMLElement>('#place');
   private readonly speed = document.querySelector<HTMLElement>('#speed');
   private readonly dash = document.querySelector<HTMLElement>('#dash-status');
+  private readonly crowd = document.querySelector<HTMLElement>('#swarm-status');
+  private readonly locator = document.querySelector<HTMLElement>('#player-locator');
+  private readonly reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+  private readonly app=document.querySelector<HTMLElement>('#app');
+  private readonly hp=document.querySelector<HTMLProgressElement>('#health');
+  private readonly hpValue=document.querySelector<HTMLElement>('#health-value');
+  private readonly coins=document.querySelector<HTMLElement>('#coin-count')
+  private readonly kills=document.querySelector<HTMLElement>('#kills');
+  private readonly survival=document.querySelector<HTMLElement>('#survival');
+  private readonly guard=document.querySelector<HTMLElement>('#guard');
+  private readonly shield=document.querySelector<HTMLButtonElement>('#shieldquake');
+  private readonly shieldState=document.querySelector<HTMLElement>('#shield-state');
+  private readonly startRun=document.querySelector<HTMLButtonElement>('#start-run');
+  private readonly retry=document.querySelector<HTMLButtonElement>('#retry-run');
+  private readonly explore=document.querySelector<HTMLButtonElement>('#explore');
+  private readonly defeat=document.querySelector<HTMLElement>('#defeat');
+  private readonly score=document.querySelector<HTMLElement>('#final-score');
+  private readonly numberLayer=document.querySelector<HTMLElement>('#combat-numbers');
+  private readonly numbers:HTMLSpanElement[]=[];
+  private readonly projectPoint=Vector3.Zero();
+
 
   constructor(canvas: HTMLCanvasElement, hooks: Hooks) {
     this.hooks = hooks;
@@ -29,13 +65,43 @@ export class GameRuntime {
     const engine = new Engine(canvas, false, { preserveDrawingBuffer: false, stencil: true });
     this.engine = engine;
     try {
-      this.content = createMovementScene(engine);
+      this.content = createMovementScene(engine,this.lab);
+      const query=new URLSearchParams(location.search),name=query.get('kit')??'Ironclad';
+      if(!this.lab&&(this.practice||this.chests||['combat','progression'].includes(query.get('test')??''))&&Object.prototype.hasOwnProperty.call(presets,name)){
+        const kit=kitFor(name as Preset);
+        const moves=query.get('moves')?.split(',');
+        if(moves)for(const k of Object.keys(flags) as (keyof Mechanics)[])kit.features[k]=moves.includes(k);
+        this.content.movement.setKit(kit);
+        this.content.startRun(this.chests||this.practice);
+      }
+      if(this.explorationTrial&&!this.lab){this.content.startExplorationTrial();this.content.visitTrial('forge:0')}
       this.setPass = pixelPass(this.content.scene.activeCamera!);
     } catch (error) {
       engine.dispose();
       throw error;
     }
     this.input = new KeyboardInput();
+    const resume=()=>{this.clock.reset();this.lastFrame=null;this.focusGame()}
+    this.levels=levelMenu(this.content.combat,()=>this.input.clear(),resume,this.chestAction,this.practice||this.explorationTrial)
+    if(!this.lab)this.exploration=explorationMenu(this.content,()=>this.input.clear(),resume,this.explorationTrial,this.practice||this.explorationTrial)
+    if(this.practice&&!this.lab){
+      this.workshop=abilityLab(this.content.combat,()=>this.input.clear(),resume)
+      this.workshop.open()
+    }
+    this.app?.classList.toggle('lab',this.lab);
+    if(this.lab)this.removeMenu=movementMenu(this.content,canvas);
+    for(let i=0;i<16;i++){
+      const span=document.createElement('span');span.className='combat-number';span.hidden=true;
+      this.numberLayer?.append(span);this.numbers.push(span);
+    }
+    this.startRun?.addEventListener('click',this.begin);
+    this.retry?.addEventListener('click',this.begin);
+    this.explore?.addEventListener('click',this.exploreMap);
+    this.shield?.addEventListener('click',this.activateShield);
+    canvas.addEventListener('pointerdown',this.pressAttack);
+    window.addEventListener('pointerup',this.releaseAttack);
+    window.addEventListener('pointercancel',this.releaseAttack);
+
     if (this.selector) {
       try { this.selector.value = modeFrom(localStorage.getItem(preferenceKey)); }
       catch { this.selector.value = 'Classic'; }
@@ -43,6 +109,7 @@ export class GameRuntime {
     }
     window.addEventListener('keydown', this.view);
     window.addEventListener('resize', this.resize);
+    this.reduced.addEventListener('change',this.resize);
     document.addEventListener('visibilitychange', this.visibility);
     window.addEventListener('pagehide', this.pagehide);
     window.addEventListener('pageshow', this.visibility);
@@ -53,6 +120,8 @@ export class GameRuntime {
     const dt = this.lastFrame === null ? 0 : (now - this.lastFrame) / 1000;
     this.lastFrame = now;
     try {
+      if(this.workshop?.active||this.exploration?.active)return;
+      if(this.content.combat.paused){this.levels.update();return;}
       const { alpha } = this.clock.advance(dt, (step) => this.content.update(step, this.input.sample()));
       this.content.render(alpha, dt);
       const m=this.content.movement;
@@ -63,6 +132,18 @@ export class GameRuntime {
         stage==='exit'?'Walk north through the turquoise gate':'Realm complete · Preview ends here · R to reset';
       if(this.place && this.place.textContent!==name)this.place.textContent=name;
       if(this.speed) this.speed.textContent = Math.hypot(m.velocity.x,m.velocity.z).toFixed(1)+' m/s';
+      if(this.crowd)this.crowd.textContent=this.content.swarmActive?String(this.content.swarmCount):'Off';
+      if(this.locator){
+        const canvas=this.engine.getRenderingCanvas(),cam=this.content.scene.activeCamera;
+        if(this.content.focusNeeded&&cam&&canvas){
+          const p=this.content.playerPosition,point=Vector3.Project(new Vector3(p.x,p.y+2.40,p.z),Matrix.IdentityReadOnly,
+            this.content.scene.getTransformMatrix(),cam.viewport.toGlobal(canvas.clientWidth,canvas.clientHeight));
+          const visible=point.z>=0&&point.z<=1&&point.x>5&&point.y>5&&point.x<canvas.clientWidth-5&&point.y<canvas.clientHeight-5;
+          this.locator.hidden=!visible;
+          if(visible)this.locator.style.transform='translate3d('+Math.round(point.x)+'px,'+Math.round(point.y)+'px,0) translate(-50%,-50%) rotate(45deg)';
+        }else this.locator.hidden=true;
+      }
+      this.combatHud();this.levels.update();this.exploration?.update();
       if(this.dash) this.dash.textContent = m.cooldown>0 ? m.cooldown.toFixed(1)+'s' : 'Ready';
     } catch (error) {
       this.dispose();
@@ -70,9 +151,65 @@ export class GameRuntime {
     }
   };
 
+  private readonly chestAction=()=>{
+    this.content.openChest();this.levels.update()
+  }
+  private readonly focusGame=()=>this.engine.getRenderingCanvas()?.focus({preventScroll:true});
+  private readonly begin=()=>{this.input.clear();if(this.content.swarmActive&&!this.content.combat.defeated)this.content.toggleSwarm();else this.content.startRun(this.chests||this.practice);this.focusGame();};
+  private readonly exploreMap=()=>{this.input.clear();this.content.update(1/60,{x:0,z:0,sprint:false,jump:false,dash:false,reset:true});this.focusGame();};
+  private readonly activateShield=()=>{this.input.triggerAbility();this.focusGame();};
+  private readonly pressAttack=(event:PointerEvent)=>{if(event.button===0){this.focusGame();this.input.setAttack(true);}};
+  private readonly releaseAttack=()=>this.input.setAttack(false);
+  private combatHud(){
+    const c=this.content.combat,seconds=Math.floor(c.elapsed),time=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
+    this.app?.classList.toggle('in-combat',this.content.swarmActive);
+    if(this.hp){this.hp.max=c.maxHP;this.hp.value=c.hp;}
+    if(this.hpValue)this.hpValue.textContent=c.hp+' / '+c.maxHP;
+    if(this.coins&&this.coins.textContent!==String(c.run.coins)){
+      this.coins.textContent=String(c.run.coins)
+      const purse=this.coins.closest('#purse')
+      if(c.run.coins&&!this.reduced.matches&&purse){
+        purse.classList.add('received')
+        purse.addEventListener('animationend',()=>purse.classList.remove('received'),{once:true})
+      }
+    }
+    if(this.kills)this.kills.textContent=String(c.kills);
+    if(this.survival)this.survival.textContent=time;
+    if(this.guard)this.guard.textContent=c.guard===3?'Charged':c.guard+' / 3';
+    if(this.shield){this.shield.disabled=c.cooldown>0||c.defeated;}
+    if(this.shieldState)this.shieldState.textContent=c.cooldown>0?c.cooldown.toFixed(1)+'s':'Ready';
+    if(this.startRun){this.startRun.textContent=this.content.swarmActive?'End survival':'Start survival';}
+    if(this.defeat&&this.defeat.hidden===c.defeated){
+      this.defeat.hidden=!c.defeated;
+      if(c.defeated){this.input.clear();if(this.score)this.score.textContent=c.kills+' defeated · '+time+' survived · Level '+c.run.level+' · '+c.run.coins+' coins · +'+c.run.earned+((this.practice||this.explorationTrial)?' practice XP':' mastery XP');this.retry?.focus();}
+    }
+    const cam=this.content.scene.activeCamera,canvas=this.engine.getRenderingCanvas();
+    let n=0;
+    if(cam&&canvas){
+      const viewport=cam.viewport.toGlobal(canvas.clientWidth,canvas.clientHeight),matrix=this.content.scene.getTransformMatrix();
+      for(let i=c.effects.length-1;i>=0&&n<this.numbers.length;i--){
+        const e=c.effects[i]!;if(e.amount<=0||!['hit','defeat','hurt','block'].includes(e.kind))continue;
+        this.projectPoint.set(e.x+this.content.worldOffset,e.y+(this.reduced.matches?0:(1-e.life/e.total)*.72),e.z);
+        const point=Vector3.Project(this.projectPoint,Matrix.IdentityReadOnly,matrix,viewport);
+        if(point.z<0||point.z>1||point.x<8||point.x>canvas.clientWidth-8||point.y<8||point.y>canvas.clientHeight-8)continue;
+        const el=this.numbers[n++]!;el.hidden=false;el.dataset.kind=e.kind;el.textContent=e.kind==='block'?'Guard −'+e.amount:e.kind==='hurt'?'−'+e.amount:String(e.amount);
+        el.style.transform='translate3d('+Math.round(point.x)+'px,'+Math.round(point.y)+'px,0) translate(-50%,-50%)';
+        el.style.opacity=String(Math.min(1,e.life*5));
+      }
+    }
+    for(;n<this.numbers.length;n++)this.numbers[n]!.hidden=true;
+  }
   private readonly view = (event: KeyboardEvent): void => {
+    if(this.content.combat.paused||this.workshop?.active||this.exploration?.active)return;
+    if(this.lab&&event.code!=='KeyC')return;
+    if(event.code==='KeyR' &&this.content.combat.defeated&&!event.repeat&&!event.ctrlKey&&!event.metaKey&&!event.altKey){this.exploreMap();return;}
     if(event.target===this.selector)return;
+    if(event.code==='KeyB'&&!event.repeat&&!event.ctrlKey&&!event.altKey&&!event.metaKey){
+      if(this.exploration?.available)this.exploration.open();else this.chestAction();return
+    }
     if(event.code==='KeyG' && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey)this.content.preview();
+    if(event.code==='KeyH' && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey) this.content.toggleSwarm();
+    if(event.code==='KeyJ' && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey) this.content.fullHorde();
     if(event.code==='KeyC' && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey) this.content.toggleView();
   };
 
@@ -82,6 +219,7 @@ export class GameRuntime {
     if (!canvas) return;
     const mode = modeFrom(this.selector?.value ?? null);
     this.setPass(mode);
+    this.content.setVisualMode(mode,this.reduced.matches);
     const size = renderSize(canvas.clientWidth, canvas.clientHeight, mode);
     this.engine.setSize(size.width, size.height);
     canvas.style.imageRendering = mode === 'Smooth' ? 'auto' : 'pixelated';
@@ -110,7 +248,7 @@ export class GameRuntime {
     this.clock.reset();
     this.resize();
     this.engine.runRenderLoop(this.frame);
-    this.hooks.status('Eldergrove · Ironclad');
+    this.hooks.status(this.lab?'Ironclad · Practice course':'Eldergrove · Ironclad');
   }
 
   pause(): void {
@@ -127,12 +265,21 @@ export class GameRuntime {
     this.engine.stopRenderLoop(this.frame);
     window.removeEventListener('keydown', this.view);
     window.removeEventListener('resize', this.resize);
+    this.reduced.removeEventListener('change',this.resize);
     document.removeEventListener('visibilitychange', this.visibility);
     window.removeEventListener('pagehide', this.pagehide);
     window.removeEventListener('pageshow', this.visibility);
     this.clock.reset();
     this.selector?.removeEventListener('change', this.changeGraphics);
-    this.input.dispose();
+    this.startRun?.removeEventListener('click',this.begin);
+    this.retry?.removeEventListener('click',this.begin);
+    this.explore?.removeEventListener('click',this.exploreMap);
+    this.shield?.removeEventListener('click',this.activateShield);
+    this.engine.getRenderingCanvas()?.removeEventListener('pointerdown',this.pressAttack);
+    window.removeEventListener('pointerup',this.releaseAttack);
+    window.removeEventListener('pointercancel',this.releaseAttack);
+    this.numbers.forEach(n=>n.remove());
+    this.workshop?.dispose();this.exploration?.dispose();this.levels.dispose();this.removeMenu?.();this.input.dispose();
     this.content.scene.dispose();
     this.engine.dispose();
   }

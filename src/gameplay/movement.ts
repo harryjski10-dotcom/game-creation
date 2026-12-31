@@ -1,8 +1,9 @@
+import {Traversal,type Kit} from './traversal.ts';
 import { COURSE, COURSE_RADIUS, SPAWN } from './course.ts';
 import type { Box } from './course.ts';
 
 export type Position = { x: number; y: number; z: number };
-export type Intent = { x: number; z: number; sprint: boolean; jump: boolean; dash: boolean; reset?: boolean };
+export type Intent = { x: number; z: number; sprint: boolean; jump: boolean; dash: boolean; reset?: boolean; ability?: boolean; attack?: boolean; roll?: boolean; slide?: boolean; heldJump?: boolean };
 export type MovementProfile = {
   speed: number; sprintSpeed: number; acceleration: number; braking: number;
   airControl: number; jumpSpeed: number; dashSpeed: number; dashDuration: number; dashCooldown: number;
@@ -34,10 +35,17 @@ export class Movement {
   grounded = true;
   dashRemaining = 0;
   cooldown = 0;
+  rolling=false; dodgeDuration=.18;
   private dashDirection = {x:0,z:1};
   private coyote = .10;
   private jumpBuffer = 0;
-  readonly profile: MovementProfile;
+  profile: MovementProfile;
+  traversal?:Traversal;
+  setKit(kit:Kit){
+    this.profile=kit.profile;this.traversal=new Traversal(kit);
+    this.rolling=false;this.dashRemaining=this.cooldown=this.jumpBuffer=0;
+    this.coyote=this.grounded?.1:0;
+  }
   readonly obstacles: readonly Box[];
   readonly radius: number;
   readonly floor:(x:number,z:number)=>number;
@@ -46,7 +54,7 @@ export class Movement {
     this.profile=profile;this.obstacles=obstacles;this.radius=radius;
   }
   reset() {
-    this.position={...SPAWN}; this.previous={...SPAWN}; this.velocity={x:0,y:0,z:0};
+    this.rolling=false;this.traversal?.reset();this.position={...SPAWN}; this.previous={...SPAWN}; this.velocity={x:0,y:0,z:0};
     this.facing=0; this.grounded=true; this.dashRemaining=0; this.cooldown=0;
     this.coyote=.10; this.jumpBuffer=0;
   }
@@ -55,30 +63,35 @@ export class Movement {
     this.velocity.x+=x*(1-this.profile.knockbackResistance);
     this.velocity.z+=z*(1-this.profile.knockbackResistance);
   }
-  update(dt:number, input:Intent) {
+  update(dt:number, input:Intent, speedFactor=1,jumpFactor=1) {
     if (input.reset) {this.reset();return;}
     this.previous={...this.position};
     const move = norm(input.x,input.z);
     const moving=Math.hypot(move.x,move.z)>EPS;
     this.cooldown=Math.max(0,this.cooldown-dt);
     this.coyote=this.grounded ? .10 : Math.max(0,this.coyote-dt);
-    this.jumpBuffer=input.jump ? .12 : Math.max(0,this.jumpBuffer-dt);
+    const tr=this.traversal,f=tr?.kit.features;
+    const jump=input.jump&&f?.jump!==false;
+    tr?.prepare(this,{...input,jump:jump&&this.coyote<=0},dt);
+    this.jumpBuffer=jump&&!(tr&&!this.coyote&&(f?.double||f?.kick)) ? .12 : Math.max(0,this.jumpBuffer-dt);
     if (this.jumpBuffer>0 && this.coyote>0) {
-      this.velocity.y=this.profile.jumpSpeed; this.grounded=false; this.coyote=0; this.jumpBuffer=0;
+      this.velocity.y=this.profile.jumpSpeed*jumpFactor; this.grounded=false; this.coyote=0; this.jumpBuffer=0;
     }
-    if (input.dash && this.cooldown<=EPS) {
+    if(!this.dashRemaining)this.rolling=false;
+    if (((input.dash&&f?.dash!==false)||(input.roll&&f?.roll)) && this.cooldown<=EPS && !this.dashRemaining && !tr?.plunge) {
+      this.rolling=!!input.roll&&!!f?.roll;
       this.dashDirection = moving ? move : {x:Math.sin(this.facing),z:Math.cos(this.facing)};
-      this.dashRemaining=this.profile.dashDuration;
+      this.dashRemaining=this.dodgeDuration=this.rolling?.38:this.profile.dashDuration;
       this.cooldown=this.profile.dashCooldown;
     }
     if (this.dashRemaining>0) {
-      this.velocity.x=this.dashDirection.x*this.profile.dashSpeed;
-      this.velocity.z=this.dashDirection.z*this.profile.dashSpeed;
+      this.velocity.x=this.dashDirection.x*(this.rolling?11:this.profile.dashSpeed);
+      this.velocity.z=this.dashDirection.z*(this.rolling?11:this.profile.dashSpeed);
       this.facing=Math.atan2(this.dashDirection.x,this.dashDirection.z);
       this.dashRemaining=Math.max(0,this.dashRemaining-dt);
     } else {
-      const target = input.sprint ? this.profile.sprintSpeed : this.profile.speed;
-      const rate=(moving?this.profile.acceleration:this.profile.braking)*(this.grounded?1:this.profile.airControl);
+      const target = speedFactor*(input.sprint && f?.sprint!==false ? this.profile.sprintSpeed : this.profile.speed);
+      const rate=(tr?.steer(this,dt,moving)??1)*(moving?this.profile.acceleration:this.profile.braking)*(this.grounded?1:this.profile.airControl);
       // Limit the length of the acceleration vector, not each diagonal axis.
       const dx=move.x*target-this.velocity.x, dz=move.z*target-this.velocity.z;
       const delta=Math.hypot(dx,dz), ratio=delta>EPS?Math.min(1,rate*dt/delta):0;
@@ -89,10 +102,14 @@ export class Movement {
         this.facing+=approach(0,diff,this.profile.turnRate*dt);
       }
     }
+    if(tr?.running)this.facing=Math.atan2(this.velocity.x,this.velocity.z)
     this.moveAxis('x',this.velocity.x*dt);
     this.moveAxis('z',this.velocity.z*dt);
     this.velocity.y-=GRAVITY*dt;
+    tr?.vertical(this,dt);
+    const airborne=!this.grounded,impact=-this.velocity.y;
     this.vertical(this.velocity.y*dt);
+    if(airborne&&this.grounded)tr?.land(this,impact,input);
   }
   private moveAxis(axis:'x'|'z', delta:number) {
     const other=axis==='x'?'z':'x';
