@@ -17,7 +17,7 @@ try{
  await page.goto(url+'/?test=visual',{timeout:60000})
  const panel=page.locator('#visual-workshop');await panel.waitFor({timeout:60000})
  const capture=async name=>{await page.screenshot({path:join(out,name+'.png'),timeout:60000});report.captures.push(name)}
- for(const id of ['Ironclad','Embermage','Thornwalker','Rift Rider','Runegolem','Gravecaller','Bloodforged','Scrapling','Rootkeeper','Runesmith','Frostweaver']){
+ for(const id of ['Ironclad','Embermage','Thornwalker','Rift Rider','Runegolem','Gravecaller','Bloodforged','Scrapling','Rootkeeper','Runesmith','Windstrider','Frostweaver']){
   await panel.locator('[data-character]').selectOption(id)
   await panel.locator('[data-camera]').selectOption('Close')
   await panel.locator('[data-graphics]').selectOption('Smooth')

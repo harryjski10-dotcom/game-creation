@@ -9,12 +9,12 @@ export function musicFor(menu:boolean,boss?:{kind:'sentinel'|'beast';finished:bo
  if(shot==='sentinel'||shot==='beast')return shot
  return boss&&!boss.finished?boss.kind:'eldergrove'
 }
-type Cue='axe'|'spectral'|'ratchet'|'soil'|'grass'|'stone'|'water'|'jump'|'land'|'blade'|'shield'|'hit'|'hurt'|'enemy'|'magic'|'xp'|'coin'|'level'|'chest'|'select'|'forge'|'boss'|'phase'|'victory'|'bird'
+type Cue='wind'|'axe'|'spectral'|'ratchet'|'soil'|'grass'|'stone'|'water'|'jump'|'land'|'blade'|'shield'|'hit'|'hurt'|'enemy'|'magic'|'xp'|'coin'|'level'|'chest'|'select'|'forge'|'boss'|'phase'|'victory'|'bird'
 type Tone=[frequency:number,duration:number,filter:number,volume:number,noise:number,end:number]
 const cues:Record<Cue,Tone>={
  soil:[98,.14,880,.16,.72,54],grass:[75,.14,1200,.15,.9,48],stone:[115,.11,2200,.16,.65,65],water:[265,.27,1700,.22,.9,100],
  jump:[130,.15,760,.15,.7,250],land:[70,.20,660,.25,.80,35],
- axe:[196,.26,2600,.22,.77,54],spectral:[740,.36,1450,.13,.23,132],ratchet:[295,.105,3900,.15,.83,84],
+ wind:[288,.24,1900,.18,.77,81],axe:[196,.26,2600,.22,.77,54],spectral:[740,.36,1450,.13,.23,132],ratchet:[295,.105,3900,.15,.83,84],
  blade:[340,.17,3600,.19,.63,105],shield:[92,.47,1300,.32,.52,42],hit:[145,.11,1500,.16,.5,64],
  hurt:[92,.24,600,.24,.66,52],enemy:[88,.28,810,.18,.75,42],magic:[470,.23,2400,.12,.19,910],
  xp:[950,.09,3500,.12,.02,1450],coin:[1560,.15,6200,.15,.08,1030],level:[440,.35,1800,.19,.02,880],
@@ -105,7 +105,8 @@ export function realmAudio(game:Game,prefs:()=>UiPreferences){
   lastXP=c.run.earned;lastCoins=c.run.coins;lastLevel=c.run.level;lastChests=c.magic.opened.size;lastUsed=game.exploration.used.size
   for(const effect of c.effects)if(!effectsSeen.has(effect)){
    effectsSeen.add(effect)
-   const key:Cue=effect.kind==='release'?(c.character==='Scrapling'?'ratchet':c.character==='Frostweaver'?'magic':'spectral'):
+   const key:Cue=effect.kind==='gust'||effect.kind==='tempest'||effect.kind==='thrust'||c.monk&&(effect.kind==='slash'||effect.kind==='shield'||effect.kind==='block')?'wind':
+    effect.kind==='release'?(c.character==='Scrapling'?'ratchet':c.character==='Frostweaver'?'magic':'spectral'):
     effect.kind==='slash'?(c.character==='Bloodforged'?'axe':c.character==='Rootkeeper'?'land':c.character==='Runesmith'?'forge':'blade'):effect.kind==='shield'||effect.kind==='block'?'shield':effect.kind==='hurt'?'hurt':effect.kind==='slam'||effect.kind==='ram'||effect.kind==='rally'?'enemy':'hit';cue(key,key==='hit'?.09:.18)
   }
   for(const spark of c.magic.sparks)if(!magicSeen.has(spark)){magicSeen.add(spark);cue('magic',.25,.7)}

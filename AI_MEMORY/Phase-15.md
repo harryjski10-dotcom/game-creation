@@ -1,5 +1,5 @@
 # Phase 15 — Character expansion
-Status: **owner-authorized; eleven forms playable in development, Windstrider design reopened, production art pending**. 31 December 2026.
+Status: **twelve playable development forms, production art and live acceptance pending**. 31 December 2026.
 
 ## Authority and scope
 The owner approved Phase 14 and requested continuous Phase 15 without routine approval. Preserve Eldergrove, enemies, bosses, universal powers, both graphics modes and Ironclad. Use [Character Design](Character-Design.md), [Art Bible](Art-Bible.md), [Economy](Economy-Progression.md), [Ability Design](Ability-Design.md), [Story](Story-Lore.md) and [Phase 14](Phase-14.md). The roster in Character Design is authoritative; conflicting older Nightblade/Dawnwarden/Brewmaster names in Ability Design are not replacement forms. Second starter Embermage is consistent with full-game planning; intro still represents one adventurer discovering the Seal.
@@ -62,6 +62,22 @@ The original catalogue had only two frost powers and three recipes. To preserve 
 
 Owner reopened the final character design. Recovered the exact private monk reference and recorded its identifying details in [Character Design](Character-Design.md#11--windstrider). The owner requires a bō staff, spinning staff block, backflips and varied acrobatics, one-click combos and character-specific abilities. Retain the old stats and unlock. The specific animation sequence and Q ability are proposals in the design register. No source asset redistributed, gameplay code changed or playable status claimed.
 
+## Checkpoint 15E
+
+31 December 2026. Continued from GitHub `31fde0b`. The owner confirmed the [Windstrider](Character-Design.md#11--windstrider) movement, five-hit staff chain, four wind actions and starting stats. All twelve forms now have playable implementations. None of the previously selected external assets were replaced by a new third-party download.
+
+- The [custom monk rig](Character-Assets.md) reuses shared meshes and the existing locomotion, guard, reaction, defeat and Ashen Seal reveal systems. Both hands follow the bō. The staff clears the torso during a thrust and levels during a knee slide. Camera orbit preserves the player's dodge input direction.
+- The controller triggers directional flips on accepted actions. A second jump carries rotation into a tuck. Wall kicks and running off an edge trigger dismounts. Physical movement governs collision and landing. Smoothed compression and staff recovery reduce abrupt changes between ticks.
+- The contact clock covers two forward sweeps, narrow 3.45 m thrust, spin and airborne finisher. Q triggers Cyclone Vault on takeoff and its burst on landing. Dodge triggers Gale Step, block maintains Whirlwind Guard and block plus attack triggers Tempest Sweep. These controls reuse the shared input mappings. Damage and timing are provisional.
+- The Ashen Seal reads the existing fast-clear flag for a completed realm within ten minutes. The v2 journal accepts older saves and stores the separate Tempest cooldown when applicable. The Visual Lab supports direct selection without unlocking, animation and attack previews, a real Ranger Lodge wall run and isolated encounters. Use the default character movement preset for the acrobatic previews.
+
+### Verification and limitations
+
+- All 173 regression tests passed. Production TypeScript and Vite build and all nine entry routes passed. The existing large bundle advisory remains.
+- Babylon NullEngine exercised all twelve forms in both modes and all three cameras. Tests cover Lab save isolation, the lodge wall, combo timing and overlap, airborne finisher, frontal and rear arrows, one landing burst, timed unlock, saved cooldown and frame-to-frame rotations during the second jump and guard release.
+- Checked Blender geometry from the front, side and rear, including slide, thrust and guard poses. For the offline exporter use `ASH_POSE=guard`, `slide`, `run`, `frontflip`, `backflip`, `twist`, `tuck`, `vault`, `tempest` or `contact` with `ASH_COMBO=3` for thrust. The separate 60 fps preview uses actual joint matrices and effect geometry under studio lighting. It does not measure live frame rate.
+- Playwright could not launch because Chromium is absent. WebGL appearance, physical controls, audible playback and hardware performance remain open. No release or merge. Private version 12 stays on Phase 14.
+
 ## Exact next action
 
-Use the recovered reference to develop the original custom monk rig and compare the front, side and rear appearance before final visual approval. Implement the agreed staff combat and acrobatic movement using shared systems, then the innate Q ability and existing unlock path. Windstrider remains unavailable pending implementation and testing.
+On a WebGL-capable review build open `?test=visual`, choose Windstrider with the default preset, compare the face, copper wrap, trousers and staff to the saved monk study, then preview the lodge dismount, interrupted double jump, knee slide, guard and full combo. Check both graphics modes and all three cameras with keyboard, mouse, trackpad and controller. Record owner feedback and device results before production acceptance or release.

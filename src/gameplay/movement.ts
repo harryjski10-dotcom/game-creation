@@ -3,7 +3,7 @@ import { COURSE, COURSE_RADIUS, SPAWN } from './course.ts';
 import type { Box } from './course.ts';
 
 export type Position = { x: number; y: number; z: number };
-export type Intent = { x: number; z: number; sprint: boolean; jump: boolean; dash: boolean; reset?: boolean; ability?: boolean; attack?: boolean; block?: boolean; roll?: boolean; slide?: boolean; heldJump?: boolean; grapple?:boolean };
+export type Intent = { x: number; z: number; sprint: boolean; jump: boolean; dash: boolean; reset?: boolean; ability?: boolean; attack?: boolean; block?: boolean; roll?: boolean; slide?: boolean; heldJump?: boolean; grapple?:boolean; dodgeAngle?:number };
 export type MovementProfile = {
   speed: number; sprintSpeed: number; acceleration: number; braking: number;
   airControl: number; jumpSpeed: number; dashSpeed: number; dashDuration: number; dashCooldown: number;
@@ -60,6 +60,11 @@ export class Movement {
     this.facing=0; this.grounded=true; this.dashRemaining=0; this.cooldown=0;
     this.coyote=.10; this.jumpBuffer=0;
   }
+  // Non-input launches still obey the same floor, ceiling and wall sweeps.
+  launch(speed:number){
+    this.velocity.y=speed;this.grounded=false;this.coyote=this.jumpBuffer=0
+    if(this.traversal)this.traversal.slide=false
+  }
   applyKnockback(x:number,z:number) {
     this.dashRemaining=0;
     this.velocity.x+=x*(1-this.profile.knockbackResistance);
@@ -75,10 +80,13 @@ export class Movement {
     this.coyote=this.grounded ? .10 : Math.max(0,this.coyote-dt);
     const tr=this.traversal,f=tr?.kit.features;
     const jump=input.jump&&f?.jump!==false;
+    // The double jump belongs to a second press even during coyote time.
+    if(tr?.wind&&!this.grounded&&this.velocity.y>0)this.coyote=0
     tr?.prepare(this,{...input,jump:jump&&this.coyote<=0},dt);
     this.jumpBuffer=jump&&!(tr&&!this.coyote&&(f?.double||f?.kick)) ? .12 : Math.max(0,this.jumpBuffer-dt);
     if (this.jumpBuffer>0 && this.coyote>0) {
-      this.didJump=true;this.velocity.y=this.profile.jumpSpeed*jumpFactor; this.grounded=false; this.coyote=0; this.jumpBuffer=0;
+      this.didJump=true;this.launch(this.profile.jumpSpeed*jumpFactor)
+      if(moving)tr?.wind?.start('front',.71*jumpFactor)
     }
     if(!this.dashRemaining)this.rolling=false;
     if (((input.dash&&f?.dash!==false)||(input.roll&&f?.roll)) && this.cooldown<=EPS && !this.dashRemaining && !tr?.plunge) {
@@ -86,11 +94,17 @@ export class Movement {
       this.dashDirection = moving ? move : {x:Math.sin(this.facing),z:Math.cos(this.facing)};
       this.dashRemaining=this.dodgeDuration=this.rolling?.38:this.profile.dashDuration;
       this.cooldown=this.profile.dashCooldown;
+      if(tr?.wind&&!this.rolling){
+        const a=input.dodgeAngle??Math.atan2(move.x,move.z)
+        const kind=Math.cos(a)<-.66?'back':Math.sin(a)>.66?'right':Math.sin(a)<-.66?'left':'front'
+        if(this.grounded)this.launch(5.65)
+        tr.wind.start(kind,.43)
+      }
     }
     if (this.dashRemaining>0) {
       this.velocity.x=this.dashDirection.x*(this.rolling?11:this.profile.dashSpeed);
       this.velocity.z=this.dashDirection.z*(this.rolling?11:this.profile.dashSpeed);
-      this.facing=Math.atan2(this.dashDirection.x,this.dashDirection.z);
+      if(!tr?.wind||this.rolling)this.facing=Math.atan2(this.dashDirection.x,this.dashDirection.z);
       this.dashRemaining=Math.max(0,this.dashRemaining-dt);
     } else {
       const target = speedFactor*(input.sprint && f?.sprint!==false ? this.profile.sprintSpeed : this.profile.speed);
@@ -99,7 +113,8 @@ export class Movement {
       const dx=move.x*target-this.velocity.x, dz=move.z*target-this.velocity.z;
       const delta=Math.hypot(dx,dz), ratio=delta>EPS?Math.min(1,rate*dt/delta):0;
       this.velocity.x+=dx*ratio;this.velocity.z+=dz*ratio;
-      if(moving) {
+      const flipping=tr?.wind?.kind
+      if(moving&&flipping!=='back'&&flipping!=='left'&&flipping!=='right') {
         const targetAngle=Math.atan2(move.x,move.z);
         const diff=Math.atan2(Math.sin(targetAngle-this.facing),Math.cos(targetAngle-this.facing));
         this.facing+=approach(0,diff,this.profile.turnRate*dt);

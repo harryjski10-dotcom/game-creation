@@ -11,7 +11,7 @@ export function snapshot(c:Combat,e:Exploration,r:Round,p:{x:number,z:number},cr
  const {level,xp,coins,earned,ranks,choices,drops}=c.run
  const {owned,opened,offers,forged}=c.magic
  const {hp,kills,dealt,elapsed,cooldown,guard,style,path}=c
- return {character:c.character,coinsEarned:c.run.coinsEarned,masteryEarned:c.run.masteryEarned,boss:boss?{hp:Math.max(1,boss.hp),phase:boss.phase,maxHp:boss.maxHp}:null,phase:r.phase,ticks:r.ticks,waveDefeated:r.defeated,breakTicks:r.breakTicks,x:p.x,z:p.z,crystals:[...crystals],
+ return {tempestCooldown:c.character==='Windstrider'?c.tempestCooldown:undefined,character:c.character,coinsEarned:c.run.coinsEarned,masteryEarned:c.run.masteryEarned,boss:boss?{hp:Math.max(1,boss.hp),phase:boss.phase,maxHp:boss.maxHp}:null,phase:r.phase,ticks:r.ticks,waveDefeated:r.defeated,breakTicks:r.breakTicks,x:p.x,z:p.z,crystals:[...crystals],
   combat:{hp,kills,dealt,elapsed,cooldown,guard,style,path},
   run:{level,xp,coins,earned,ranks,choices,drops},
   owned:[...owned],opened:[...opened],offers,forged:[...forged],
@@ -24,7 +24,7 @@ const coord=(n:number)=>Number.isFinite(n)&&Math.abs(n)<=300
 function valid(s:Save){
  const a=s.run,b=s.combat
  const range={first:[0,17999],sentinel:[18000,18000],rest:[18000,18719],second:[18000,35999],gate:[36000,36000],beast:[36000,36000],exit:[36000,36000]}[s.phase]
- return (s.character===undefined||playable(s.character))&&[s.coinsEarned,s.masteryEarned].every(v=>v===undefined||v===null||count(v))&&(!s.boss||(count(s.boss.hp)&&s.boss.hp>0&&s.boss.hp<=3000&&(s.boss.maxHp===undefined||(count(s.boss.maxHp)&&s.boss.maxHp>=s.boss.hp&&s.boss.maxHp<=3000))&&[1,2,3].includes(s.boss.phase)))&&
+ return (s.tempestCooldown===undefined||Number.isFinite(s.tempestCooldown)&&s.tempestCooldown>=0&&s.tempestCooldown<=5)&&(s.character===undefined||playable(s.character))&&[s.coinsEarned,s.masteryEarned].every(v=>v===undefined||v===null||count(v))&&(!s.boss||(count(s.boss.hp)&&s.boss.hp>0&&s.boss.hp<=3000&&(s.boss.maxHp===undefined||(count(s.boss.maxHp)&&s.boss.maxHp>=s.boss.hp&&s.boss.maxHp<=3000))&&[1,2,3].includes(s.boss.phase)))&&
  Object.keys(a).length===7&&Object.keys(b).length===8&&Object.keys(a.ranks).length===Object.keys(upgrades).length&&
  range&&(s.waveDefeated===undefined||(count(s.waveDefeated)&&s.waveDefeated<waveQuota(Math.min(40,Math.floor(s.ticks/900)+1))))&&(s.breakTicks===undefined||(count(s.breakTicks)&&s.breakTicks<=WAVE_BREAK))&&count(s.ticks)&&s.ticks>=range[0]!&&s.ticks<=range[1]!&&coord(s.x)&&coord(s.z)&&
  [a.level,a.xp,a.coins,a.earned,b.guard,b.kills,b.dealt].every(count)&&a.level>=1&&
@@ -39,7 +39,7 @@ function valid(s:Save){
  Array.isArray(a.drops)&&a.drops.length<=256&&a.drops.every(d=>coord(d.x)&&coord(d.y)&&coord(d.z)&&count(d.xp)&&count(d.coins))
 }
 export function restore(s:Save,c:Combat,e:Exploration,r:Round){
- c.selectCharacter(s.character??'Ironclad');r.phase=s.phase;r.ticks=r.fighting?Math.floor(s.ticks/900)*900:s.ticks;r.defeated=s.waveDefeated??0;r.breakTicks=s.breakTicks??0
+ c.selectCharacter(s.character??'Ironclad');c.tempestCooldown=s.tempestCooldown??0;r.phase=s.phase;r.ticks=r.fighting?Math.floor(s.ticks/900)*900:s.ticks;r.defeated=s.waveDefeated??0;r.breakTicks=s.breakTicks??0
  Object.assign(c.run,s.run);c.run.coinsEarned=s.coinsEarned??null;c.run.masteryEarned=s.masteryEarned??null;Object.assign(c,s.combat)
  c.magic.owned=new Set(s.owned);c.magic.opened=new Set(s.opened);c.magic.offers=s.offers
  s.forged.forEach(k=>c.magic.forged.add(k))

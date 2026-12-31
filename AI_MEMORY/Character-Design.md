@@ -42,7 +42,7 @@ Reuse existing licensed animation clips and movement controllers first; retarget
 | Scrapling | Long | Rapid mechanical |
 | Rootkeeper | Short | Heavy organic |
 | Runesmith | Short | Medium-heavy |
-| Windstrider | Mixed | Light acrobatic |
+| Windstrider | Melee and wind | Light acrobatic |
 | Frostweaver | Long | Controlled casting |
 
 ## Global systems
@@ -320,13 +320,20 @@ Reuse existing licensed animation clips and movement controllers first; retarget
 
 **Identity:** Agile acrobatic elemental monk.
 
-**Movement:** Acrobatic grounded; very high agility; responsive acceleration. Owner requires backflips and a range of other flips. Proposed mapping: forward somersault while jumping forward, backward flip on a backward dodge, lateral aerial twist on a sideways dodge, tucked second jump and wall flip where existing traversal permits. Keep running natural, use knee slides, and retain the existing jump/roll/dash inputs and wall-running preset. Blend takeoff, aerial rotation and landing with actual collision timing. Flips are fictional animation poses, not new independent inputs.
+**Movement:** The owner confirmed the acrobatic moveset on 31 December. Use the existing Wall runner kit with an extra jump. Moving jumps frontflip, backwards dodges backflip, side dodges twist and second jumps tuck. Run along a wall and jump away or reach its edge to flip off. Sprint uses the distance-driven gait. A knee slide brings the staff across both knees. Landing and interrupted flips blend using the accepted movement state.
 
-**Basic gameplay and defence:** One attack input cycles five staff attacks, with automatic attack compatibility. Proposed sequence: sweeping strike, reverse strike, forward thrust, turning sweep, airborne spinning finish. Hold block to spin the staff in front of the character with a restrained wind-ring effect. Reuse the existing guard logic and animate guard entry, continuous spin, impact and exit without changing the rest of the roster. Tune range, timing and guard balance through the Lab.
+**Basic attack:** Tap the existing attack input for each beat or hold it through the chain. Horizontal sweep, reverse strike, forward thrust, spinning sweep, airborne spinning finish. The first two hit the forward arc, the third reaches further in a narrow lane and the last two cover a full circle. The fifth launches the player into a physical hop. The shared contact clock drives the weapon, damage, wind effects and audio. Auto attack uses the same sequence.
 
-**Animation and feedback:** Smooth athletic movement, grounded feet, hand contact with the staff, wind ribbons, light landing effects and follow-through on beard and trousers. Build and inspect a custom deformable rig, including multiple views against the saved reference. Target consistent head/ear/beard/clothing silhouette in both Retro and Smooth. The model and its final art quality are not yet complete.
+**Character actions:** These are part of the form's controls. No new universal abilities or loadout slots.
 
-**Proposed character-specific abilities for design review:** Cyclone Vault (Q, short acrobatic leap with a wind burst on landing); Gale Step (rapid wind dodge); Whirlwind Guard (brief upgraded spinning defence); Tempest Sweep (wide staff-and-wind burst). Prioritize one integrated Q ability using existing combat and movement. Keep the others as proposals for the established character ability-loadout system, without opening the universal roster phase.
+| Action | Default input | Playable behaviour |
+| --- | --- | --- |
+| Cyclone Vault | Q | Leap, then burst once on landing. Initial tuning is 51 damage over 4.8 m with a five-second base cooldown. |
+| Gale Step | Left Shift and direction | Dodge at 26 m/s for 0.16 s, with a directional flip and a 0.68 s cooldown. |
+| Whirlwind Guard | Hold block | Spin the bō with wind ribbons. Intercept frontal projectiles and reduce guardable frontal damage. Rear attacks remain dangerous. |
+| Tempest Sweep | Block + attack | Separate circular attack with 61 base damage, 4.35 m reach and a five-second cooldown. Preserves the regular combo index. |
+
+**Art and animation:** See [Character Assets](Character-Assets.md). The original articulated model adds a sleeveless copper wrap with a diagonal sash, a hip pouch and an inlaid staff. An arm solver connects both hands to the moving shaft. The beard and rope knot follow the stance. Hidden angles and clothing details are interpretations awaiting review against the single image.
 
 **Strengths:** Excellent agility, fast movement and attack cadence, mobile staff play.
 
@@ -334,7 +341,7 @@ Reuse existing licensed animation clips and movement controllers first; retarget
 
 **Starting statistics:** HP 80, damage % 90, movement % 135, attack speed % 130, defence % 70, knockback resistance % 5, critical chance % 10, regeneration HP/s 0. Preserve the approved unlock for clearing a realm within ten minutes.
 
-**Status:** Owner has reopened design and specified staff, spinning block and acrobatics. Proposed attack sequence and ability details are still design candidates. No Windstrider implementation or final model approval yet.
+**Status:** Playable development form in [Phase 15E](Phase-15.md#checkpoint-15e). Owner confirmed the move list and stats. Input mapping, timing, ranges, balance and art are pending play and visual review.
 
 ## 12 — Frostweaver
 

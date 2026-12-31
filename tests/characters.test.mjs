@@ -16,12 +16,12 @@ function setup(id,boxes=[]){
  m.position={x:0,y:0,z:0};m.previous={...m.position};c.selectCharacter(id);c.autoAttack=false
  return {c,m,s}
 }
-test('approved 12 form registry, distinct ranges and movement, no unfinished form selection',()=>{
- assert.equal(characterRoster.length,12);assert.deepEqual(playableCharacters,['Ironclad','Embermage','Thornwalker','Rift Rider','Runegolem',...additions,'Rootkeeper','Runesmith','Frostweaver'])
+test('approved 12 form registry, distinct ranges and movement, reject unknown form selection',()=>{
+ assert.equal(characterRoster.length,12);assert.deepEqual(playableCharacters,['Ironclad','Embermage','Thornwalker','Rift Rider','Runegolem',...additions,'Rootkeeper','Runesmith','Windstrider','Frostweaver'])
  assert.ok(characterKit('Thornwalker').profile.speed>characterKit('Embermage').profile.speed)
  assert.ok(characterKit('Embermage').profile.speed>characterKit('Ironclad').profile.speed)
  for(const id of characterRoster)assert.ok(characters[id].hp>0&&characters[id].range>0)
- const c=new Combat();assert.equal(c.selectCharacter('Windstrider'),false);assert.equal(c.hp,160)
+ const c=new Combat();assert.equal(c.selectCharacter('unknown'),false);assert.equal(c.hp,160);assert.ok(c.selectCharacter('Windstrider'));assert.equal(c.hp,80)
  for(const [id,hp] of [['Embermage',90],['Thornwalker',95],['Rift Rider',100],['Runegolem',210],['Gravecaller',85],['Bloodforged',130],['Scrapling',105]]){assert.ok(c.selectCharacter(id));c.reset();assert.equal(c.hp,hp)}
 })
 test('ranged weapon travels, strikes distant target, does not hit the player; walls stop shots',()=>{
@@ -81,6 +81,19 @@ test('all available forms render both modes and all cameras; lab does not write 
    }
    assert.ok(g.devEncounter('Barkbound',1));assert.equal(g.combat.character,id)
   }
+  assert.ok(g.selectCharacter('Windstrider'));assert.ok(g.visualFixture('wall'))
+  for(let i=0;i<22;i++)g.update(1/60,{...idle,z:1,jump:i===0})
+  assert.ok(g.movement.traversal.running)
+  g.update(1/60,{...idle,z:1,jump:true})
+  assert.equal(g.movement.traversal.wind.kind,'dismount')
+  assert.ok(g.visualFixture('meadow'))
+  const shaft=g.scene.getTransformNodeByName('Windstrider bō staff'),veil=g.scene.getTransformNodeByName('Windstrider wind ward')
+  for(let i=0;i<20;i++)g.update(1/60,{...idle,block:true})
+  const before=shaft.rotationQuaternion.clone()
+  for(let i=0;i<12;i++)g.update(1/60,{...idle,block:true})
+  assert.ok(veil.isEnabled()&&!before.equalsWithEpsilon(shaft.rotationQuaternion,.1))
+  g.update(1/60,{...idle,block:true,attack:true})
+  assert.ok(g.combat.tempest)
   assert.ok(g.selectCharacter('Scrapling'));assert.ok(g.visualFixture('meadow'))
   const hook=g.movement.traversal.grapple
   for(let i=0;i<8&&!hook.tip;i++){
@@ -211,4 +224,114 @@ test('Scrapling fires a moving claw, swings past a trunk, coasts on release and 
  const blocked=testHook([tree,{...tree,z:3.075,width:10,height:3,depth:.02}])
  blocked.update(1/60,hold);assert.equal(blocked.traversal.grapple.tip,undefined)
  assert.ok(!characterKit('Ironclad').grapple)
+})
+
+function monk(boxes=[]){
+ const {c,m,s}=setup('Windstrider',boxes)
+ m.setKit(characterKit(c.character))
+ const step=(action={})=>{
+  const input={...idle,...action}
+  m.update(1/60,input);c.step(1/60,m,input,s)
+ }
+ return {c,m,s,step}
+}
+test('Windstrider has the approved stats, timed unlock and persistent Tempest cooldown',()=>{
+ const {c,m,step}=monk(),{hp,move,rate,damage,defence}=c.spec
+ assert.deepEqual([hp,move,rate,damage,defence],[80,135,130,90,70])
+ assert.equal(c.attackRate,1.3);assert.ok(Math.abs(m.profile.speed-9.45)<.001)
+ let raw=null
+ const read=()=>journal(()=>({getItem:()=>raw,setItem:(_,value)=>raw=value}))
+ const e=new Exploration([],[]),r=new Round()
+ c.elapsed=601;read().write(0,null,true,runResult(c,e,r,'clear'));assert.ok(!read().unlocked(c.character))
+ c.elapsed=600;read().write(0,null,true,runResult(c,e,r,'clear'));assert.ok(read().unlocked(c.character))
+ step({block:true,attack:true});step()
+ read().write(0,snapshot(c,e,r,m.position,new Set()))
+ const other=new Combat();restore(read().profile.active,other,e,r)
+ assert.equal(other.character,c.character);assert.equal(other.tempestCooldown,c.tempestCooldown)
+ assert.ok(other.tempestCooldown>4);assert.equal(other.swinging,false)
+})
+test('Gale Step follows raw dodge direction, a second jump tucks and wall kick flips clear',()=>{
+ for(const [x,z,kind] of [[0,-1,'back'],[1,0,'right'],[-1,0,'left'],[0,1,'front']]){
+  const {m,c,step}=monk();step({x,z,dash:true})
+  assert.equal(m.traversal.wind.kind,kind);assert.ok(c.effects.some(e=>e.kind==='gust'))
+  assert.ok(m.velocity.x*x+m.velocity.z*z>25);assert.ok(!m.grounded)
+  for(let i=0;i<38;i++)step()
+  assert.ok(m.grounded);assert.equal(m.traversal.wind.kind,undefined)
+ }
+ const {m,step}=monk()
+ step({z:1,jump:true});assert.equal(m.traversal.wind.kind,'front')
+ step({jump:true});assert.equal(m.traversal.wind.kind,'tuck')
+ const serial=m.traversal.wind.serial
+ step({jump:true});assert.equal(m.traversal.wind.serial,serial)
+ const side=monk([{kind:'ruin',x:-.95,z:0,width:1,depth:9,bottom:0,height:4}])
+ side.step({z:1,jump:true});side.step({z:1});assert.ok(side.m.traversal.running)
+ side.step({z:1,jump:true});assert.equal(side.m.traversal.wind.kind,'dismount')
+ assert.ok(side.m.velocity.x>6&&!side.m.traversal.running)
+})
+test('One held attack reaches five separate staff contacts, with a longer thrust and a physical airborne finish',()=>{
+ const {m,c,s,step}=monk()
+ for(const [x,z] of [[0,2],[0,-2],[0,4.12],[2,0]])assert.ok(s.spawn('Barkbound',x,z))
+ const [front,back,far,side]=s.actors
+ const beats=[],seen=new Set()
+ for(let i=0;i<160&&beats.length<5;i++){
+  step({attack:true})
+  for(const e of c.effects){
+   if(seen.has(e)||!['slash','thrust','tempest'].includes(e.kind))continue
+   seen.add(e);beats.push([c.combo,e.kind])
+   if(c.combo===2){assert.ok(front.hp<100);assert.equal(far.hp,100)}
+   if(c.combo===3){assert.ok(far.hp<100);assert.equal(side.hp,100);assert.equal(back.hp,100)}
+   if(c.combo===4){assert.ok(side.hp<100&&back.hp<100);assert.ok(m.grounded)}
+   if(!c.combo)assert.ok(m.position.y>.3&&!m.grounded)
+  }
+ }
+ assert.deepEqual(beats,[[1,'slash'],[2,'slash'],[3,'thrust'],[4,'tempest'],[0,'tempest']])
+})
+test('Cyclone Vault bursts on landing once, Tempest is radial, on a separate cooldown and leaves the combo intact',()=>{
+ const {c,m,s,step}=monk()
+ s.spawn('Barkbound',0,-3.9);s.spawn('Barkbound',0,3.9)
+ step({ability:true});assert.ok(c.vaulting);assert.equal(c.dealt,0)
+ for(let i=0;i<80&&!m.grounded;i++){assert.equal(c.dealt,0);step()}
+ assert.ok(m.grounded&&!c.vaulting);assert.equal(c.dealt,102)
+ for(let i=0;i<27;i++)step()
+ assert.equal(c.dealt,102);assert.ok(c.cooldown>0)
+ step({block:true,attack:true});assert.ok(c.tempest&&c.tempestCooldown>0)
+ for(let i=0;i<36;i++)step()
+ assert.ok(s.actors.every(a=>a.hp<=0));assert.equal(c.combo,0)
+ step({block:true,attack:true});assert.ok(!c.tempest&&c.blocking)
+})
+test('Whirlwind Guard intercepts frontal shots while rear hits still damage the monk',()=>{
+ for(const z of [1,-1]){
+  const {c,step}=monk()
+  const shot={x:0,y:.72,z}
+  c.projectiles.push({...shot,vx:0,vz:-z*40,life:1,damage:14,previous:shot})
+  step({block:true});assert.equal(c.projectiles.length,0)
+  assert.equal(c.hp,z>0?80:60);assert.equal(c.guard,z>0?1:0)
+ }
+})
+test('Windstrider blends a mid-flip double jump and guard release without a single-frame reversal',async()=>{
+ const {Scene}=await import('@babylonjs/core/scene.js')
+ const {createSealRig}=await host.ssrLoadModule('/src/rendering/seal-rig.ts')
+ const {skyProbe}=await host.ssrLoadModule('/src/rendering/surfaces.ts')
+ const eng=new NullEngine(),scene=new Scene(eng)
+ try{
+  skyProbe(scene)
+  const {m,c,step}=monk(),rig=createSealRig(scene,'Windstrider')
+  const hip=scene.getTransformNodeByName('Windstrider pelvis'),shaft=scene.getTransformNodeByName('Windstrider bō staff')
+  rig.update(m,1/60,true,c)
+  let pitch=hip.rotation.x,peak=0,guardChange=0
+  const rotation=shaft.rotationQuaternion.clone()
+  for(let i=0;i<145;i++){
+   step({z:Number(i<20),jump:i===0||i===24,block:i>=90&&i<106})
+   rig.update(m,1/60,false,c)
+   const delta=hip.rotation.x-pitch
+   peak=Math.max(peak,Math.abs(Math.atan2(Math.sin(delta),Math.cos(delta))))
+   pitch=hip.rotation.x
+   const q=shaft.rotationQuaternion
+   const dot=q.x*rotation.x+q.y*rotation.y+q.z*rotation.z+q.w*rotation.w
+   guardChange=Math.max(guardChange,2*Math.acos(Math.min(1,Math.abs(dot))))
+   rotation.copyFrom(q)
+  }
+  assert.ok(peak<.43&&guardChange<.45,'max radians per tick for flip '+peak+' and staff '+guardChange)
+  assert.ok(m.grounded&&Math.abs(pitch)<.01)
+ }finally{scene.dispose();eng.dispose()}
 })

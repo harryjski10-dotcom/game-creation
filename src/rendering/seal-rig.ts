@@ -12,16 +12,17 @@ import {scrapling} from './scrapling'
 
 import {rootkeeper} from './rootkeeper'
 import {runesmith} from './runesmith'
+import {windstrider} from './windstrider'
 import {frostweaver} from './frostweaver'
 
-const models={Rootkeeper:rootkeeper,Runesmith:runesmith,Frostweaver:frostweaver,Gravecaller:gravecaller,Bloodforged:bloodforged,Scrapling:scrapling}
+const models={Windstrider:windstrider,Rootkeeper:rootkeeper,Runesmith:runesmith,Frostweaver:frostweaver,Gravecaller:gravecaller,Bloodforged:bloodforged,Scrapling:scrapling}
 type Form=keyof typeof models
 const turn=Math.PI*2
 const clamp=(x:number)=>Math.max(0,Math.min(x,1))
 const ease=(x:number)=>clamp(x)**2*(3-2*clamp(x))
 export type Bones=ReturnType<typeof skeleton>
 export type Pose={
- slide:number,time:number,breath:number,pace:number,stride:number,sprint:number,air:number,landing:number,
+ movement:Movement,combat?:Combat,dt:number,reset:boolean,gait:number,slide:number,time:number,breath:number,pace:number,stride:number,sprint:number,air:number,landing:number,
  tuck:number,turning:number,death:number,hurt:number,ward:number,impact:number,pulse:number,
  combo:number,wind:number,hit:number,follow:number,recoil:number,swing:number
 }
@@ -48,7 +49,7 @@ export function createSealRig(scene:Scene,id:Form){
  const animate=models[id](bones)
  bones.mesh.flush()
  // Allow the thicker bark and plate kneecaps to contact the same ground plane.
- const pad={Rootkeeper:.18,Runesmith:.175,Bloodforged:.154,Scrapling:.106,Frostweaver:.113,Gravecaller:.32}[id]
+ const pad={Windstrider:.203,Rootkeeper:.18,Runesmith:.175,Bloodforged:.154,Scrapling:.106,Frostweaver:.113,Gravecaller:.32}[id]
  const robot=id==='Scrapling',lich=id==='Gravecaller'
  let time=0,gait=0,slide=0,pace=0,air=0,tuck=0,death=0,landing=0,ground=true,lastYaw=0,turning=0
  return {root,trails(m:Movement,_reduced:boolean){bones.cable.update(m)},update(m:Movement,dt:number,reset=false,c?:Combat){
@@ -82,13 +83,16 @@ export function createSealRig(scene:Scene,id:Form){
    recoil=ease(post/.135)*(1-ease((post-.135)/.48))
   }
   const roll=m.rolling&&m.dashRemaining>0?turn*ease(1-m.dashRemaining/m.dodgeDuration):0
+  // Ease into compression over the first few grounded ticks. Starting at
+  // maximum compression would move the pelvis 16 cm in a single frame.
+  const settle=id==='Windstrider'?landing*ease((1-landing)*4):landing
   const bounce=Math.sin(turn*gait*2)*stride
   hip.position.y=lich?1.01+.034*breath-.19*tuck-.11*landing:
-    .092+scale*(.796-.046*stride+.026*bounce-.18*landing-.26*tuck+.008*breath)
+    .092+scale*(.796-.046*stride+.026*bounce-.18*settle-.26*tuck+.008*breath)
   hip.position.y=slideHeight(hip.position.y,slide,scale,pad)
   hip.position.y-=(lich?.72:robot?.28:.6)*death
   hip.rotation.set(roll,0,death*(robot?1.13:1.44)-turning*.44)
-  spine.rotation.set(.045+.14*stride+.08*sprint+.3*tuck-.52*slide+.16*landing-.27*hurt+.09*ward-.07*impact,.14*swing,-.62*turning)
+  spine.rotation.set(.045+.14*stride+.08*sprint+.3*tuck-.52*slide+.16*settle-.27*hurt+.09*ward-.07*impact,.14*swing,-.62*turning)
   head.rotation.set(-spine.rotation.x*.64+.021*breath+.34*death,turning*1.6-spine.rotation.y*.7,turning*.4)
   for(const {leg,knee,ankle,side} of legs){
    const step=gaitStep(gait+(side>0?.5:0),sprint)
@@ -103,6 +107,6 @@ export function createSealRig(scene:Scene,id:Form){
    elbow.rotation.set(-.46-.35*stride-.32*tuck,0,0)
    wrist.rotation.set(0,0,0)
   }
-  animate({slide,time,breath,pace,stride,sprint,air,landing,tuck,turning,death,hurt,ward,impact,pulse,combo,wind,hit,follow,recoil,swing})
+  animate({movement:m,combat:c,dt,reset,gait,slide,time,breath,pace,stride,sprint,air,landing:settle,tuck,turning,death,hurt,ward,impact,pulse,combo,wind,hit,follow,recoil,swing})
  }}
 }

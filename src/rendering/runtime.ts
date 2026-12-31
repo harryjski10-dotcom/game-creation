@@ -212,6 +212,13 @@ export class GameRuntime {
     const c=this.content.combat
     const finished=p.kind==='attack'?!first&&c.combo===0&&!c.swinging:p.time>2.4
     if(finished&&!(p.kind==='block'&&this.visualPanel?.querySelector<HTMLInputElement>('[data-guard]')?.checked)){this.animationPreview=undefined;return input}
+    const at=(t:number)=>p.time>=t&&p.time-dt<t
+    if(p.kind==='tempest')return {x:0,z:0,sprint:false,dash:false,jump:false,block:p.time<.78,attack:at(.72)}
+    if(p.kind==='backflip'||p.kind==='twist')return {x:first&&p.kind==='twist'?1:0,z:first&&p.kind==='backflip'?-1:0,sprint:false,dash:first,jump:false}
+    if(['wall','frontflip','tuck'].includes(p.kind)){
+      const wall=p.kind==='wall'
+      return {x:0,z:p.time<(wall?.44:.64)?1:0,sprint:false,dash:false,jump:first||((wall||p.kind==='tuck')&&at(.4))}
+    }
     const angle=p.kind==='turn'?p.time*3.4:0
     const moving=['walk','run','sprint','turn','slide'].includes(p.kind)
     return {x:Math.sin(angle),z:moving?Math.cos(angle)*(p.kind==='walk'?.35:1):0,sprint:p.kind==='sprint',
@@ -225,7 +232,7 @@ export class GameRuntime {
     const box=panel.querySelector<HTMLSelectElement>('[data-fixture]')!,graphics=panel.querySelector<HTMLSelectElement>('[data-graphics]')!,camera=panel.querySelector<HTMLSelectElement>('[data-camera]')!
     const reset=()=>{this.animationPreview=undefined;this.content.visualFixture(box.value);this.content.resetCameraOrbit();this.content.setCameraMode(camera.value as 'Normal'|'Close'|'Tactical');this.content.combat.invincible=true;this.visualFrames=[];this.focusGame()}
     const character=panel.querySelector<HTMLSelectElement>('[data-character]')!,preset=panel.querySelector<HTMLSelectElement>('[data-preset]')!
-    character.onchange=()=>{if(playable(character.value)){this.content.selectCharacter(character.value);preset.value='';reset()}}
+    character.onchange=()=>{if(playable(character.value)){this.content.selectCharacter(character.value);preset.value='';showWindMoves();reset()}}
     preset.onchange=()=>{if(preset.value&&Object.hasOwn(presets,preset.value))this.content.devPreset(preset.value as Preset);else if(playable(character.value))this.content.selectCharacter(character.value);reset()}
     box.onchange=reset;graphics.value=this.selector?.value??'Retro'
     // The normal graphics engine config is reused. No duplicate map or renderer.
@@ -236,10 +243,20 @@ export class GameRuntime {
     panel.querySelector<HTMLButtonElement>('[data-capture]')!.onclick=()=>{this.captureRequested=true;this.focusGame()}
 
     const enemy=panel.querySelector<HTMLSelectElement>('[data-enemy]')!,count=panel.querySelector<HTMLInputElement>('[data-count]')!,animation=panel.querySelector<HTMLSelectElement>('[data-animation]')!
+    const wind=document.createElement('optgroup')
+    wind.label='Windstrider'
+    for(const [kind,name] of Object.entries({frontflip:'Running frontflip',backflip:'Gale Step · backflip',twist:'Gale Step · aerial twist',tuck:'Double jump · somersault',wall:'Lodge wall run and dismount',tempest:'Whirlwind Guard to Tempest Sweep'}))wind.append(new Option(name,kind))
+    const showWindMoves=()=>{
+      if(character.value==='Windstrider')animation.append(wind)
+      else {if(wind.contains(animation.selectedOptions[0]??null))animation.value='idle';wind.remove()}
+    }
+    showWindMoves()
     panel.querySelector<HTMLButtonElement>('[data-spawn]')!.onclick=()=>{this.animationPreview=undefined;this.content.devEncounter(enemy.value as typeof kinds[number],Number(count.value)||1,Number(panel.querySelector<HTMLInputElement>('[data-distance]')!.value),panel.querySelector<HTMLInputElement>('[data-hold]')!.checked);this.focusGame()}
     panel.querySelector<HTMLButtonElement>('[data-preview]')!.onclick=()=>{
-      this.content.visualFixture('meadow');this.content.combat.invincible=true
-      const kind=animation.value;guard.checked=false;this.animationPreview={kind,time:0}
+      const kind=animation.value
+      if(kind==='wall')this.content.resetCameraOrbit()
+      this.content.visualFixture(kind==='wall'?'wall':'meadow');this.content.combat.invincible=true
+      guard.checked=false;this.animationPreview={kind,time:0}
       if(kind==='seal'||kind==='hit'||kind==='defeat'||kind==='blockImpact')this.content.devReaction(kind==='blockImpact'?'block':kind)
       this.focusGame()
     }
@@ -256,7 +273,7 @@ export class GameRuntime {
       const stats=this.visualPanel?.querySelector<HTMLOutputElement>('[data-character-stats]'),c=this.content.combat
       const hook=this.content.movement.traversal?.grapple
       const travel=hook?(hook.attached?'Swinging · release to coast':hook.tip?'Firing claw':hook.missed?'Release and aim towards a tall object':'Hold grapple towards a tree or tower')+' · ':''
-      if(stats)stats.value=travel+c.spec.weapon+' · '+c.spec.guard+' · '+c.attackRange+' m · '+c.swordDamage+' base damage · '+c.maxHP+' HP · '+c.spec.ability+' '+c.shieldDamage+' dmg · '+c.dealt+' total dealt'+(this.content.devTarget?' · Target '+this.content.devTarget.distance.toFixed(1)+' m: '+this.content.devTarget.hp+'/'+this.content.devTarget.max+' HP':'')
+      if(stats)stats.value=(c.monk?'Gale Step · dodge / Tempest Sweep · block + attack / ':travel)+c.spec.weapon+' · '+c.spec.guard+' · '+c.attackRange+' m · '+c.swordDamage+' base damage · '+c.maxHP+' HP · '+c.spec.ability+' '+c.shieldDamage+' dmg · '+c.dealt+' total dealt'+(this.content.devTarget?' · Target '+this.content.devTarget.distance.toFixed(1)+' m: '+this.content.devTarget.hp+'/'+this.content.devTarget.max+' HP':'')
       const pose=this.visualPanel?.querySelector<HTMLOutputElement>('[data-pose]');if(pose)pose.value='Combo '+(c.combo||(c.swinging?c.comboCount:0))+' · swing '+this.content.combat.swingProgress.toFixed(2)+' · guard '+Math.round(this.content.combat.blockBlend*100)+'%'
     }
     if(this.captureRequested){
@@ -365,7 +382,7 @@ export class GameRuntime {
     if(this.survival)this.survival.textContent=time;
     const hook=this.content.movement.traversal?.grapple,controls=this.prefs.values.controls
     const hookLabel=hook?(hook.attached?'Swinging':hook.tip?'Firing':hook.missed?'No anchor':(this.input.device==='controller'?buttonLabel(padButton('grapple',controls)):keyLabel(keysFor('grapple',controls)[0]??'Unbound'))+' · Hold grapple')+' · ':''
-    if(this.guard)this.guard.textContent=hookLabel+(c.blocking?'Blocking · ':'')+(c.guard===3?'Charged':c.guard+' / 3');
+    if(this.guard)this.guard.textContent=(c.monk?'Tempest '+(c.tempestCooldown>0?c.tempestCooldown.toFixed(1)+'s':'ready')+' · ':hookLabel)+(c.blocking?'Blocking · ':'')+(c.guard===3?'Charged':c.guard+' / 3');
     if(this.shield){this.shield.disabled=c.cooldown>0||c.defeated;const label=this.shield.querySelector('span')?.firstChild;if(label&&label.textContent!==c.spec.ability)label.textContent=c.spec.ability;}
     if(this.shieldState)this.shieldState.textContent=c.cooldown>0?c.cooldown.toFixed(1)+'s':'Ready';
     if(this.startRun){this.startRun.textContent=this.campaign?(this.content.round?'Save & leave':'Main menu'):this.content.swarmActive?'End survival':'Start survival';}

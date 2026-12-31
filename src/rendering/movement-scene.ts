@@ -104,7 +104,7 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
     const old=rigs.get(id);if(old)return old
     const next=id==='Runegolem'?createGolemRig(scene):
       id==='Embermage'||id==='Thornwalker'||id==='Rift Rider'?createExpansionRig(scene,id):
-      id==='Gravecaller'||id==='Bloodforged'||id==='Scrapling'||id==='Rootkeeper'||id==='Runesmith'||id==='Frostweaver'?createSealRig(scene,id):createIronclad(scene)
+      id==='Windstrider'||id==='Gravecaller'||id==='Bloodforged'||id==='Scrapling'||id==='Rootkeeper'||id==='Runesmith'||id==='Frostweaver'?createSealRig(scene,id):createIronclad(scene)
     next.root.parent=player
     for(const mesh of next.root.getChildMeshes()){
       if(mesh.metadata?.heroDetail)continue
@@ -355,7 +355,7 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
     devPreset(name:Preset){if(!sandbox)return false;valley.setKit(kitFor(name));arena.setKit(kitFor(name));return true},get round(){return round},get result(){return lastResult},
     visualFixture(name:string){
       if(!sandbox)return false
-      const fixtures:Record<string,[number,number]>={bank:[0,-9],hamlet:[-19,-18.5],court:[0,45],eastwatch:[99,30.8],chapel:[0,19],meadow:[-41,35],encounter:[-41,35],lodge:[0,-108],interior:[0,-117.8],river:[18,channelForFixture(18)],riverbank:[6,channelForFixture(6)-7]}
+      const fixtures:Record<string,[number,number]>={bank:[0,-9],hamlet:[-19,-18.5],court:[0,45],eastwatch:[99,30.8],chapel:[0,19],meadow:[-41,35],encounter:[-41,35],wall:[3.45,-120],lodge:[0,-108],interior:[0,-117.8],river:[18,channelForFixture(18)],riverbank:[6,channelForFixture(6)-7]}
       const point=fixtures[name];if(!point)return false
       round=undefined;lastResult=undefined;resetRun();gates.reset();relocate(valley,point[1])
       valley.position={x:point[0],y:world.floor(point[0],point[1]),z:point[1]};valley.previous={...valley.position}
@@ -554,7 +554,7 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
     toggleView(){this.setCameraMode(cameraModes[(cameraModes.indexOf(cameraMode)+1)%cameraModes.length]!)},
     orbitCamera(dx:number,dy:number){if(cinematic.active)return;orbitHeading=(orbitManual?orbitHeading:cameraMode==='Close'?yaw:0)+dx*.005;orbitManual=true;if(cameraMode==='Close')orbitPitch=cameraPitch(orbitPitch+dy*.004);instant=true},
     zoomCamera(delta:number){zoomFactor=cameraZoom(zoomFactor*Math.exp(delta*.001));instant=true},
-    cameraInput(input:Intent):Intent{return orbitManual?{...input,...cameraRelative(input.x,input.z,orbitHeading)}:input},
+    cameraInput(input:Intent):Intent{return orbitManual?{...input,...cameraRelative(input.x,input.z,orbitHeading),dodgeAngle:Math.atan2(input.x,input.z)}:input},
     get cameraZoom(){return zoomFactor},
     resetCameraOrbit(){orbitManual=false;orbitPitch=.23;zoomFactor=1;instant=true},
 
@@ -584,7 +584,7 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
       if(!gates.inside)refreshColliders();
       if(gates.stage==='complete')return;
       const magic=combat.magic
-      const intent=boss&&boss.stun>0?{...input,x:0,z:0,jump:false,dash:false,roll:false,slide:false,sprint:false,grapple:false}:input
+      const intent=boss&&boss.stun>0?{...input,x:0,z:0,jump:false,dash:false,roll:false,slide:false,sprint:false,grapple:false,ability:combat.character==='Windstrider'?false:input.ability}:input
       movement.update(dt,intent,(combat.character==='Ironclad'?1:combat.blocking?combat.spec.guardMove:combat.swinging?combat.spec.attackMove:1)*(1+.08*combat.run.ranks.speed+(magic.owned.has('universal.swift')?.15:0))*(gates.inside?1:wadingSpeed(submergedDepth(world.floor,movement.position.x,movement.position.y,movement.position.z))),magic.owned.has('universal.feather')?1.2:1);
       const pos=movement.position;
       if(gates.inside){
@@ -621,7 +621,7 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
         b.step(dt,movement.position,ground,(n,src,root)=>{if(combat.bossStrike(movement,n,src)&&root)b.stun=root})
         const targetSet=swarm??bossTargets
         if(b.hp>0)targetSet.actors.push(b.actor)
-        combat.step(dt,movement,input,targetSet)
+        combat.step(dt,movement,intent,targetSet)
         filmTransformation()
         const i=targetSet.actors.indexOf(b.actor);if(i>=0)targetSet.actors.splice(i,1)
         if(b.finished){
@@ -635,7 +635,7 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
         if(gates.inside&&combat.hp<combat.maxHP)crystalSites.forEach((c,i)=>{if(!crystals.has(i)&&Math.hypot(c.x-movement.position.x,c.z-movement.position.z)<1.5&&movement.position.y<1.8){crystals.add(i);combat.hp=Math.min(combat.maxHP,combat.hp+25)}})
       }else{
         if(!labHold)swarm?.step(dt,pos,!round,true,combat.elapsed,stress);
-        combat.step(dt,movement,input,swarm??(round?(gates.inside?bossTargets:peaceTargets):undefined));
+        combat.step(dt,movement,intent,swarm??(round?(gates.inside?bossTargets:peaceTargets):undefined));
       }
       if(round&&!sandbox)saves.profile.enemyDefeats+=Math.max(0,combat.kills-killsBefore)
       scanInteractions()

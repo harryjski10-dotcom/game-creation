@@ -6,7 +6,7 @@ import type {Intent,Movement} from './movement'
 import type {Actor,Swarm} from './swarm'
 import {ENEMY_STATS,MAX_HP,MAX_PROJECTILES,MAX_HAZARDS,MAX_EFFECTS,SHIELD_COOLDOWN} from './combat-data'
 type Point={x:number,y:number,z:number}
-export type EffectKind='release'|'slash'|'shield'|'hit'|'defeat'|'hurt'|'block'|'slam'|'rally'|'ram'
+export type EffectKind='gust'|'tempest'|'thrust'|'release'|'slash'|'shield'|'hit'|'defeat'|'hurt'|'block'|'slam'|'rally'|'ram'
 export type Effect={kind:EffectKind,x:number,y:number,z:number,yaw:number,radius:number,life:number,total:number,amount:number}
 export type Projectile=Point&{vx:number,vz:number,life:number,damage:number,previous:Point}
 export type PlayerProjectile=Projectile&{colour:string,kind:'magic'|'ranged',vy:number}
@@ -22,9 +22,18 @@ function swept(a:Point,b:Point,p:Point,r:number){
 export class Combat {
  character:CharacterId='Ironclad'
  get spec(){return characters[this.character]}
+ get monk(){return this.character==='Windstrider'}
  get attackRange(){return this.spec.range}
+ get tempestDamage(){return Math.round(61*this.strength*(1+.15*this.run.ranks.power))}
+ vaulting=false
+ tempest=false
+ tempestCooldown=0
+ private guardAttack=false
+ private clearWind(){
+  this.vaulting=this.tempest=this.guardAttack=false;this.tempestCooldown=0
+ }
  get attackRate(){return this.character==='Ironclad'?1:this.spec.rate/100}
- selectCharacter(id:CharacterId){if(!playable(id))return false;this.character=id;this.baseHP=this.spec.hp;this.hp=this.maxHP;this.swingTime=-1;this.combo=0;this.cooldown=0;this.guard=0;this.blocking=false;this.blockBlend=this.blockImpact=this.hurtPose=this.shieldPose=0;this.attackBuffer=0;this.clearThreats();return true}
+ selectCharacter(id:CharacterId){if(!playable(id))return false;this.character=id;this.clearWind();this.baseHP=this.spec.hp;this.hp=this.maxHP;this.swingTime=-1;this.combo=0;this.cooldown=0;this.guard=0;this.blocking=false;this.blockBlend=this.blockImpact=this.hurtPose=this.shieldPose=0;this.attackBuffer=0;this.clearThreats();return true}
  private get innateDamage(){return this.character==='Ironclad'?32:32*this.spec.damage/115}
  private get abilityDamage(){return this.spec.innate.damage}
  style:'balanced'|'blade'|'ward'='balanced'
@@ -63,7 +72,7 @@ export class Combat {
  get swinging(){return this.swingTime>=0}
  get comboCount(){return this.character==='Ironclad'?3:5}
  get swingProgress(){return this.swinging?Math.min(1,this.swingTime/this.spec.attackEnd):0}
- reset(){this.path='none';this.style='balanced';this.baseHP=this.spec.hp;this.invincible=false;this.damageMultiplier=1;this.magic.reset();this.run.reset();this.healing=0;this.hp=this.baseHP;this.kills=this.dealt=this.elapsed=this.cooldown=this.guard=this.hurt=this.shieldPose=0;this.swingTime=-1;this.swingYaw=0;this.swingDirection=1;this.swingCharged=false;this.blocking=false;this.blockBlend=this.blockImpact=this.hurtPose=this.combo=this.attackBuffer=0;this.clearThreats()}
+ reset(){this.clearWind();this.path='none';this.style='balanced';this.baseHP=this.spec.hp;this.invincible=false;this.damageMultiplier=1;this.magic.reset();this.run.reset();this.healing=0;this.hp=this.baseHP;this.kills=this.dealt=this.elapsed=this.cooldown=this.guard=this.hurt=this.shieldPose=0;this.swingTime=-1;this.swingYaw=0;this.swingDirection=1;this.swingCharged=false;this.blocking=false;this.blockBlend=this.blockImpact=this.hurtPose=this.combo=this.attackBuffer=0;this.clearThreats()}
  clearThreats(){this.projectiles.length=this.playerProjectiles.length=this.hazards.length=this.effects.length=0}
  private effect(kind:EffectKind,p:Point,radius:number,total:number,yaw=0,amount=0){
   if(this.effects.length>=MAX_EFFECTS){
@@ -93,7 +102,7 @@ export class Combat {
   const facing=this.swinging?this.swingYaw:m.facing
   if(this.character!=='Ironclad')amount=Math.max(1,Math.round(amount*100/this.spec.defence))
   const blocked=frontal&&(this.character==='Ironclad'||this.blocking)&&dot(dx,dz,facing)/d>.45
-  if(blocked){this.blockImpact=.23;amount=Math.max(1,Math.ceil(amount*(this.path==='fortress'?.3:.55)));this.guard=Math.min(3,this.guard+1)}
+  if(blocked){this.blockImpact=.23;amount=Math.max(1,Math.ceil(amount*(this.monk?.32:this.path==='fortress'?.3:.55)));this.guard=Math.min(3,this.guard+1)}
   if(this.magic.absorb()){this.effect('shield',p,1.5,.36);this.hurt=.3;return}
   if(this.magic.owned.has('universal.iron'))amount=Math.max(1,Math.round(amount*.8))
   this.hp=Math.max(0,this.hp-amount);this.hurt=window;if(!blocked)this.hurtPose=.28
@@ -105,11 +114,11 @@ export class Combat {
   return near(origin,p,range+.44,1.05)&&(d<.01||dot(dx,dz,a.motion.yaw)/d>=arc)&&s.lineClear(origin,p)
  }
  private closest(s:Swarm,m:Movement):Actor|undefined{
-  const p=m.position;let best:Actor|undefined,distance=Infinity
+  const p=m.position,range=this.monk&&this.combo===2?3.45:this.attackRange;let best:Actor|undefined,distance=Infinity
   for(const a of s.actors){
    if(a.hp<=0)continue
    const d=Math.hypot(a.motion.x-p.x,a.motion.z-p.z)
-   if(d<=this.attackRange+a.radius&&d<distance&&near(actorPoint(a,.65),{...p,y:p.y+.8},this.attackRange+a.radius,1.05)&&s.lineClear({...p,y:p.y+.85},actorPoint(a,.75))){best=a;distance=d}
+   if(d<=range+a.radius&&d<distance&&near(actorPoint(a,.65),{...p,y:p.y+.8},range+a.radius,1.05)&&s.lineClear({...p,y:p.y+.85},actorPoint(a,.75))){best=a;distance=d}
   }
   return best
  }
@@ -146,21 +155,30 @@ export class Combat {
  }
  private slash(m:Movement,s?:Swarm){
   const p={...m.position,y:m.position.y+.8},amount=this.character==='Ironclad'?(this.swingCharged?(this.path==='warlord'?63:45):32):this.innateDamage*(this.swingCharged?1.4:1)*(Math.random()<this.spec.crit/100?1.5:1)
-  this.effect('slash',p,this.attackRange,.25,this.swingYaw,this.swingDirection*(this.swingCharged?2:1))
+  // The thrust has a narrow forward lane. Both turning finishes hit behind
+  // the player, once per target, at the staff's contact frame.
+  const spin=this.monk&&(this.tempest||this.combo===4||this.combo===0)
+  const thrust=this.monk&&!this.tempest&&this.combo===3
+  const range=this.tempest?4.35:thrust?3.45:this.attackRange
+  const reach=spin?-1:thrust?.925:.28
+  this.effect(spin?'tempest':thrust?'thrust':'slash',p,range,this.tempest?.44:.25,this.swingYaw,this.swingDirection*(this.swingCharged?2:1))
   if(!s)return
   let hits=0
-  const candidates=s.actors.filter(a=>a.hp>0&&near(p,actorPoint(a,.7),this.attackRange+a.radius,1.05))
+  const candidates=s.actors.filter(a=>a.hp>0&&near(p,actorPoint(a,.7),range+a.radius,1.05))
     .sort((a,b)=>Math.hypot(a.motion.x-p.x,a.motion.z-p.z)-Math.hypot(b.motion.x-p.x,b.motion.z-p.z))
   for(const a of candidates){
    const dx=a.motion.x-p.x,dz=a.motion.z-p.z,d=Math.hypot(dx,dz)
-   if(d>.01&&dot(dx,dz,this.swingYaw)/d<.28)continue
+   if(d>.01&&dot(dx,dz,this.swingYaw)/d<reach)continue
    if(!s.lineClear(p,actorPoint(a,.7)))continue
-   this.hit(a,amount,this.swingCharged?6:3,p);if(++hits>=6)break
+   this.hit(a,this.tempest?61:amount,this.tempest?11:this.swingCharged?6:3,p,this.tempest)
+   if(++hits>=(this.tempest?18:6))break
   }
   if(hits&&this.swingCharged)this.guard=0
  }
+ private get abilityCooldown(){return SHIELD_COOLDOWN*(this.style==='ward'?.8:1)/(1+.15*this.run.ranks.shield)}
  private shield(m:Movement,s?:Swarm){
-  this.cooldown=SHIELD_COOLDOWN*(this.style==='ward'?.8:1)/(1+.15*this.run.ranks.shield);this.shieldPose=.4;this.hurt=Math.max(this.hurt,.2)
+  if(!this.monk)this.cooldown=this.abilityCooldown
+  this.shieldPose=.4;this.hurt=Math.max(this.hurt,.2)
   const spec=this.spec.innate,range=spec.radius,yaw=m.facing
   const origin={...m.position,y:m.position.y+.12},target=spec.shape==='target'&&s?this.closest(s,m):undefined
   const p=target?actorPoint(target,.12):origin
@@ -187,9 +205,24 @@ export class Combat {
   this.hurt=Math.max(0,this.hurt-dt);this.cooldown=Math.max(0,this.cooldown-dt);this.shieldPose=Math.max(0,this.shieldPose-dt)
   const tr=m.traversal
   const smashing=tr?.plunge||tr?.blast
-  this.blocking=!!input.block&&!this.swinging&&!smashing&&m.dashRemaining<=0&&this.shieldPose<=0
+  if(this.monk){
+   this.tempestCooldown=Math.max(0,this.tempestCooldown-dt)
+   if(this.vaulting&&m.grounded){
+    this.vaulting=false;this.shield(m,s)
+   }
+   if(input.dash&&!m.rolling&&m.dashRemaining>0&&m.dashRemaining+dt>=m.dodgeDuration-1e-5){
+    this.effect('gust',{...m.position,y:m.position.y+.6},1.5,.3,Math.atan2(m.velocity.x,m.velocity.z))
+   }
+  }
+  this.blocking=!!input.block&&!this.vaulting&&!this.swinging&&!smashing&&m.dashRemaining<=0&&this.shieldPose<=0
   this.blockBlend+=(Number(this.blocking)-this.blockBlend)*(1-Math.exp(-19*dt));this.blockImpact=Math.max(0,this.blockImpact-dt);this.hurtPose=Math.max(0,this.hurtPose-dt)
-  this.attackBuffer=input.attack?.16:Math.max(0,this.attackBuffer-dt)
+  const chord=this.monk&&!!input.attack&&!!input.block
+  if(chord&&!this.guardAttack&&this.blocking&&!this.tempestCooldown&&!input.ability){
+   this.tempest=true;this.tempestCooldown=5;this.swingTime=0;this.swingYaw=m.facing
+   this.swingCharged=false;this.blocking=false
+  }
+  this.guardAttack=chord
+  this.attackBuffer=chord?0:input.attack?.16:Math.max(0,this.attackBuffer-dt)
   if(smashing)this.swingTime=-1
   if(tr?.blast){
    const p={...m.position,y:m.position.y+.12}
@@ -198,17 +231,26 @@ export class Combat {
     if(near(p,actorPoint(a,.12),4+a.radius,1.2)&&s.lineClear({...p,y:p.y+.7},actorPoint(a,.8)))this.hit(a,65,12,p,true)
    }
   }
-  if(input.ability&&!smashing&&!(tr?.kit.features.smash&&!m.grounded)&&this.cooldown<=0&&this.shieldPose<=0){this.swingTime=-1;this.shield(m,s)}
+  if(input.ability&&!smashing&&!(tr?.kit.features.smash&&!m.grounded)&&this.cooldown<=0&&this.shieldPose<=0){
+   if(!this.monk){this.swingTime=-1;this.shield(m,s)}
+   else if(m.grounded&&!m.dashRemaining&&!this.tempest){
+    this.vaulting=true;this.swingTime=-1;this.blocking=false;this.cooldown=this.abilityCooldown
+    m.launch(11.6);tr?.wind?.start('vault',.88)
+    this.effect('gust',{...m.position,y:m.position.y+.3},2,.43,m.facing)
+   }
+  }
   if(this.swinging){
    const was=this.swingTime;this.swingTime+=dt*this.attackRate*(1+.12*this.run.ranks.haste+(this.magic.owned.has('universal.fury')?.25:0))
    if(was<this.spec.attackHit&&this.swingTime>=this.spec.attackHit){if(this.spec.kind==='melee')this.slash(m,s);else this.fire(m,s)}
-   if(this.swingTime>=this.spec.attackEnd)this.swingTime=-1
-  }else if(!smashing&&!this.blocking&&this.shieldPose<=0&&m.dashRemaining<=0){
+   if(this.swingTime>=this.spec.attackEnd){this.swingTime=-1;this.tempest=false}
+  }else if(!smashing&&!this.vaulting&&!this.blocking&&this.shieldPose<=0&&m.dashRemaining<=0){
    const target=s&&this.closest(s,m)
    if(target&&this.autoAttack||this.attackBuffer>0){
     this.attackBuffer=0;this.combo=(this.combo+1)%this.comboCount;this.swingTime=0;this.swingDirection*=-1
     this.swingYaw=target?Math.atan2(target.motion.x-m.position.x,target.motion.z-m.position.z):m.facing
     this.swingCharged=this.guard>=3
+    // Small physical hop on the fifth beat, synchronised to attack haste.
+    if(this.monk&&this.combo===0&&m.grounded)m.launch(4.45/(1+.12*this.run.ranks.haste+(this.magic.owned.has('universal.fury')?.25:0)))
    }
   }
   this.advancePlayerProjectiles(dt,s)
@@ -251,6 +293,11 @@ export class Combat {
    const arrow=this.projectiles[i]!;arrow.previous={x:arrow.x,y:arrow.y,z:arrow.z}
    arrow.life-=dt;arrow.x+=arrow.vx*dt;arrow.z+=arrow.vz*dt
    if(arrow.life<=0||!s.lineClear(arrow.previous,arrow)){this.projectiles.splice(i,1);continue}
+   if(this.monk&&this.blocking&&swept(arrow.previous,arrow,player,.94)&&
+      dot(arrow.previous.x-player.x,arrow.previous.z-player.z,m.facing)>.12&&s.lineClear(arrow.previous,player)){
+    this.blockImpact=.23;this.guard=Math.min(3,this.guard+1)
+    this.effect('block',arrow.previous,.7,.26);this.projectiles.splice(i,1);continue
+   }
    if(swept(arrow.previous,arrow,player,.48)){this.damage(m,arrow.damage,arrow.previous,1.5);this.projectiles.splice(i,1)}
   }
   for(let i=this.hazards.length-1;i>=0;i--){

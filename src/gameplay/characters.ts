@@ -25,13 +25,13 @@ export const characters:Record<CharacterId,CharacterSpec>={
  Scrapling:{...spec([105,90,120,135,90,20,8],'agile','ranged','Scrap launcher','Mechanical guard','Scrap pulse',12,22,'#d6b078','Jump 250 times',true,{damage:24,radius:3.8,shape:'self',knock:13,absorb:true}),attackHit:.14,attackEnd:.49,attackMove:.96,guardMove:.68},
  Rootkeeper:{...spec([185,110,70,75,150,50,4],'heavy','melee','Wooden arms','Bark ward','Root pulse',3,0,'#8cbc77','Visit 20 shrines',true,{damage:43,radius:4.6,shape:'self',knock:9,absorb:true}),attackHit:.32,attackEnd:.71,attackMove:.57,guardMove:.43},
  Runesmith:{...spec([145,120,90,95,125,35,6],'balanced','melee','Forge hammer','Rune barrier','Forge pulse',2.8,0,'#e5b975','Forge five distinct recipes',true,{damage:58,radius:3.75,shape:'cone',knock:11,absorb:false}),attackHit:.225,attackEnd:.62,attackMove:.78,guardMove:.54},
- Windstrider:spec([80,90,135,130,70,5,10],'wall','magic','Elemental magic','Wind ward','Wind pulse',8,25,'#b4a9ed','Clear a realm within ten minutes'),
+ Windstrider:{...spec([80,90,135,130,70,5,10],'wall','melee','Bō staff','Whirlwind Guard','Cyclone Vault',2.9,0,'#acede6','Clear a realm within ten minutes',true,{damage:51,radius:4.8,shape:'self',knock:10,absorb:false}),attackHit:.235,attackEnd:.535,attackMove:.93,guardMove:.68},
  Frostweaver:{...spec([90,110,115,95,80,10,8],'light','magic','Frost crystals','Crystal ward','Frost pulse',14,20,'#a9e4ff','Discover five distinct frost abilities',true,{damage:34,radius:4.4,shape:'target',knock:5,absorb:false}),attackHit:.245,attackEnd:.68,attackMove:.87,guardMove:.58}
 }
 export function isCharacter(value:unknown):value is CharacterId{return typeof value==='string'&&Object.hasOwn(characters,value)}
 export function playable(value:unknown):value is CharacterId{return isCharacter(value)&&characters[value].implemented}
 export const playableCharacters=characterRoster.filter(playable)
-type UnlockProgress={completedChests:number,travelMetres:number,minibossWon:boolean,enemyDefeats:number,cleared:boolean,jumps:number,shrines:number,forgedRecipes:string[],frostAbilities:string[]}
+type UnlockProgress={fastClear:boolean,completedChests:number,travelMetres:number,minibossWon:boolean,enemyDefeats:number,cleared:boolean,jumps:number,shrines:number,forgedRecipes:string[],frostAbilities:string[]}
 export function characterUnlocked(id:CharacterId,progress:UnlockProgress){
  if(!playable(id))return false
  switch(id){
@@ -44,6 +44,7 @@ export function characterUnlocked(id:CharacterId,progress:UnlockProgress){
   case 'Scrapling':return progress.jumps>=250
   case 'Rootkeeper':return progress.shrines>=20
   case 'Runesmith':return new Set(progress.forgedRecipes).size>=5
+  case 'Windstrider':return progress.fastClear
   case 'Frostweaver':return new Set(progress.frostAbilities).size>=5
   default:return false
  }
@@ -57,6 +58,10 @@ export function characterKit(id:CharacterId){
  // Tune response independently of the approved top-speed ratios. These are
  // grounded kits, even when the renderer makes a robe drift above the floor.
  switch(id){
+  case 'Windstrider':
+   kit.acrobatics=true;kit.features.double=true
+   Object.assign(kit.profile,{acceleration:64,braking:67,turnRate:22,airControl:.72,jumpSpeed:9.7,dashSpeed:26,dashDuration:.16,dashCooldown:.68})
+   break
   case 'Gravecaller':Object.assign(kit.profile,{acceleration:34,braking:38,turnRate:14,dashSpeed:18,dashDuration:.21});break
   case 'Bloodforged':Object.assign(kit.profile,{acceleration:50,braking:56,turnRate:17,jumpSpeed:9.6,dashSpeed:21});break
   case 'Rootkeeper':Object.assign(kit.profile,{acceleration:32,braking:47,dashDuration:.145,dashSpeed:16});break

@@ -66,6 +66,18 @@ export function combatView(scene:Scene){
      const x=e.x+Math.sin(angle)*d,y=e.y+Math.sin(i*4)*t*.19,z=e.z+Math.cos(angle)*d
      quad([x-r,y,z],[x,y+r,z],[x+r,y,z],[x,y-r,z],spark?[1,.77,.32,f]:[tint.r,tint.g,tint.b,f])
     }
+   }else if(e.kind==='tempest'){
+    const r=e.radius*(reduce?1:1-.29*f*f)
+    ring(e.x,e.y,e.z,r,.06+.1*f,[.61,.98,.94,.73*f],0,TAU,42)
+    if(!reduce)for(let i=0;i<3;i++)ring(e.x,e.y+.32*t,e.z,r-.12,.34*f,[.86,1,.96,.58*f],e.yaw+TAU*i/3+t*3,1.45,12)
+   }else if(e.kind==='thrust'||e.kind==='gust'){
+    const dx=Math.sin(e.yaw),dz=Math.cos(e.yaw),thrust=e.kind==='thrust'
+    const point=(d:number,w:number,h:number):P=>[e.x+d*dx+w*dz,e.y+h,e.z+d*dz-w*dx]
+    const tip=thrust?e.radius:e.radius*(1+t),start=thrust?.32:-.7
+    for(let i=reduce?0:-1;i<=(reduce?0:1);i++){
+     const w=i*(thrust?.15:.39),h=i*.15
+     quad(point(start,w,h),point(tip*.65,w-.085*f,h+.062*f),point(tip,w,h),point(tip*.65,w+.085*f,h-.062*f),[.68,.97,.94,.82*f])
+    }
    }else if(e.kind==='slash'){
     const yaw=e.yaw+(e.amount>=0?-1:1)*(.7-t*1.4)
     const tint=Color3.FromHexString(c.spec.colour)
@@ -96,6 +108,10 @@ export function combatView(scene:Scene){
      quad([x-r,y,z],[x,y+r*1.6,z],[x+r,y,z],[x,y-r*1.6,z],col)
     }
    }
+  }
+  if(c.vaulting&&!reduce){
+   const {x,y,z}=player
+   for(let i=0;i<3;i++)ring(x,y+.14+i*.18,z,.75+i*.16,.063,[.65,.98,.95,.68],i*2.1-c.cooldown*9,2.4,15)
   }
   if(sealTime<1){
    sealTime=Math.min(1,sealTime+Math.min(dt,.1)/.78)

@@ -10,19 +10,31 @@ export const flags={
  impact:'Heavy landing',bounce:'Rebound',float:'Slow fall',lift:'Levitate',ice:'Ice glide'
 }
 export type Mechanics=Record<keyof typeof flags,boolean>
-export type Kit={profile:MovementProfile,features:Mechanics,grapple?:boolean}
+export type Kit={profile:MovementProfile,features:Mechanics,grapple?:boolean,acrobatics?:boolean}
 export function makeKit(base:MovementProfile,on:(keyof Mechanics)[]=[],overrides:Partial<MovementProfile>={}):Kit{
  const features=Object.fromEntries(Object.keys(flags).map(k=>[k,false])) as Mechanics
  features.roll=features.slide=features.slope=features.sprint=features.jump=features.dash=true
  for(const k of on)features[k]=true
  return {profile:{...base,...overrides},features}
 }
+// Pose transitions follow the same accepted actions as the movement controller.
+export type Flip='front'|'back'|'left'|'right'|'tuck'|'dismount'|'vault'
+export class Acrobatics {
+ kind?:Flip
+ time=0
+ duration=1
+ serial=0
+ start(kind:Flip,seconds:number){
+  this.kind=kind;this.time=0;this.duration=seconds;this.serial++
+ }
+ get phase(){return Math.min(1,this.time/this.duration)}
+}
 export class Traversal {
  running=false;wallTime=0;side=0;plunge=false;blast=false;recharge=0
  private slideDelay=0; private boost=0; private charge=0; private held=false
  extra=true; wallLock=0; lifting=0; slide=false; drifting=false; glide=false; floating=false; landing=0; bank=0
- readonly kit:Kit; readonly grapple?:Grapple
- constructor(kit:Kit){this.kit=kit;if(kit.grapple)this.grapple=new Grapple()}
+ readonly kit:Kit; readonly grapple?:Grapple;readonly wind?:Acrobatics
+ constructor(kit:Kit){this.kit=kit;if(kit.grapple)this.grapple=new Grapple();if(kit.acrobatics)this.wind=new Acrobatics()}
  reset(){Object.assign(this,new Traversal(this.kit))}
  private wall(m:Movement){
   const p=m.position
@@ -35,7 +47,11 @@ export class Traversal {
  }
  prepare(m:Movement,i:Intent,dt:number){
   this.grapple?.step(m,i,dt)
-  const f=this.kit.features,v=m.velocity
+  const f=this.kit.features,v=m.velocity,wasRunning=this.running
+  if(this.wind){
+   this.wind.time+=dt
+   if(m.grounded||this.wind.phase===1)this.wind.kind=undefined
+  }
   this.wallLock=Math.max(0,this.wallLock-dt);this.landing=Math.max(0,this.landing-dt*4)
   this.blast=false;this.recharge=Math.max(0,this.recharge-dt)
   this.slideDelay=Math.max(0,this.slideDelay-dt)
@@ -43,13 +59,19 @@ export class Traversal {
   const wall=!m.grounded&&!this.wallLock&&(f.kick||f.cling||f.wallRun)?this.wall(m):undefined
   if(i.jump&&wall&&f.kick){
    m.didJump=true;v.x=wall.x*8;v.z=wall.z*8;v.y=m.profile.jumpSpeed;this.wallLock=.24;m.dashRemaining=0
-  }else if(i.jump&&!m.grounded&&f.double&&this.extra){m.didJump=true;v.y=m.profile.jumpSpeed;this.extra=false}
+   this.wind?.start('dismount',.68)
+  }else if(i.jump&&!m.grounded&&f.double&&this.extra){m.didJump=true;v.y=m.profile.jumpSpeed;this.extra=false;this.wind?.start('tuck',.63)}
   if(f.smash&&i.ability&&!m.grounded&&!this.recharge&&!this.plunge){
    this.plunge=true;m.dashRemaining=0;v.y=-18;v.x*=.5;v.z*=.5
   }
   const along=wall?i.x*wall.z-i.z*wall.x:0
   this.running=!!wall&&f.wallRun&&!this.wallLock&&!this.plunge&&!m.dashRemaining&&Math.abs(along)>.25&&this.wallTime<1.2&&i.x*wall.x+i.z*wall.z<=0
+  if(this.wind&&wasRunning&&!this.running&&!i.jump&&!i.dash&&!i.roll&&!m.grounded){
+   // Leaving the end of a wall gives the dismount room to clear the corner.
+   v.y=Math.max(6.8,v.y);this.wallLock=.27;this.wind.start('dismount',.51)
+  }
   if(this.running&&wall){
+   if(this.wind)this.wind.kind=undefined
    this.side=Math.sign(along);this.wallTime+=dt
    v.x=wall.z*this.side*9;v.z=-wall.x*this.side*9
    v.y=1.5-this.wallTime*2.5
@@ -99,6 +121,7 @@ export class Traversal {
   else if(this.floating&&f.float&&v.y<0)v.y=approachFall(v.y,dt)
  }
  land(m:Movement,impact:number,i:Intent){
+  if(this.wind)this.wind.kind=undefined
   if(this.plunge){this.plunge=false;this.blast=true;this.recharge=3;this.landing=1;return}
   if(this.kit.features.impact&&impact>4)this.landing=Math.min(1,impact/9)
   if(this.kit.features.bounce&&impact>3&&!i.slide){

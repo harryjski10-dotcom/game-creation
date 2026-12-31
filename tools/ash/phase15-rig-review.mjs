@@ -18,7 +18,7 @@ const out=process.argv[2]??'/tmp/ash15-rigs'
 try{
  for(const id of (process.argv.slice(3).length?process.argv.slice(3):playableCharacters.slice(1))){
   const engine=new NullEngine(),scene=new Scene(engine),dest=out+'/'+id;mkdirSync(dest,{recursive:true});skyProbe(scene)
-  const rig=id==='Ironclad'?createIronclad(scene):id==='Runegolem'?createGolemRig(scene):['Gravecaller','Bloodforged','Scrapling','Rootkeeper','Runesmith','Frostweaver'].includes(id)?createSealRig(scene,id):createExpansionRig(scene,id),movement=new Movement(),combat=new Combat();combat.selectCharacter(id);movement.setKit(characterKit(id))
+  const rig=id==='Ironclad'?createIronclad(scene):id==='Runegolem'?createGolemRig(scene):['Gravecaller','Bloodforged','Scrapling','Rootkeeper','Runesmith','Windstrider','Frostweaver'].includes(id)?createSealRig(scene,id):createExpansionRig(scene,id),movement=new Movement(),combat=new Combat();combat.selectCharacter(id);movement.setKit(characterKit(id))
   rig.update(movement,1/60,true,combat)
   if(process.env.ASH_POSE==='guard')combat.blockBlend=1
   if(process.env.ASH_POSE==='contact'){combat.combo=Number(process.env.ASH_COMBO??1);combat.swingTime=combat.spec.attackHit}
@@ -38,6 +38,16 @@ try{
     rig.trails(movement,false)
    }
   }
+  const pose=process.env.ASH_POSE
+  if(id==='Windstrider'&&pose){
+   const ticks={run:19,frontflip:20,backflip:12,twist:12,tuck:36,vault:27,tempest:13}[pose]??0
+   for(let i=0;i<ticks;i++){
+    const input={x:Number(pose==='twist'),z:pose==='backflip'?-1:Number(['run','frontflip','tuck'].includes(pose)),sprint:pose==='run',
+     jump:i===0&&['frontflip','tuck'].includes(pose)||pose==='tuck'&&i===18,dash:i===0&&(pose==='backflip'||pose==='twist'),
+     ability:pose==='vault'&&!i,block:pose==='tempest',attack:pose==='tempest'&&!i}
+    movement.update(1/60,input);combat.step(1/60,movement,input);rig.update(movement,1/60,false,combat)
+   }
+  }
   const groups={},textures={}
   for(const m of rig.root.getChildMeshes()){
    if(!m.isEnabled())continue
@@ -53,6 +63,14 @@ try{
    }
   }
   const views={Front:{position:[.85,1.16,4.2],target:[0,1.05,0],fov:.63},Rear:{position:[-1.1,1.2,-4.1],target:[0,1.05,0],fov:.63}}
+  if(id==='Windstrider'){
+   views.Front={position:[-1.94,1.36,3.74],target:[0,.91,0],fov:.56}
+   views.Rear={position:[-1.6,1.24,-3.8],target:[0,.91,0],fov:.56}
+   if(pose==='idle')views.Side={position:[4.2,1.23,.16],target:[0,.91,0],fov:.56}
+   if(['run','tuck','frontflip','backflip'].includes(pose))views.Front={position:[3.5,1.16,2.1],target:[0,.94,.08],fov:.61}
+   if(pose==='contact')views.Front={position:[3.7,1.36,2.24],target:[0,.95,.38],fov:.66}
+   if(pose==='guard')views.Front={position:[.6,1.44,4.35],target:[0,1.10,0],fov:.61}
+  }
   if(process.env.ASH_POSE==='slide')views.Front={position:[3.95,1.04,1.57],target:[0,.9,0],fov:.61}
   if(process.env.ASH_POSE==='grapple')views.Front={position:[-5.4,1.51,3.1],target:[0,1.18,1.05],fov:.62}
   writeFileSync(dest+'/geometry.json',JSON.stringify({groups,views,textures,turntable:true}))
