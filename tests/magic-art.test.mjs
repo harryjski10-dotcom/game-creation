@@ -14,13 +14,13 @@ test('each ability model has finite indexed geometry and pooled instances recycl
   const {Progression}=await host.ssrLoadModule('/src/gameplay/progression.ts')
   const magic=new Magic(),p={x:0,y:0,z:0},draw=magicView(scene,[p])
   const spark=(shape,colour,r=1,end)=>({...p,shape,colour,r,life:1,end})
-  magic.sparks.push(spark('blade','#eeeeff'),spark('spirit','#78ffc4'),spark('bolt','#ffca46'),spark('ray','#adbbff',.05,{x:4,y:1,z:3}))
+  magic.sparks.push(spark('blade','#ffdf49',.55,{x:3,y:0,z:4}),spark('blade','#eeeeff'),spark('spirit','#78ffc4'),spark('bolt','#ffca46'),spark('ray','#adbbff',.05,{x:4,y:1,z:3}))
   for(const colour of ['#78eaff','#ff702b','#78ffc4','#c47aff','#adbbff'])magic.sparks.push(spark('ring',colour,3))
   const enemy={motion:{x:4,z:8},y:0}
   for(const id of ['universal.fireball','universal.bolt','universal.guardian'])magic.shots.push({...p,id,enemy,life:1})
   const run=new Progression();run.drop('Barkbound',0,0,0)
   pickupView(scene)(run,true,0);draw(magic,1,true,p,false)
-  const names=['crescent','sentinel','sun','fork','crest','glacier','embers','thicket','vortex','ward','flame','shard','wisp','XP shard','Gold mark']
+  const names=['banana','crescent','sentinel','sun','fork','crest','glacier','embers','thicket','vortex','ward','flame','shard','wisp','XP shard','Gold mark']
   for(const name of names){
    const mesh=scene.meshes.find(m=>m.name===name&&m.getClassName()==='Mesh')
    assert.ok(mesh,name)

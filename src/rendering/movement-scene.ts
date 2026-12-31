@@ -310,12 +310,17 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
     if(!round.breakTicks)swarm.seedNear(movement.position,Math.min(3,round.remaining,round.activeCap),6,12)
   }
   function midway(){
+    if(round?.endless&&round.completed%16===0){
+      gates.stage='arena';crystals.clear();relocate(arena,-22)
+      startBoss('beast',Math.round(campaignBossHP.beast*(1+round.completed/32)))
+      return
+    }
     relocate(valley,-72)
     valley.position={x:48,y:world.floor(48,-72),z:-72}
     valley.previous={...valley.position};snap()
     startBoss('sentinel',Math.round(campaignBossHP.sentinel*(round?.endless?1+round.completed/18:1)))
   }
-  function campaign(resume:boolean,style:Combat['style']='balanced',showIntro=false,character:CharacterId=combat.character,endless=false){
+  function campaign(resume:boolean,style:Combat['style']='balanced',showIntro=false,character:CharacterId=combat.character,endless=false,excluded=4){
     const saved=resume?saves.profile.active:null
     if(resume&&!saved)return
     const id=saved?.character??(saved?'Ironclad':character)
@@ -323,7 +328,9 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
     effects.cancelReveal();selectCharacter(id);resetRun();combat.run.mastery=saves.masteryFor(id);lastResult=undefined;gates.reset();relocate(valley,SPAWN.z)
     round=new Round();round.endless=endless&&!resume
     combat.run.interval=campaignBlessingInterval
+    combat.attunement.excluded=excluded
     combat.style=style
+    if(!saved)combat.hp=combat.maxHP
     if(saved){
       restore(saved,combat,exploration,round)
       saved.crystals.forEach(i=>crystals.add(i))
@@ -644,7 +651,9 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
             combat.run.drop('Barkbound',movement.position.x,movement.position.y,movement.position.z)
             combat.run.collect(movement.position,()=>true)
           }
-          if(b.kind==='beast'){gates.victorious();cinematic.start('victory',{x:arenaX,y:0,z:exitZ},reducedFX)}else{miniWon=true;clearSwarm()}}
+          if(round?.endless&&b.kind==='beast'){
+            gates.reset();relocate(valley,SPAWN.z)
+          }else if(b.kind==='beast'){gates.victorious();cinematic.start('victory',{x:arenaX,y:0,z:exitZ},reducedFX)}else{miniWon=true;clearSwarm()}}
         if(gates.inside&&combat.hp<combat.maxHP)crystalSites.forEach((c,i)=>{if(!crystals.has(i)&&Math.hypot(c.x-movement.position.x,c.z-movement.position.z)<1.5&&movement.position.y<1.8){crystals.add(i);combat.hp=Math.min(combat.maxHP,combat.hp+25)}})
       }else{
         if(!labHold)swarm?.step(dt,pos,!round,true,combat.elapsed,stress);
@@ -679,7 +688,7 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
       player.position.set(p.x,p.y,p.z);
       const blend=1-Math.exp(-13*Math.min(.1,Math.max(0,dt)));
       const delta=Math.atan2(Math.sin(movement.facing-yaw),Math.cos(movement.facing-yaw));
-      yaw+=delta*blend;
+      yaw+=delta*(combat.swinging||combat.blocking?1-Math.exp(-22*Math.max(0,dt)):blend);
       const attackYaw=combat.swinging?combat.swingYaw:yaw;
       combatYaw+=Math.atan2(Math.sin(attackYaw-combatYaw),Math.cos(attackYaw-combatYaw))*blend;
       player.rotation.y=combatYaw;

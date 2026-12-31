@@ -109,7 +109,7 @@ export function realmAudio(game:Game,prefs:()=>UiPreferences){
     effect.kind==='release'?(c.character==='Scrapling'?'ratchet':c.character==='Frostweaver'?'magic':'spectral'):
     effect.kind==='slash'?(c.character==='Bloodforged'?'axe':c.character==='Rootkeeper'?'land':c.character==='Runesmith'?'forge':'blade'):effect.kind==='shield'||effect.kind==='block'?'shield':effect.kind==='hurt'?'hurt':effect.kind==='slam'||effect.kind==='ram'||effect.kind==='rally'?'enemy':'hit';cue(key,key==='hit'?.09:.18)
   }
-  for(const spark of c.magic.sparks)if(!magicSeen.has(spark)){magicSeen.add(spark);cue('magic',.25,.7)}
+  for(const spark of c.magic.sparks)if(!magicSeen.has(spark)){magicSeen.add(spark);cue('magic',.25,spark.colour==='#ffdf49'?1.45:spark.shape==='ring'?.58:spark.shape==='blade'?.87:.7)}
   const boss=b&&!b.finished?b.kind:''
   if(boss!==lastBoss){if(boss)cue('boss',.6);lastBoss=boss;lastPhase=b?.phase??0}
   else if(boss&&b&&b.phase!==lastPhase){cue('phase',.6);lastPhase=b.phase}

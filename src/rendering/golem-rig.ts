@@ -86,7 +86,7 @@ export function createGolemRig(scene:Scene){
   slide+=(Number(!!m.traversal?.slide&&m.grounded&&!m.dashRemaining)-slide)*dtBlend
   if(!ground&&m.grounded)land=1;ground=m.grounded;land=Math.max(0,land-dt*3.4)
   if(m.grounded&&!m.dashRemaining)gait=advanceGait(gait,Math.hypot(m.position.x-m.previous.x,m.position.z-m.previous.z),dt,Math.min(1,speed/7))
-  const stride=pace*(1-air)*(1-tuck),wind=c?.swinging?Math.sin(Math.PI*c.swingProgress):0,pulse=(c?.shieldPose??0)/.4,guard=c?.blockBlend??0
+  const stride=pace*(1-air)*(1-tuck),wind=c?.swinging?Math.sin(Math.PI*c.swingProgress)**2:0,pulse=(c?.shieldPose??0)/.4,guard=c?.blockBlend??0
   death+=(Number(!!c?.defeated)-death)*(1-Math.exp(-3*dt))
   hips.position.y=.97-.075*stride-.19*land-.20*tuck-.62*death
   hips.rotation.z=death*1.32;hips.rotation.x=m.rolling&&m.dashRemaining>0?Math.PI*2*(1-m.dashRemaining/m.dodgeDuration):0

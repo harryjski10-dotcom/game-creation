@@ -86,8 +86,8 @@ export function levelMenu(c:Combat,clear:()=>void,resume:()=>void,open:()=>void,
    discovered?.remember([...c.magic.owned].filter(id=>!c.magic.borrowed.has(id)))
    count=c.magic.owned.size;build.hidden=practice&&!document.querySelector('#app.campaign-ui')&&!count&&!c.magic.forged.size
    build.innerHTML='<summary>Abilities · '+(count+2)+(c.magic.forged.size?' · Runes '+c.magic.forged.size:'')+'</summary>'+
-    '<p class="ability-row">'+icon('power')+'<span>Bastion Blade <small>Manual / Auto option · Rank '+(run.ranks.power+1)+'</small></span><b>'+c.swordDamage+' dmg</b></p>'+
-    '<p class="ability-row">'+icon('shield')+'<span>Shieldquake <small>Q · '+c.shieldDamage+' dmg</small></span><b id="ability-shield-status">Ready</b></p>'
+    '<p class="ability-row">'+icon('power')+'<span>'+c.spec.weapon+' <small>Manual / Auto option · Rank '+(run.ranks.power+1)+'</small></span><b>'+c.swordDamage+' dmg</b></p>'+
+    '<p class="ability-row">'+icon('shield')+'<span>'+c.spec.ability+' <small>Q · '+c.shieldDamage+' dmg</small></span><b id="ability-shield-status">Ready</b></p>'
    for(const id of c.magic.owned){
     const [name,tier,,desc]=catalogue[id],row=document.createElement('p')
     row.className='ability-row';row.style.color=colours[tier];row.innerHTML=icon(id)+'<span>'+name+'<small>Automatic</small></span><b data-ability="'+id+'"></b>'
@@ -95,6 +95,7 @@ export function levelMenu(c:Combat,clear:()=>void,resume:()=>void,open:()=>void,
    }
    for(const id of c.magic.forged){const r=recipes[id],row=document.createElement('p');row.className='ability-row';row.style.color='#ffcf83';row.innerHTML=icon(r.requires[0]!)+'<span>'+r.name+'<small>Forged rune</small></span><b>Active</b>';row.title=r.description;build.append(row)}
   }
+  if(build.hasAttribute('open')){
   const shield=build.querySelector('#ability-shield-status')
   if(shield)shield.textContent=c.cooldown>0?c.cooldown.toFixed(1)+'s':'Ready'
   for(const id of c.magic.owned){
@@ -103,6 +104,7 @@ export function levelMenu(c:Combat,clear:()=>void,resume:()=>void,open:()=>void,
     const wait=c.magic.remaining(id)
     state.textContent=wait>.25?wait.toFixed(1)+'s':(['universal.fireball','universal.bolt','universal.guardian','universal.storm','universal.chain','universal.thunder','universal.root','universal.well','universal.oath'].includes(id)?'Ready':'Active')
    }
+  }
   }
   const now=performance.now()
   if(run.level>priorLevel&&run.level%run.interval!==0)levelUntil=now+1700

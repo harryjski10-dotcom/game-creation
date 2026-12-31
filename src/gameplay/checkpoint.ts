@@ -11,7 +11,7 @@ export function snapshot(c:Combat,e:Exploration,r:Round,p:{x:number,z:number},cr
  const {level,xp,coins,earned,ranks,choices,drops}=c.run
  const {owned,opened,offers,forged}=c.magic
  const {hp,kills,dealt,elapsed,cooldown,guard,style,path}=c
- return {tempestCooldown:c.character==='Windstrider'?c.tempestCooldown:undefined,character:c.character,coinsEarned:c.run.coinsEarned,masteryEarned:c.run.masteryEarned,boss:boss?{hp:Math.max(1,boss.hp),phase:boss.phase,maxHp:boss.maxHp}:null,phase:r.phase,ticks:r.ticks,waveDefeated:r.defeated,breakTicks:r.breakTicks,x:p.x,z:p.z,crystals:[...crystals],
+ return {excluded:c.attunement.excluded,tempestCooldown:c.character==='Windstrider'?c.tempestCooldown:undefined,character:c.character,coinsEarned:c.run.coinsEarned,masteryEarned:c.run.masteryEarned,boss:boss?{hp:Math.max(1,boss.hp),phase:boss.phase,maxHp:boss.maxHp}:null,phase:r.phase,ticks:r.ticks,waveDefeated:r.defeated,breakTicks:r.breakTicks,x:p.x,z:p.z,crystals:[...crystals],
   combat:{hp,kills,dealt,elapsed,cooldown,guard,style,path},
   run:{level,xp,coins,earned,ranks,choices,drops},
   owned:[...owned],opened:[...opened],offers,forged:[...forged],
@@ -41,6 +41,7 @@ function valid(s:Save){
 export function restore(s:Save,c:Combat,e:Exploration,r:Round){
  c.selectCharacter(s.character??'Ironclad');c.tempestCooldown=s.tempestCooldown??0;r.phase=s.phase;r.ticks=r.fighting?Math.floor(s.ticks/900)*900:s.ticks;r.defeated=s.waveDefeated??0;r.breakTicks=s.breakTicks??0
  Object.assign(c.run,s.run);c.run.coinsEarned=s.coinsEarned??null;c.run.masteryEarned=s.masteryEarned??null;Object.assign(c,s.combat)
+ c.attunement.excluded=Number.isInteger(s.excluded)&&s.excluded>=0&&s.excluded<5?s.excluded:-1
  c.magic.owned=new Set(s.owned);c.magic.opened=new Set(s.opened);c.magic.offers=s.offers
  s.forged.forEach(k=>c.magic.forged.add(k))
  s.used.forEach(k=>e.used.add(k));s.secrets.forEach(k=>e.secretsFound.add(k))
@@ -55,6 +56,7 @@ export function journal(storage:()=>Pick<Storage,'getItem'|'setItem'>){
     const data=JSON.parse(raw) as Profile
     if(data.version!==2||!count(data.mastery)||typeof data.cleared!=='boolean')throw Error()
     data.formMastery=Object.fromEntries(Object.entries(data.formMastery??{}).filter(([id,xp])=>playable(id)&&id!=='Ironclad'&&count(xp)))
+    data.bestSurvival=count(data.bestSurvival??-1)?data.bestSurvival:0
     data.completedChests=count(data.completedChests)?data.completedChests:0
     data.enemyDefeats=count(data.enemyDefeats)?data.enemyDefeats:0
     data.jumps=count(data.jumps)?data.jumps:0

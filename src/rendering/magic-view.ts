@@ -106,6 +106,14 @@ function lightning(m:Carving){
 
 function model(kind:string){
  const m=new Carving()
+ if(kind==='banana'){
+  for(let i=0;i<9;i++){
+   const edge=(j:number):Point=>[.52*Math.sin((j-4)*.32),.52*Math.cos((j-4)*.32)-.27,0]
+   const radius=(j:number)=>.018+.105*Math.sin(j*Math.PI/9)
+   m.rod(edge(i),edge(i+1),radius(i),radius(i+1),i===8||!i?0x875021:0xffdb34,6)
+  }
+  return m
+ }
  switch(kind){
   case 'sentinel': guardian(m);break
   case 'crescent': crescent(m);break
@@ -174,10 +182,10 @@ export function magicView(scene:Scene,chests:{x:number,y:number,z:number}[]){
  }
  function ring(v:Spark){
   switch(v.colour){
-   case '#78eaff':return 'glacier'
-   case '#ff702b':return 'embers'
-   case '#78ffc4':return 'thicket'
-   case '#c47aff':return 'vortex'
+   case '#86eaff':case '#55deff':case '#78eaff':return 'glacier'
+   case '#ff703e':case '#ffad66':case '#ff702b':return 'embers'
+   case '#87dc78':case '#98eb91':case '#78ffc4':return 'thicket'
+   case '#bd8bff':case '#ceabff':case '#c47aff':return 'vortex'
    default:return 'ward'
   }
  }
@@ -192,7 +200,11 @@ export function magicView(scene:Scene,chests:{x:number,y:number,z:number}[]){
     mark.rotation.set(.39,.34*Math.sin(time*2),0)
    })
    for(const v of magic.sparks){
-    if(v.end){
+    if(v.end&&v.colour==='#ffdf49'){
+     const t=reduced?1:Math.sin(Math.PI*(1-v.life/.68))
+     const m=take('banana',v.x+(v.end.x-v.x)*t,v.y+(v.end.y-v.y)*t+.6*t,v.z+(v.end.z-v.z)*t)
+     m.rotation.set(.6,time*6,time*15)
+    }else if(v.end){
      const x=v.end.x-v.x,y=v.end.y-v.y,z=v.end.z-v.z,length=Math.hypot(x,y,z)
      if(length<.001)continue
      const m=take('fork',v.x,v.y,v.z)

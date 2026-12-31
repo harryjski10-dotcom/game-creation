@@ -114,7 +114,7 @@ export function createExpansionRig(scene:Scene,id:'Embermage'|'Thornwalker'|'Rif
   if(m.grounded&&!m.dashRemaining)gait=advanceGait(gait,Math.hypot(m.position.x-m.previous.x,m.position.z-m.previous.z),dt,sprint)
   const riding=rider&&!!m.traversal?.kit.features.board
   board?.setEnabled(riding)
-  const stride=riding?0:pace*(1-air)*(1-tuck),breath=Math.sin(clock*2.6),cast=c?.swinging?Math.sin(Math.PI*c.swingProgress):0
+  const stride=riding?0:pace*(1-air)*(1-tuck),breath=Math.sin(clock*2.6),cast=c?.swinging?Math.sin(Math.PI*c.swingProgress)**2:0
   const accent=c?.swinging?(c.combo-2)*.09:0,ward=c?.blockBlend??0,pulse=(c?.shieldPose??0)/.4
   death+=(Number(!!c?.defeated)-death)*(1-Math.exp(-4*dt))
   hips.position.y=.91-.07*stride-.12*land-.27*tuck-.57*death+.018*breath

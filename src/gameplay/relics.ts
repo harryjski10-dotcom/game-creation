@@ -1,6 +1,8 @@
 export const tiers=['Common','Uncommon','Rare','Epic','Legendary','Mythic'] as const
 export const colours=['#e4dbba','#87e6ac','#80caff','#dba1ff','#ffd173','#ff9595'] as const
 const weights=[36,24,14,7,3,1]
+import {recipes} from './runes.ts'
+import {inscriptions} from './inscriptions.ts'
 import {details} from './resonance.ts'
 export const catalogue={
  'universal.fireball':['Fireball',0,'☄','Launch a fiery bolt that bursts on impact.'],
@@ -48,7 +50,13 @@ export class Treasure{
   const pool=ids.filter(id=>!this.owned.has(id)||this.borrowed.has(id))
   if(!pool.length)return
   const count=Math.min(3,pool.length)
-  const weight=(id:Relic)=>weights[catalogue[id][1]]!
+  const partners=new Set<string>()
+  for(const id of this.owned){
+   const entry=inscriptions[id as keyof typeof inscriptions]
+   if(entry)partners.add(entry[4])
+  }
+  for(const recipe of Object.values(recipes))if(recipe.requires.some(id=>this.owned.has(id)))recipe.requires.forEach(id=>partners.add(id))
+  const weight=(id:Relic)=>weights[catalogue[id][1]]!*(partners.has(id)?12:1)
   while(this.offers.length<count){
    let draw=random()*pool.reduce((sum,id)=>sum+weight(id),0)
    const index=pool.findIndex(id=>(draw-=weight(id))<0)

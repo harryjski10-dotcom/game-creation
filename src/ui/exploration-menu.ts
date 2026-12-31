@@ -45,7 +45,7 @@ export function explorationMenu(game:Game,clear:()=>void,resume:()=>void,trial=f
    const description=r?r.requires.map(id=>catalogue[id][0]).join(' + ')+' — '+item.description:item.description
    const label=item.disabled??(item.price?item.price+' coins':'Free')
    stock.append(card(item.name,description,label,art,!!item.disabled,()=>{
-    if(game.useStation(lease,item.id)){remember();showStation();close.focus()}
+    if(game.useStation(lease,item.id)){remember();if(c.magic.offers.length){dialog.close();return}showStation();close.focus()}
     else {showStation()}
    }))
   }

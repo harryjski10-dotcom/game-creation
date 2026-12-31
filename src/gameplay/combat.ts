@@ -19,6 +19,7 @@ function swept(a:Point,b:Point,p:Point,r:number){
  return near({x:a.x+dx*t,y:a.y+(b.y-a.y)*t,z:a.z+dz*t},p,r,.85)
 }
 /** Fixed-tick combat. No render objects, DOM or timers are used by simulation. */
+import {Attunement} from './talents'
 export class Combat {
  character:CharacterId='Ironclad'
  get spec(){return characters[this.character]}
@@ -41,6 +42,7 @@ export class Combat {
  get swordDamage(){return Math.round(this.innateDamage*this.strength*(1+.15*this.run.ranks.power))}
  get shieldDamage(){return Math.round(this.abilityDamage*this.strength*(1+.15*this.run.ranks.power))}
  get strength(){return (this.style==='blade'?1.1:1)}
+ attunement=new Attunement()
  readonly magic=new Magic()
  get paused(){return this.run.paused||this.magic.offers.length>0}
  readonly run=new Progression()
@@ -48,7 +50,7 @@ export class Combat {
  baseHP=MAX_HP
  invincible=false
  damageMultiplier=1
- get maxHP(){return this.baseHP+30*this.run.ranks.life+(this.magic.owned.has("universal.vitality")?40:0)}
+ get maxHP(){return this.baseHP+4*Math.floor(this.run.masteryLevel/5)+30*this.run.ranks.life+(this.magic.owned.has("universal.vitality")?40:0)}
  preview(selected:readonly Relic[]){
   const before=this.maxHP
   this.magic.preview(selected)
@@ -75,7 +77,7 @@ export class Combat {
  get swinging(){return this.swingTime>=0}
  get comboCount(){return this.character==='Ironclad'?3:5}
  get swingProgress(){return this.swinging?Math.min(1,this.swingTime/this.spec.attackEnd):0}
- reset(){this.clearWind();this.path='none';this.style='balanced';this.baseHP=this.spec.hp;this.invincible=false;this.damageMultiplier=1;this.magic.reset();this.run.reset();this.healing=0;this.hp=this.baseHP;this.kills=this.dealt=this.elapsed=this.cooldown=this.guard=this.hurt=this.shieldPose=0;this.swingTime=-1;this.swingYaw=0;this.swingDirection=1;this.swingCharged=false;this.blocking=false;this.blockBlend=this.blockImpact=this.hurtPose=this.combo=this.attackBuffer=0;this.clearThreats()}
+ reset(){this.attunement=new Attunement();this.clearWind();this.path='none';this.style='balanced';this.baseHP=this.spec.hp;this.invincible=false;this.damageMultiplier=1;this.magic.reset();this.run.reset();this.healing=0;this.hp=this.baseHP;this.kills=this.dealt=this.elapsed=this.cooldown=this.guard=this.hurt=this.shieldPose=0;this.swingTime=-1;this.swingYaw=0;this.swingDirection=1;this.swingCharged=false;this.blocking=false;this.blockBlend=this.blockImpact=this.hurtPose=this.combo=this.attackBuffer=0;this.clearThreats()}
  clearThreats(){this.projectiles.length=this.playerProjectiles.length=this.hazards.length=this.effects.length=0}
  private effect(kind:EffectKind,p:Point,radius:number,total:number,yaw=0,amount=0){
   if(this.effects.length>=MAX_EFFECTS){
@@ -88,6 +90,12 @@ export class Combat {
  }
  private hit(a:Actor,amount:number,knock:number,from:Point,interrupt=false){
   if(a.hp<=0)return
+  const previous=this.attunement.ready
+  amount+=this.attunement.trigger(this,a)
+  if(previous!==this.attunement.ready){
+   if(this.character==='Rift Rider'||this.character==='Runegolem')knock+=6
+   this.effect('shield',from,.8,.2)
+  }
   if(a.bossDamage){const damage=a.bossDamage(Math.round(amount*this.strength*(1+.15*this.run.ranks.power)*this.damageMultiplier));this.dealt+=damage;if(damage)this.effect("hit",actorPoint(a,1.6),a.radius,.46,0,damage);return}
   const damage=Math.min(a.hp,Math.round(amount*this.strength*(1+.15*this.run.ranks.power)));a.hp-=damage;this.dealt+=damage;a.flash=.16
   const x=a.motion.x-from.x,z=a.motion.z-from.z,d=Math.hypot(x,z)||1
@@ -218,7 +226,7 @@ export class Combat {
    }
   }
   this.blocking=!!input.block&&!this.vaulting&&!this.swinging&&!smashing&&m.dashRemaining<=0&&this.shieldPose<=0
-  this.blockBlend+=(Number(this.blocking)-this.blockBlend)*(1-Math.exp(-19*dt));this.blockImpact=Math.max(0,this.blockImpact-dt);this.hurtPose=Math.max(0,this.hurtPose-dt)
+  this.blockBlend+=(Number(this.blocking)-this.blockBlend)*(1-Math.exp(-(this.blocking?24:16)*dt));this.blockImpact=Math.max(0,this.blockImpact-dt);this.hurtPose=Math.max(0,this.hurtPose-dt)
   const chord=this.monk&&!!input.attack&&!!input.block
   if(chord&&!this.guardAttack&&this.blocking&&!this.tempestCooldown&&!input.ability){
    this.tempest=true;this.tempestCooldown=5;this.swingTime=0;this.swingYaw=m.facing
@@ -258,9 +266,10 @@ export class Combat {
   }
   this.advancePlayerProjectiles(dt,s)
   if(!s)return
+  const hpBefore=this.hp,cooldownBefore=this.cooldown
   const bonus={hp:this.hp,maxHP:this.maxHP,cooldown:this.cooldown,coins:0,moving:Math.hypot(m.position.x-m.previous.x,m.position.z-m.previous.z)>.005,level:this.run.level}
   this.magic.step(dt,this.elapsed,m.position,s,(a,amount)=>this.hit(a,amount,0,m.position),bonus)
-  this.hp=Math.min(this.maxHP,bonus.hp);this.cooldown=bonus.cooldown
+  this.hp=Math.min(this.maxHP,this.hp+bonus.hp-hpBefore);this.cooldown=Math.max(0,this.cooldown+bonus.cooldown-cooldownBefore)
   if(bonus.coins)this.run.earnCoins(bonus.coins)
   const player={...m.position,y:m.position.y+.72}
   for(const {actor:a,action} of s.attacks){

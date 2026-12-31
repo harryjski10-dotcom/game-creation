@@ -122,3 +122,4 @@ body #level-up button{border-radius:0}
 #title-screen .roster-card small,#title-screen .kit-option small{font-size:11px}
 #title-screen .menu-stat,#title-screen .settings-sheet label,#title-screen .settings-sheet select{font-size:14px}
 #title-screen .codex-card p{font-size:12px}
+#title-screen .roster-panel{overflow-y:auto;min-height:0;padding-bottom:18px}

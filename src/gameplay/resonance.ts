@@ -20,7 +20,7 @@ export const details=Object.fromEntries(Object.entries(inscriptions).map(([id,[n
 ])) as unknown as Record<Key,readonly [string,0|1|2|3|4,string,string]>
 export type Benefits={hp:number,maxHP:number,cooldown:number,coins:number,moving:boolean,level:number}
 export function cast(id:Key,time:number,p:Point,s:Swarm,hit:(a:Actor,n:number)=>void,
- b:Benefits,owned:ReadonlySet<string>,runes:number,emit:(spark:Spark)=>void){
+ b:Benefits,owned:ReadonlySet<string>,runes:ReadonlySet<string>,emit:(spark:Spark)=>void){
  const [,tier,f,k,pair]=inscriptions[id]
  const colour='#'+families[f]![0],angle=time*(2.3+f*.065)
  const origin=k===3?{...p,x:p.x+2.4*Math.cos(angle),z:p.z+2.4*Math.sin(angle)}:p
@@ -33,12 +33,15 @@ export function cast(id:Key,time:number,p:Point,s:Swarm,hit:(a:Actor,n:number)=>
  const first=targets[0]
  if(!first)return .2
  const centre=k===1?point(first):origin
- const victims=k===1?targets.filter(a=>dist(a,centre)<2.8):targets.slice(0,[0,5,6].includes(k)?k===6?3:1:7)
+ const burst=f===24&&runes.has('banana-split')||id==='universal.U201'&&runes.has('meteor-shower')
+ const victims=burst?targets.filter(a=>dist(a,point(first))<3).slice(0,6):k===1?targets.filter(a=>dist(a,centre)<2.8):targets.slice(0,[0,5,6].includes(k)?k===6?3:1:7)
  const mark=(o:Point,shape:Spark['shape'],r:number,end?:Point)=>emit({...o,shape,r,end,colour,life:.24})
- if(k===3)mark(origin,'blade',.45)
+ if(burst)mark(point(first),'ring',3)
+ if(f===24)emit({...p,end:point(first),colour,shape:'blade',r:.55,life:.68})
+ else if(k===3)mark(origin,'blade',.45)
  else if([0,5,6].includes(k))for(const a of victims)mark(p,'ray',.1,point(a))
  else mark(centre,'ring',k===1?2.8:range)
- if(f===24){mark(point(first),'blade',.55);mark(point(first),'ray',.15,p)}
+
  const base=[17,20,16,8,16,27,12,26,18,37][k]!*(1+tier*.12)*(owned.has(pair)?1.35:1)*(1+Math.min(40,b.level)*.018)
  for(const a of victims){
   let damage=base
@@ -46,10 +49,11 @@ export function cast(id:Key,time:number,p:Point,s:Swarm,hit:(a:Actor,n:number)=>
   if(f===0&&ratio>.7||f===5&&ratio<.35||f===10&&b.moving||f===13&&d>=2&&d<=4||f===15&&ratio<.7||f===19&&(a.root||a.freeze))damage*=2
   if(f===11)damage*=2-b.hp/b.maxHP
   if(f===20)damage*=1+d*.09
-  if(f===22)damage*=1+.3*runes
+  if(f===22)damage*=1+.3*runes.size
   if(f===23)damage*=1+.05*new Set([...owned].map(x=>inscriptions[x as Key]?.[2])).size
   if(!a.bossDamage){
    if(f===1||f===24)a.freeze=Math.max(a.freeze,f===1?.72:.35)
+   if(id==='universal.U033'&&runes.has('briar-frost'))a.freeze=Math.max(a.freeze,1)
    if(f===3)a.root=Math.max(a.root,1.3)
    if(f===14||f===18)a.slow=Math.max(a.slow,1.6)
    if(f===17){if(a.freeze||a.root||a.slow){a.freeze=Math.min(2,a.freeze+.45)}else a.slow=.8}

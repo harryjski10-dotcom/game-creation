@@ -1,5 +1,9 @@
 # ASHWROUGHT handover
 
+**Active · [Phase 16 playtest](AI_MEMORY/Phase-16.md)** — [Open private build](https://ashwrought-phase16.cutemerit1024.chatgpt.site/). Two modes, 12 forms, 241 universal abilities, 60 passive options and eight recipes. Build and automated tests passed. WebGL hardware acceptance remains open. Separate origin and local storage from the prior release. See the active note for testing limits.
+
+## Previous Phase 15 handover
+
 **Phase 15E has twelve playable development forms including Windstrider. Production art and hardware acceptance remain open.** Branch `ashwrought/stage11-eldergrove`. Owner approved Phase 14 and authorized uninterrupted Phase 15 on 31 December. Two modes only: Retro and Smooth. No merge; preserve owner-only audience for release.
 
 - Read [Mind Bank index](AI_MEMORY/INDEX.md), then [Phase 15](AI_MEMORY/Phase-15.md) and only the note(s) necessary for the current task. The master specification and future design documents are references; do not load them wholesale.
@@ -18,5 +22,3 @@
 - **Next action** — open the branch build at `?test=visual`, select Windstrider with default movement, compare the model to the private reference and review the dismount, double jump, slide, guard and combo in both modes. Chromium was unavailable here. Live controls, audio, art, balance and hardware acceptance are pending.
 
 [Historical handover before cleanup](https://github.com/harryjski10-dotcom/game-creation/blob/72211e8779829d430b42417177a5042298189f36/HANDOVER.md) preserves every superseded checkpoint, prior deployment and approval record. Retired commands in that history are not current instructions.
-
-Phase 16A–B work in progress. Expanded the catalogue and started Endless. Focused relic/campaign tests 8/8 passed. Release pending integration.

@@ -36,8 +36,8 @@ test('recipes require two earned sources, retain both, reject trial-only sources
  }
  for(const id of Object.keys(recipes))if(!m.forged.has(id))equip(id,m)
  m.preview(ids);m.preview([])
- assert.equal(m.forged.size,5)
- assert.equal(m.owned.size,9)
+ assert.equal(m.forged.size,8)
+ assert.equal(m.owned.size,12)
  assert.equal(m.forge('invalid'),false)
  m.reset();assert.equal(m.forged.size,0);assert.equal(m.owned.size,0)
 })

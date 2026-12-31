@@ -87,7 +87,7 @@ export class Magic extends Treasure{
   for(const id of this.owned){
    const wait=(this.timers.get(id)??0)-dt
    if(Object.hasOwn(details,id)){
-    this.timers.set(id,wait>0?wait:cast(id as keyof typeof details,time,p,s,hit,benefits,this.owned,this.forged.size,spark=>{if(this.sparks.length<48)this.sparks.push(spark)}))
+    this.timers.set(id,wait>0?wait:cast(id as keyof typeof details,time,p,s,hit,benefits,this.owned,this.forged,spark=>{if(this.sparks.length<48)this.sparks.push(spark)}))
     continue
    }
    const blade=id==='universal.blade',orb=id==='universal.orb',spirit=id==='universal.guardian'
