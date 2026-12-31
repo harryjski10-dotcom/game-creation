@@ -18,6 +18,7 @@ const noActors:Actor[]=[]
 const noBoxes:Box[]=[]
 const clamp=(v:number,a:number,b:number)=>Math.max(a,Math.min(b,v))
 /** One shared grid and local steering for the entire crowd. */
+export const survivalBonus=(wave:number)=>Math.round(Math.max(0,wave-40)*10/3)
 export class Swarm {
  endless=false
  wave=0
@@ -170,7 +171,7 @@ export class Swarm {
   if(this.actors.some(a=>Math.hypot(a.motion.x-x,a.motion.z-z)<a.radius+radius+.2))return false
   const id=this.serial++,base=this.wave&&kind==='Hollowling'?50:ENEMY_STATS[kind].hp
   const elite=this.endless&&this.wave>=4&&id%6===0
-  const hp=this.endless?Math.ceil(base*(1+.075*this.wave)*(elite?2:1)):base
+  const hp=this.endless?Math.ceil((base+survivalBonus(this.wave))*(elite?2:1)):base
   this.actors.push({freeze:0,slow:0,root:0,fall:0,hp,maxHp:hp,flash:0,buff:elite?10:0,knockX:0,knockZ:0,ramHit:false,id,motion:new EnemyMotion(kind,x,z,id%2?1:-1),previous:{x,z},previousYaw:0,radius,y:this.floor(x,z),blocked:false})
   return true
  }

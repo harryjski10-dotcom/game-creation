@@ -109,7 +109,7 @@ export class GameRuntime {
     this.input = new KeyboardInput(window,()=>this.prefs.values.controls);
     this.content.combat.autoAttack=this.labAutoAttack??this.prefs.values.controls.autoAttack;
     const resume=()=>{this.input.clear();this.clock.reset();this.lastFrame=null;this.focusGame()}
-    this.levels=levelMenu(this.content.combat,()=>this.input.clear(),resume,this.chestAction,this.practice||this.explorationTrial||this.bossTrial||this.chests||this.lab||new URLSearchParams(location.search).has('test'))
+    this.levels=levelMenu(this.content.combat,()=>this.input.clear(),resume,this.chestAction,this.practice||this.explorationTrial||this.bossTrial||this.chests||this.lab||new URLSearchParams(location.search).has('test'),rare=>this.audio.reveal(rare))
     if(this.hudTrial||(!this.lab&&!this.bossTrial&&!this.practice&&!this.chests&&!this.explorationTrial&&!new URLSearchParams(location.search).has('test')))
       this.campaign=campaignMenu(this.content,resume,()=>this.input.clear(),this.prefs,this.resize,this.hudTrial)
     if(!this.lab&&!this.bossTrial)this.exploration=explorationMenu(this.content,()=>this.input.clear(),resume,this.explorationTrial,this.practice||this.explorationTrial||this.bossTrial||this.chests||this.lab||new URLSearchParams(location.search).has('test'))

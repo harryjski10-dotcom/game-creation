@@ -101,7 +101,11 @@ export function createGolemRig(scene:Scene){
    elbow.rotation.x=-.35-.48*wind-.65*guard
    arm.rotation.x+=(c?.hurtPose??0)*1.5
   }
-  hammer.rotation.set(.22-.72*wind,0,-.24+.56*wind)
+  const stroke=c?.combo??0,side=[0,1,-1,1,-1][stroke]!
+  const contact=c?.swinging?Math.sin(Math.PI*.5*Math.min(1,c.swingTime/c.spec.attackHit))*(1-Math.max(0,c.swingTime-c.spec.attackHit)/(c.spec.attackEnd-c.spec.attackHit)):0
+  torso.rotation.y+=side*(wind*.72-contact*.94)
+  torso.rotation.x+=(stroke===0?.43:.16)*contact
+  hammer.rotation.set(.22-(stroke===0?1.34:.72)*wind,side*.65*contact,-.24+.56*wind+side*.8*contact)
  }}
 }
 function castRecover(c?:Combat){return c?.swinging?Math.max(0,Math.sin(Math.PI*(c.swingProgress-.15))):0}

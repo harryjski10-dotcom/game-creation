@@ -1,5 +1,6 @@
 // Original development rigs, not the selected third-party production assets.
 // Articulated fitted mesh shells, original PBR atlas and weapon-specific poses.
+import {Quaternion,Vector3,Matrix} from '@babylonjs/core/Maths/math.vector'
 import type {Scene} from '@babylonjs/core/scene'
 import {TransformNode} from '@babylonjs/core/Meshes/transformNode'
 import {rigMesh} from './rig-mesh'
@@ -85,13 +86,23 @@ export function createExpansionRig(scene:Scene,id:'Embermage'|'Thornwalker'|'Rif
   return {s,leg,knee,ankle,arm,elbow,hand}
  })
  const weapon=joint(mage?'staff':rider?'gauntlets':'longbow',limbs[mage?1:0]!.hand)
+ const strings:TransformNode[]=[]
+ let arrow:TransformNode|undefined
  if(mage){
   tube('carved staff shaft',weapon,wood,[[0,-.73,0],[0,-.3,.018],[0,.22,0],[.025,.65,0],[0,.79,0]],[.025,.032,.024,.035,.04],12)
   for(const s of [-1,1])tube('ornate staff crown',weapon,trim,[[0,.63,0],[s*.13,.76,0],[s*.14,.93,0],[s*.05,1.01,0]],[.027,.023,.018,.006],10)
   shell('ember crystal',weapon,light,[[.78,0,0],[.85,.073,.055],[.94,.053,.045],[1.05,0,0]],6)
  }else if(!rider){
   tube('curved longbow',weapon,wood,[[0,-.73,.12],[0,-.55,-.025],[0,-.26,-.12],[0,0,0],[0,.26,-.12],[0,.55,-.025],[0,.73,.12]],[.012,.023,.03,.035,.03,.023,.012],12)
-  tube('bowstring',weapon,trim,[[0,-.73,.12],[0,.73,.12]],[.004,.004],6)
+  for(const side of [-1,1]){
+   const strand=joint('bowstring',weapon,0,side*.73,.12)
+   tube('silk cord',strand,trim,[[0,0,0],[0,1,0]],[.005,.005],5)
+   strings.push(strand)
+  }
+  arrow=joint('nocked shaft',weapon)
+  tube('cedar arrow',arrow,wood,[[0,0,0],[0,0,.77]],[.012,.012],6)
+  tube('broadhead',arrow,trim,[[0,0,.75],[0,0,.89]],[.042,.001],4)
+  tube('fletching',arrow,light,[[0,0,0],[0,0,.13]],[.036,.014],4)
  }
  const board=rider?joint('hoverboard',root,0,.16,0):undefined
  if(board){
@@ -114,12 +125,17 @@ export function createExpansionRig(scene:Scene,id:'Embermage'|'Thornwalker'|'Rif
   if(m.grounded&&!m.dashRemaining)gait=advanceGait(gait,Math.hypot(m.position.x-m.previous.x,m.position.z-m.previous.z),dt,sprint)
   const riding=rider&&!!m.traversal?.kit.features.board
   board?.setEnabled(riding)
+  const ease=(v:number)=>{const x=Math.min(1,Math.max(0,v));return x*x*(3-2*x)}
+  const t=c?.swinging?c.swingTime:-1,contact=c?.spec.attackHit??.36
+  const draw=ease(t/(contact*.83)),hold=draw*(1-ease((t-contact-.055)/.20))
+  const release=ease((t-contact)/.055)
   const stride=riding?0:pace*(1-air)*(1-tuck),breath=Math.sin(clock*2.6),cast=c?.swinging?Math.sin(Math.PI*c.swingProgress)**2:0
   const accent=c?.swinging?(c.combo-2)*.09:0,ward=c?.blockBlend??0,pulse=(c?.shieldPose??0)/.4
   death+=(Number(!!c?.defeated)-death)*(1-Math.exp(-4*dt))
   hips.position.y=.91-.07*stride-.12*land-.27*tuck-.57*death+.018*breath
   hips.rotation.x= m.rolling&&m.dashRemaining>0?Math.PI*2*(1-m.dashRemaining/m.dodgeDuration):0
   hips.rotation.z=death*1.44-lean;hips.rotation.y=riding?Math.PI/2:0;body.rotation.set(.06+.13*stride+.22*tuck,.10*Math.sin(gait*6.28)*stride+accent*cast,lean)
+  if(arrow){body.rotation.y+=.52*hold;head.rotation.y=-.5*hold}
   head.rotation.x=-body.rotation.x*.5;coat.rotation.x=-.15*pace+.08*Math.sin(clock*5)+.18*air
   if(riding&&board){const bank=m.traversal?.bank??0;board.position.y=.16+.028*Math.sin(clock*5);board.rotation.z=-bank*.25;board.rotation.x=.15*air;hips.position.y+=.08-.1*tuck;hips.rotation.z=-bank*.27+death*1.44;body.rotation.x+=.22+.15*tuck;body.rotation.y-=.82}
   const kneel=riding?0:slide
@@ -132,11 +148,51 @@ export function createExpansionRig(scene:Scene,id:'Embermage'|'Thornwalker'|'Rif
    elbow.rotation.x=-.55-.25*stride
    if(mage){arm.rotation.x-=cast*(s===1?1.38:1)+ward*.8+pulse*1.15;arm.rotation.z+=s*(cast*.40+ward*.47+pulse*.42);elbow.rotation.x-=cast*.5+ward*.35}
    else if(rider){arm.rotation.x-=cast*(s===1?1.45:.8)+ward*.9+pulse;arm.rotation.z+=s*(.25+cast*.3+ward*.55);elbow.rotation.x-=cast*.4+ward*.4}
-   else {arm.rotation.x-=cast*(s===-1?1.2:.89)+ward*.72+pulse*.9;arm.rotation.y+=cast*(s===1?-.8:.12)+accent;arm.rotation.z+=s*(cast*(s===1?.56:.24)+ward*.65);elbow.rotation.x-=cast*(s===1?1.05:.15)}
+   else {
+    arm.rotationQuaternion=null;elbow.rotationQuaternion=null
+    arm.rotation.x-=ward*.72+pulse*.9;arm.rotation.z+=s*ward*.65
+   }
    if(riding){leg.rotation.x-=.10;knee.rotation.x+=.38+tuck*.4;leg.rotation.z=s*.68;ankle.rotation.x=-.18;arm.rotation.z+=s*.18}else leg.rotation.z=0
    kneeSlide(leg,knee,ankle,s,kneel)
    arm.rotation.x+=(c?.hurtPose??0)*2.2-.23*kneel*(1-cast)
   }
-  weapon.rotation.set(mage?.15-.5*cast:.06, mage?accent*cast:1.02-.5*cast,mage?-.18+.3*cast:.12)
+  if(arrow){
+   // Solve two fixed-length links per arm in character space. Both hands
+   // have independent elbow poles. The bow hand defines the real nock.
+   const local=Matrix.Invert(root.computeWorldMatrix(true))
+   const torso=body.computeWorldMatrix(true).multiply(local),q=new Quaternion()
+   torso.decompose(undefined,q)
+   const lift=ease(t/.11)*(1-ease((t-contact-.055)/.20))
+   const aimArm=(index:number,goal:Vector3,pole:Vector3)=>{
+    const {arm,elbow}=limbs[index]!
+    const shoulder=Vector3.TransformCoordinates(arm.position,torso)
+    const axis=goal.subtract(shoulder),d=Math.min(.584,Math.max(.025,axis.length()))
+    axis.normalize()
+    const reach=(d*d+.30**2-.285**2)/(2*d)
+    const bend=pole.subtract(axis.scale(Vector3.Dot(axis,pole))).normalize()
+    const upper=axis.scale(reach).add(bend.scale(Math.sqrt(Math.max(0,.09-reach*reach))))
+    const lower=axis.scale(d).subtract(upper)
+    const turn=(v:Vector3)=>Quaternion.FromUnitVectorsToRef(Vector3.Down(),v.normalize(),new Quaternion())
+    const u=turn(upper),l=turn(lower)
+    arm.rotationQuaternion=Quaternion.Slerp(Quaternion.FromEulerVector(arm.rotation),q.conjugate().multiply(u),lift)
+    elbow.rotationQuaternion=Quaternion.Slerp(Quaternion.FromEulerVector(elbow.rotation),u.conjugate().multiply(l),lift)
+   }
+   const height=hips.position.y+.52
+   aimArm(0,new Vector3(.045,height,.61),new Vector3(-1,-.6,0))
+   const hand=limbs[0]!.hand,orientation=new Quaternion()
+   hand.computeWorldMatrix(true).multiply(local).decompose(undefined,orientation)
+   weapon.rotationQuaternion=orientation.conjugate().multiply(Quaternion.RotationYawPitchRoll(Math.PI,.16*(1-lift),.28*(1-lift)))
+   const tension=ease((t-.085)/.21)
+   const nock=new Vector3(0,0,.12+.445*tension*(1-release))
+   const anchor=Vector3.TransformCoordinates(new Vector3(0,0,.12+.445*tension+.14*release),weapon.computeWorldMatrix(true).multiply(local))
+   aimArm(1,anchor,new Vector3(1,.1,-1))
+   arrow.setEnabled(t>=0&&t<contact)
+   arrow.position.copyFrom(nock);arrow.rotation.y=Math.PI
+   for(const strand of strings){
+    const v=nock.subtract(strand.position)
+    strand.scaling.y=v.length()
+    strand.rotation.x=Math.atan2(v.z,v.y)
+   }
+  }else weapon.rotation.set(mage?.15-.5*cast:.06, mage?accent*cast:1.02-.5*cast,mage?-.18+.3*cast:.12)
  }}
 }

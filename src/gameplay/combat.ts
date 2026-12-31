@@ -136,7 +136,8 @@ export class Combat {
  private fire(m:Movement,s?:Swarm){
   if(this.playerProjectiles.length>=MAX_PROJECTILES)return
   const p=m.position,yaw=this.swingYaw,v=this.spec.projectileSpeed
-  const x=p.x+Math.sin(yaw)*.45,z=p.z+Math.cos(yaw)*.45,y=p.y+1.05
+  const bow=this.character==="Thornwalker",reach=bow?.78:.45
+  const x=p.x+Math.sin(yaw)*reach,z=p.z+Math.cos(yaw)*reach,y=p.y+(bow?1.43:1.05)
   const target=s?this.closest(s,m):undefined
   const aim=target?actorPoint(target,.85):undefined,d=aim?Math.hypot(aim.x-x,aim.z-z):0
   const aligned=aim&&d>.2&&dot(aim.x-x,aim.z-z,yaw)/d>.97

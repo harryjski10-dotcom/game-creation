@@ -124,6 +124,6 @@ export function realmAudio(game:Game,prefs:()=>UiPreferences){
   const result=game.result?.outcome??'';if(result!==lastResult){if(result==='clear')cue('victory',.6);lastResult=result}
  }
  function interaction(event:Event){unlock();if((event.target as HTMLElement|null)?.closest('button,a,select,summary'))cue('select',.08)}
- return {unlock,update,interaction,visibility(value:boolean){hidden=value;if(value){for(const e of entries.values())e.element.pause();void ctx?.suspend().catch(()=>{})}else{if(ctx)void ctx.resume().catch(()=>{});track=undefined}},
+ return {unlock,update,interaction,reveal(rare:boolean){cue(rare?'forge':'magic',.05,rare?1:.66)},visibility(value:boolean){hidden=value;if(value){for(const e of entries.values())e.element.pause();void ctx?.suspend().catch(()=>{})}else{if(ctx)void ctx.resume().catch(()=>{});track=undefined}},
  dispose(){disposed=true;for(const e of entries.values()){e.element.pause();e.element.removeAttribute('src');e.element.load()}void ctx?.close().catch(()=>{})}}
 }

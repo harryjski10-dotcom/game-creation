@@ -19,6 +19,7 @@ export const moves={
 } satisfies Record<BossKind,Record<string,Skill>>
 export const moveList=(kind:BossKind)=>Object.keys(moves[kind])
 export class Boss {
+ roamingClear?:(x:number,z:number,y:number)=>boolean
  readonly actor:Actor
  readonly maxHp:number
  readonly origin:Point
@@ -57,7 +58,8 @@ export class Boss {
  forcePhase(phase:number){this.phase=Math.max(1,Math.min(this.kind==='sentinel'?2:3,phase));this.actor.hp=Math.ceil(this.maxHp*(this.phase===1?1:this.phase===2?(this.kind==='sentinel'?.5:.65):.3));this.phasePending=true;this.preview=true;this.begin('transform',2.8)}
  demonstrate(move:string){if(!moveList(this.kind).includes(move)&&!['emerge','idle','stuck','transform','defeat'].includes(move))return;this.preview=true;this.begin(move,(moves[this.kind] as Record<string,Skill>)[move]?.duration??3)}
  private setPosition(x:number,z:number,ground:(x:number,z:number)=>number){
-  const r=this.kind==='sentinel'?12:28,dx=x-this.origin.x,dz=z-this.origin.z,d=Math.hypot(dx,dz),k=d>r?r/d:1
+  const r=this.roamingClear?Infinity:this.kind==='sentinel'?12:28,dx=x-this.origin.x,dz=z-this.origin.z,d=Math.hypot(dx,dz),k=d>r?r/d:1
+  if(this.roamingClear&&!this.roamingClear(x,z,this.actor.y))return
   this.actor.motion.x=this.origin.x+dx*k;this.actor.motion.z=this.origin.z+dz*k;this.actor.y=ground(this.actor.motion.x,this.actor.motion.z)
  }
  step(dt:number,player:Point,ground:(x:number,z:number)=>number,damage:(n:number,src:Point,root:number)=>void){
@@ -87,7 +89,7 @@ export class Boss {
     const reach=this.actor.radius+1.5
     this.target=a.shape==='self'?p:a.shape==='front'?{x:p.x+Math.sin(angle)*reach,y:p.y,z:p.z+Math.cos(angle)*reach}:a.shape==='charge'?{x:p.x+Math.sin(angle)*Math.min(d+4,19),y:p.y,z:p.z+Math.cos(angle)*Math.min(d+4,19)}:{...player}
     if(a.shape==='charge'||move==='leap'){
-     const max=this.kind==='sentinel'?12:28,dx=this.target.x-this.origin.x,dz=this.target.z-this.origin.z,length=Math.hypot(dx,dz)
+     const max=this.roamingClear?Infinity:this.kind==='sentinel'?12:28,dx=this.target.x-this.origin.x,dz=this.target.z-this.origin.z,length=Math.hypot(dx,dz)
      if(length>max){this.target.x=this.origin.x+dx*max/length;this.target.z=this.origin.z+dz*max/length}
     }
     this.target.y=ground(this.target.x,this.target.z)

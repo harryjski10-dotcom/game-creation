@@ -37,10 +37,11 @@ export class Treasure{
  owned=new Set<Relic>()
  readonly borrowed=new Set<Relic>()
  opened=new Set<number>()
+ fromChest=false
  offers:Relic[]=[]
  nearby=-1
  get available(){return ids.filter(id=>!this.owned.has(id)||this.borrowed.has(id)).length}
- reset(){this.borrowed.clear();this.owned.clear();this.opened.clear();this.offers=[];this.nearby=-1}
+ reset(){this.fromChest=false;this.borrowed.clear();this.owned.clear();this.opened.clear();this.offers=[];this.nearby=-1}
  open(random=Math.random){
   if(this.nearby<0||this.opened.has(this.nearby)||this.offers.length)return
   this.draft(random,true)
@@ -49,6 +50,7 @@ export class Treasure{
   if(this.offers.length)return
   const pool=ids.filter(id=>!this.owned.has(id)||this.borrowed.has(id))
   if(!pool.length)return
+  this.fromChest=chest
   const count=Math.min(3,pool.length)
   const partners=new Set<string>()
   for(const id of this.owned){
@@ -67,7 +69,7 @@ export class Treasure{
  choose(i:number){
   const id=this.offers[i]
   if(!id)return
-  this.borrowed.delete(id);this.owned.add(id);this.offers=[]
+  this.borrowed.delete(id);this.owned.add(id);this.offers=[];this.fromChest=false
   return id
  }
 }

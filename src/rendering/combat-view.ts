@@ -48,9 +48,42 @@ export function combatView(scene:Scene){
    ring(h.x,h.y,h.z,h.radius,.12,[.76,.50,.98,.79*alpha],0,TAU,26,floor)
   }
   for(const a of c.playerProjectiles){
-   const yaw=Math.atan2(a.vx,a.vz),dx=Math.sin(yaw),dz=Math.cos(yaw),magic=a.kind==='magic',w=magic?.17:.055
-   const col=Color3.FromHexString(a.colour),color:RGBA=[col.r,col.g,col.b,.96],ux=dz*w,uz=-dx*w
-   quad([a.x+dx*.24,a.y,a.z+dz*.24],[a.x+ux,a.y+w,a.z+uz],[a.x-dx*(magic?.44:.78),a.y,a.z-dz*(magic?.44:.78)],[a.x-ux,a.y-w,a.z-uz],color)
+   const yaw=Math.atan2(a.vx,a.vz),dx=Math.sin(yaw),dz=Math.cos(yaw)
+   // Points in the projectile's local frame. Keep the shaft aligned to its actual slope.
+   const tint=Color3.FromHexString(a.colour),color:RGBA=[tint.r,tint.g,tint.b,.95]
+   const pitch=a.vy/Math.max(1,Math.hypot(a.vx,a.vz))
+   const point=(u:number,h:number,v:number):P=>[a.x+dz*u+dx*v,a.y+h+pitch*v,a.z-dx*u+dz*v]
+   const solid=(v:number,length:number,r:number,paint:RGBA,spin=0)=>{
+    for(let i=0;i<5;i++){
+     const edge=(j:number)=>point(r*Math.cos(spin+j*TAU/5),r*Math.sin(spin+j*TAU/5),v)
+     const shade=.8+.2*Math.sin(i+spin)
+     quad(point(0,0,v+length),edge(i),point(0,0,v-length),edge(i+1),[paint[0]*shade,paint[1]*shade,paint[2]*shade,paint[3]])
+    }
+   }
+   const spin=c.elapsed*11
+   if(c.character==='Thornwalker'){
+    solid(-.32,.58,.028,[.94,.74,.4,1]);solid(.2,.14,.078,[.85,.96,1,1])
+    for(const s of [-1,1])quad(point(0,0,-.55),point(s*.096,.07,-.78),point(s*.084,.06,-.92),point(0,0,-.85),color)
+   }else if(c.character==='Scrapling'){
+    // A dented refuse sack, metal scraps and a tied neck tumbling through the air.
+    solid(0,.31,.24,[.32,.39,.25,1],spin)
+    solid(-.29,.10,.09,[.86,.65,.26,1],spin)
+    for(let j=0;j<3;j++){
+     const q=spin+j*2,u=Math.sin(q)*.19,h=Math.cos(q)*.19
+     quad(point(u,h,.14),point(u+.09,h+.05,.06),point(u+.06,h+.09,-.11),point(u,h,-.15),j?[.64,.66,.59,1]:[.89,.44,.16,1])
+     const age=(c.elapsed*3+j/3)%1
+     ring(a.x-dx*age,a.y+.18+.52*age,a.z-dz*age,.07+.14*age,.055,[.68,.89,.25,.78*(1-age)],q,4.7,7)
+    }
+   }else{
+    const frost=c.character==='Frostweaver',ember=c.character==='Embermage',rift=c.character==='Rift Rider'
+    solid(0,frost?.42:.22,frost?.13:.21,color,spin)
+    solid(.07,.2,.11,[1,.97,.83,1])
+    if(rift)ring(a.x,a.y,a.z,.34,.055,color,spin,TAU,13)
+    for(let j=0;j<(frost?3:2);j++){
+     const q=spin+TAU*j/(frost?3:2),u=Math.cos(q)*.19,h=Math.sin(q)*.19
+     quad(point(0,0,.05),point(u,h,-.2),point(u*.55,h*1.3,-(ember?.83:frost?.56:1.05)),point(-.04,-.03,-.3),ember?[1,.39,.08,.79]:[tint.r,tint.g,tint.b,.68])
+    }
+   }
   }
   for(const a of c.projectiles){
    const yaw=Math.atan2(a.vx,a.vz),dx=Math.sin(yaw),dz=Math.cos(yaw),ux=dz*.075,uz=-dx*.075

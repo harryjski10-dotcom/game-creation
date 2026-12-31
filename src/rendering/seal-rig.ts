@@ -93,6 +93,14 @@ export function createSealRig(scene:Scene,id:Form){
   hip.position.y-=(lich?.72:robot?.28:.6)*death
   hip.rotation.set(roll,0,death*(robot?1.13:1.44)-turning*.44)
   spine.rotation.set(.045+.14*stride+.08*sprint+.3*tuck-.52*slide+.16*settle-.27*hurt+.09*ward-.07*impact,.14*swing,-.62*turning)
+  if(id!=='Windstrider'&&c?.swinging){
+   const side=[-1,1,-1,1,0][combo]!,heavy=c.spec.kind==='melee'
+   const drive=(heavy?1:.48)*(wind*.32-hit*.42-follow*.19)
+   hip.rotation.y+=side*drive*.55;spine.rotation.y+=side*drive
+   spine.rotation.z+=side*(.08*wind-.14*follow)
+   spine.rotation.x+=(combo===0?.34:.12)*hit-.12*wind
+   hip.position.y-=(combo===0?.098:.04)*(wind+follow*.55)*(1-air)
+  }
   head.rotation.set(-spine.rotation.x*.64+.021*breath+.34*death,turning*1.6-spine.rotation.y*.7,turning*.4)
   for(const {leg,knee,ankle,side} of legs){
    const step=gaitStep(gait+(side>0?.5:0),sprint)

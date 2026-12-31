@@ -133,7 +133,7 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
   cinemaRim.diffuse=new Color3(.76,.87,1);cinemaRim.intensity=0;cinemaRim.setEnabled(false)
   const filmedPhase=new WeakMap<Boss,number>()
   function filmTransformation(){
-    const b=boss;if(!b||b.move!=='transform'||b.phase<2||filmedPhase.get(b)===b.phase)return
+    const b=boss;if(round?.endless||!b||b.move!=='transform'||b.phase<2||filmedPhase.get(b)===b.phase)return
     filmedPhase.set(b,b.phase)
     cinematic.start(b.kind==='sentinel'?'sentinel-transform':'beast-transform',{...b.p,x:b.p.x+(gates.inside?arenaX:0)},reducedFX,b.phase)
   }
@@ -309,16 +309,35 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
     spawnWait=0
     if(!round.breakTicks)swarm.seedNear(movement.position,Math.min(3,round.remaining,round.activeCap),6,12)
   }
-  function midway(){
-    if(round?.endless&&round.completed%16===0){
-      gates.stage='arena';crystals.clear();relocate(arena,-22)
-      startBoss('beast',Math.round(campaignBossHP.beast*(1+round.completed/32)))
+  function encounter(dt:number,pos:{x:number,y:number,z:number}){
+    if(!round?.endless||!swarm)return
+    if(boss&&!boss.finished){
+      if(Math.hypot(boss.p.x-pos.x,boss.p.z-pos.z)>55){
+        boss=undefined;round.postponeEncounter()
+      }
       return
     }
+    if((round.encounterIn-=dt)>0)return
+    const kind=Math.random()<.5?'sentinel':'beast',radius=kind==='sentinel'?2.3:3.8
+    for(let i=0;i<48;i++){
+      const angle=Math.random()*Math.PI*2,d=13+Math.random()*9
+      const x=pos.x+d*Math.sin(angle),z=pos.z+d*Math.cos(angle),y=world.floor(x,z)
+      if(!swarm.free(x,z,radius)||Math.abs(y-pos.y)>4||
+        !swarm.lineClear({...pos,y:pos.y+1.4},{x,y:y+1.4,z})||
+        swarm.actors.some(a=>Math.hypot(x-a.motion.x,z-a.motion.z)<radius+a.radius))continue
+      boss=new Boss(kind,{x,y,z},campaignBossHP[kind]*(.48+round.wave*.025))
+      boss.roamingClear=(x,z,y)=>!!swarm?.free(x,z,radius*.6,y)
+      boss.yaw=Math.atan2(pos.x-x,pos.z-z)
+      round.postponeEncounter()
+      return
+    }
+    round.encounterIn=3
+  }
+  function midway(){
     relocate(valley,-72)
     valley.position={x:48,y:world.floor(48,-72),z:-72}
     valley.previous={...valley.position};snap()
-    startBoss('sentinel',Math.round(campaignBossHP.sentinel*(round?.endless?1+round.completed/18:1)))
+    startBoss('sentinel',campaignBossHP.sentinel)
   }
   function campaign(resume:boolean,style:Combat['style']='balanced',showIntro=false,character:CharacterId=combat.character,endless=false,excluded=4){
     const saved=resume?saves.profile.active:null
@@ -630,9 +649,10 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
         if(swarm&&need>0&&spawnWait<=0){swarm.seedNear(pos,Math.min(need,3),7,13);spawnWait=round.endless?.52:.85}
       }
       if(gates.stage!=='sealed'&&swarm)clearSwarm();
+      encounter(dt,pos)
       if((round||bossTrial)&&boss&&!boss.finished){
         const b=boss,ground=gates.inside?()=>0:world.floor
-        if(b.kind==='sentinel'&&swarm){miniSpawnWait-=dt;if(miniSpawnWait<=0&&swarm.actors.length<2){swarm.seedNear(pos,1,8,12);miniSpawnWait=10}}
+        if(!round?.endless&&b.kind==='sentinel'&&swarm){miniSpawnWait-=dt;if(miniSpawnWait<=0&&swarm.actors.length<2){swarm.seedNear(pos,1,8,12);miniSpawnWait=10}}
         swarm?.step(dt,movement.position,false,true,combat.elapsed,false)
         b.step(dt,movement.position,ground,(n,src,root)=>{if(combat.bossStrike(movement,n,src)&&root)b.stun=root})
         const targetSet=swarm??bossTargets
@@ -641,19 +661,19 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
         filmTransformation()
         const i=targetSet.actors.indexOf(b.actor);if(i>=0)targetSet.actors.splice(i,1)
         if(b.finished){
-          if(round?.win()){
-            if(round.endless){
-              combat.magic.draft();combat.hp=Math.min(combat.maxHP,combat.hp+40)
-              combat.run.ranks.power++
-            }
+          if(round?.endless){
+            combat.magic.draft();combat.run.earnCoins(b.kind==='beast'?50:25)
+            combat.hp=Math.min(combat.maxHP,combat.hp+40)
+            combat.run.ranks.power++
+            boss=undefined
+          }else if(round?.win()){
             if(!round.endless&&b.kind==='sentinel'&&!sandbox)saves.profile.minibossWon=true
             combat.run.earnCoins(b.kind==='beast'?50:25)
             combat.run.drop('Barkbound',movement.position.x,movement.position.y,movement.position.z)
             combat.run.collect(movement.position,()=>true)
           }
-          if(round?.endless&&b.kind==='beast'){
-            gates.reset();relocate(valley,SPAWN.z)
-          }else if(b.kind==='beast'){gates.victorious();cinematic.start('victory',{x:arenaX,y:0,z:exitZ},reducedFX)}else{miniWon=true;clearSwarm()}}
+          if(!round?.endless){
+          if(b.kind==='beast'){gates.victorious();cinematic.start('victory',{x:arenaX,y:0,z:exitZ},reducedFX)}else{miniWon=true;clearSwarm()}}}
         if(gates.inside&&combat.hp<combat.maxHP)crystalSites.forEach((c,i)=>{if(!crystals.has(i)&&Math.hypot(c.x-movement.position.x,c.z-movement.position.z)<1.5&&movement.position.y<1.8){crystals.add(i);combat.hp=Math.min(combat.maxHP,combat.hp+25)}})
       }else{
         if(!labHold)swarm?.step(dt,pos,!round,true,combat.elapsed,stress);

@@ -1,0 +1,99 @@
+/* Nightwood · Figma board 1:2. Leave the live character viewport transparent. */
+:root{
+ --nw-ink:#091718;--nw-ivory:#faefdb;--nw-leaf:#91c9b6;--nw-brass:#eac27c;
+ --nw-edge:#806d4d;--nw-hairline:#eac27c42;--nw-tile:#112727;
+ --nw-glass:linear-gradient(130deg,#183334ed,#091718f7 78%);
+ --nw-frame:0 0 0 3px #091718,0 0 0 4px #eac27c50,0 22px 55px #03090999;
+}
+body #title-screen{
+ --menu-light:var(--nw-ivory);
+ background:linear-gradient(90deg,#051213fa 0%,#091718ed 25%,#08181999 46%,transparent 71%),
+ linear-gradient(0deg,#071619d9,transparent 24%,transparent 77%,#081416d9);
+}
+body #title-screen .menu-header{border-bottom:1px solid var(--nw-hairline);padding-bottom:clamp(8px,2vh,22px)}
+body #title-screen .menu-wordmark{letter-spacing:.11em;color:var(--nw-brass);font-weight:600}
+body #title-screen nav button{font:600 clamp(10px,.93vw,14px) var(--ash-sans);letter-spacing:.11em}
+body #title-screen nav button[aria-current=page]{color:var(--nw-brass);border-color:var(--nw-brass);text-shadow:none}
+body #title-screen .home-panel .realm-label,body #level-up #reward-kicker,body #run-results .result-heading small,body #station-menu>small{
+ font:600 12px/1.4 var(--ash-sans);letter-spacing:.18em;text-transform:uppercase;color:var(--nw-leaf)
+}
+body #title-screen .home-panel h2{font-size:clamp(35px,5.7vw,88px);letter-spacing:-.035em;color:var(--nw-ivory);text-shadow:0 5px 25px #0009}
+body #title-screen .home-actions{gap:clamp(7px,1.45vh,16px)}
+body #title-screen :is(.menu-secondary,.menu-primary),body :is(#run-pause,#run-results,#station-menu,#realm-map,#campaign) button{
+ background:var(--nw-glass);border:1px solid var(--nw-edge);color:var(--nw-ivory);box-shadow:inset 0 0 0 3px #07161888;
+ border-radius:2px;transition:background .18s,border-color .18s,color .18s,transform .18s
+}
+body #title-screen .home-actions button{padding:clamp(10px,1.75vh,20px) 24px}
+body #title-screen .home-actions button:after{content:'›';float:right;font:inherit;color:inherit;opacity:.8}
+body #title-screen .menu-primary,body #run-results button[data-result=again],body #run-pause button[data-action=resume]{
+ background:linear-gradient(105deg,#f5d69b,#deb574 80%,#ebc78c);border-color:#ffe2a5;color:#122322;
+ text-shadow:none;box-shadow:inset 0 0 0 3px #eac27c,inset 0 0 0 4px #805f35a1
+}
+body #title-screen :is(.menu-primary,.menu-secondary):enabled:is(:hover,:focus-visible){
+ background:#f9dda4;color:#091718;outline:1px solid var(--nw-brass);outline-offset:3px;text-shadow:none;transform:translateX(3px)
+}
+body #title-screen .save-strip{background:none;border:0;border-top:1px solid var(--nw-hairline);color:var(--nw-leaf);padding:15px 0}
+body #title-screen .menu-panel,body #title-screen .character-stats,body #title-screen .data-panel{
+ background:var(--nw-glass);border-color:var(--nw-edge);color:var(--nw-ivory);scrollbar-color:var(--nw-edge) var(--nw-ink)
+}
+body #title-screen :is(.kit-option,.roster-card,.menu-stat),body :is(#run-pause,#run-results) :is(.result-stat,.pause-stat,.pause-ability){
+ background:#102728e6;border-color:var(--nw-hairline);box-shadow:none
+}
+body #title-screen :is(.roster-card.selected,.kit-option.active){background:linear-gradient(135deg,#244238,#122727);border-color:var(--nw-brass);box-shadow:inset 0 2px var(--nw-brass)}
+body #title-screen .kit-grid:has([data-passive]){grid-template-columns:repeat(auto-fit,minmax(min(160px,100%),1fr))}
+body #title-screen [data-passive] small{font-size:12px;line-height:1.4;color:#cbded8}
+body #title-screen [data-passive]{padding:10px;text-align:left}
+body #title-screen [data-passive][aria-pressed=false]{border-style:dashed;color:#a3b6af;background:#0b181a}
+body #title-screen :is(input,select),body #run-pause :is(input,select){accent-color:var(--nw-leaf);border-color:var(--nw-edge)}
+body :is(#run-pause,#run-results,#station-menu,#realm-map,#campaign,#level-up,#ability-lab){
+ color:var(--nw-ivory);border:1px solid var(--nw-edge);outline:1px solid var(--nw-hairline);outline-offset:-6px;
+ background:radial-gradient(ellipse at 50% 0,#1d3938,transparent 70%),var(--nw-ink);
+ box-shadow:var(--nw-frame);scrollbar-color:var(--nw-edge) var(--nw-ink)
+}
+body :is(#run-pause,#run-results,#station-menu,#realm-map,#campaign,#level-up,#ability-lab)::backdrop{background:#020a0cc4;backdrop-filter:blur(4px)}
+body :is(#run-pause,#run-results,#station-menu,#realm-map,#campaign,#level-up) h2{font-family:var(--ash-serif);color:var(--nw-ivory);letter-spacing:-.02em}
+body :is(#run-pause,#run-results,#station-menu,#realm-map,#campaign) button:enabled:is(:hover,:focus-visible){
+ border-color:var(--nw-brass);background:#25443d;color:var(--nw-ivory);outline:1px solid var(--nw-brass);outline-offset:2px
+}
+body #app.campaign-ui{--gold:var(--nw-brass);--frame:var(--nw-edge);--paper:var(--nw-ivory);--panel:var(--nw-glass);--rim:0 2px 10px #04111175}
+body #app.campaign-ui :is(#vitals,#objective,#purse,#ability-build,#encounter-hud){
+ background:var(--nw-glass);border:1px solid var(--nw-edge);border-radius:2px;box-shadow:0 4px 12px #030b0d50;color:var(--nw-ivory)
+}
+body #app.campaign-ui :is(#objective,#encounter-hud) strong{font-family:var(--ash-serif);color:var(--nw-brass)}
+body #app.campaign-ui #xp{height:7px;border:0;background:#203934;box-shadow:0 1px 3px #071310}
+body #app.campaign-ui #xp::-webkit-progress-value{background:linear-gradient(90deg,#548e7b,var(--nw-leaf))}
+body #app.campaign-ui #health::-webkit-progress-value{background:linear-gradient(90deg,#aa463e,#df735e)}
+body #app.campaign-ui #xp::-moz-progress-bar{background:var(--nw-leaf)}
+body #app.campaign-ui #health::-moz-progress-bar{background:#d46251}
+body #app.campaign-ui #ability-build{max-height:35vh;overflow:auto;scrollbar-width:thin}
+body #level-up .reward-choice{background:linear-gradient(150deg,#183434,#0c2021);border:1px solid var(--nw-hairline);border-top:3px solid var(--rarity);border-radius:2px;color:var(--nw-ivory)}
+body #level-up .reward-choice .reward-key small{font:600 11px var(--ash-sans);color:var(--rarity);letter-spacing:.12em;text-transform:uppercase}
+body #level-up .reward-choice .reward-copy strong{color:var(--nw-ivory);text-wrap:balance;font-family:var(--ash-serif)}
+body #level-up .reward-choice em{color:var(--rarity);filter:drop-shadow(0 2px 8px color-mix(in srgb,var(--rarity) 35%,transparent))}
+body #level-up .reward-choice:is([data-tier=Legendary],[data-tier=Mythic]){
+ background:radial-gradient(ellipse at 50% 18%,color-mix(in srgb,var(--rarity) 24%,transparent),transparent 73%),#1a241f;
+ border-color:var(--rarity);box-shadow:inset 0 0 0 4px #15201f,inset 0 0 0 5px #efce7e55,0 0 22px #ecb95123
+}
+body #level-up .reward-choice:is(:hover,:focus-visible){outline:2px solid var(--rarity);outline-offset:2px;background-color:#24403b}
+body #level-up #chest-reveal{background:radial-gradient(ellipse at center,color-mix(in srgb,var(--prize) 15%,transparent),transparent 65%)}
+body #level-up #chest-reveal .chest-art::after{content:'';position:absolute;inset:-24%;border:1px solid var(--prize);border-radius:50%;opacity:0;pointer-events:none}
+@media(min-width:820px) and (min-height:560px){
+ body #level-up{width:min(91vw,1000px);padding:clamp(24px,3vw,45px)}
+ body #level-up #reward-cards{grid-template-columns:repeat(var(--choices),minmax(0,1fr));gap:18px;perspective:1100px}
+ body #level-up .reward-choice{grid-template: auto 1fr auto / 1fr;justify-items:center;align-items:start;gap:17px;text-align:center;padding:26px 18px 18px;min-width:0;min-height:285px}
+ body #level-up .reward-choice em{width:74px;height:74px}
+ body #level-up .reward-copy{gap:10px}
+ body #level-up .reward-choice .reward-copy strong{font-size:clamp(20px,2vw,30px)}
+ body #level-up .reward-key{display:flex;align-items:center;justify-content:space-between;width:100%}
+ body #level-up .reward-header{margin-bottom:28px}
+ body #level-up .reward-header h2{font-size:clamp(32px,3.4vw,52px)}
+}
+@media(prefers-reduced-motion:no-preference){
+ html:not(.ui-reduced-motion) body #level-up[data-gift=chest] .reward-choice{animation:nw-turn .48s cubic-bezier(.17,.74,.24,1) var(--delay) backwards}
+ html:not(.ui-reduced-motion) body #level-up[data-gift=chest] .chest-art::after{animation:nw-wave .58s ease-out .34s}
+ html:not(.ui-reduced-motion) body #level-up[data-precious=true] .reward-choice:is([data-tier=Legendary],[data-tier=Mythic]) em{animation:nw-light .8s ease-out var(--delay) backwards}
+}
+@keyframes nw-turn{from{opacity:0;transform:translateY(22px) rotateY(-72deg) scale(.91)}70%{opacity:1;transform:translateY(-4px) rotateY(4deg)}to{transform:none}}
+@keyframes nw-wave{from{opacity:.9;transform:scale(.35);box-shadow:0 0 26px var(--prize)}to{opacity:0;transform:scale(1.45)}}
+@keyframes nw-light{0%{transform:scale(.7)}48%{transform:scale(1.2);filter:drop-shadow(0 0 15px var(--rarity)) brightness(1.55)}100%{transform:none}}
+@media(max-width:700px){body #title-screen{background:linear-gradient(90deg,#061515f2,#091718ae 65%,#09171866)}}

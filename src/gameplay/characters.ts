@@ -17,7 +17,7 @@ function spec(stats:readonly [number,number,number,number,number,number,number],
 export const characters:Record<CharacterId,CharacterSpec>={
  Ironclad:spec([160,115,85,85,140,40,7],'heavy','melee','Bastion Blade','Shield guard','Shieldquake',2.6,0,'#b9cbdc','Starter',true),
  Embermage:spec([90,120,110,100,75,10,8],'light','magic','Flame staff','Ember ward','Ember pulse',13,19,'#ff9b49','Starter',true,{damage:42,radius:3.7,shape:'target',knock:3,absorb:false}),
- Thornwalker:spec([95,105,125,110,80,10,12],'agile','ranged','Longbow','Nature ward','Briar pulse',17,30,'#a1d38b','Open 15 chests in concluded runs',true,{damage:32,radius:5.2,shape:'self',knock:8,absorb:true}),
+ Thornwalker:{...spec([95,105,125,110,80,10,12],'agile','ranged','Longbow','Nature ward','Briar pulse',17,30,'#a1d38b','Open 15 chests in concluded runs',true,{damage:32,radius:5.2,shape:'self',knock:8,absorb:true}),attackHit:.36,attackEnd:.63},
  'Rift Rider':spec([100,95,140,115,80,15,6],'board','magic','Energy gauntlets','Energy barrier','Energy pulse',10,24,'#6ac7fc','Travel 10,000 m',true,{damage:36,radius:5.2,shape:'cone',knock:7,absorb:false}),
  Runegolem:spec([210,130,65,65,160,60,4],'heavy','melee','Stone hammer','Stone ward','Rune surge',3.1,0,'#81baff','Defeat the first miniboss',true,{damage:54,radius:4.9,shape:'self',knock:12,absorb:true}),
  Gravecaller:{...spec([85,115,95,90,70,10,9],'light','magic','Necromancer staff','Spectral ward','Spectral pulse',14,16,'#bc87e3','Defeat 1,000 enemies',true,{damage:38,radius:4.2,shape:'target',knock:-8,absorb:false}),attackHit:.31,attackEnd:.79,attackMove:.84,guardMove:.54},

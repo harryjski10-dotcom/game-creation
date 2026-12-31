@@ -8,7 +8,7 @@ import {abilityDiscovery} from '../gameplay/ability-discovery'
 import {rewardState} from './reward-state'
 import '../styles/finish-ui.css'
 
-export function levelMenu(c:Combat,clear:()=>void,resume:()=>void,open:()=>void,practice=false){
+export function levelMenu(c:Combat,clear:()=>void,resume:()=>void,open:()=>void,practice=false,signal:(rare:boolean)=>void=()=>{}){
  const run=c.run,save=masteryCounter(()=>localStorage)
  const discovered=practice?undefined:abilityDiscovery(()=>localStorage)
  run.mastery=practice?0:save.value
@@ -33,6 +33,7 @@ export function levelMenu(c:Combat,clear:()=>void,resume:()=>void,open:()=>void,
  const skip=dialog.querySelector<HTMLButtonElement>('#skip-reveal')!,footer=dialog.querySelector<HTMLElement>('#reward-footer')!
  let timer:ReturnType<typeof setTimeout>|undefined,revealing=false
  function finishReveal(){
+  if(revealing)signal(dialog.dataset.precious==='true')
   if(timer!==undefined)clearTimeout(timer);timer=undefined;revealing=false;reveal.hidden=true;cards.hidden=footer.hidden=false
   cards.querySelector<HTMLButtonElement>('button')?.focus()
  }
@@ -48,21 +49,27 @@ export function levelMenu(c:Combat,clear:()=>void,resume:()=>void,open:()=>void,
   clear()
   const {chest,cards:choices}=rewardState(c)
   if(!choices.length)return
-  dialog.dataset.gift=chest?'chest':'level'
-  dialog.querySelector('#reward-kicker')!.textContent=chest?'Treasure chest':'Run level '+run.level
+  const treasure=chest&&c.magic.fromChest
+  dialog.dataset.gift=treasure?'chest':chest?'ability':'level'
+  dialog.dataset.precious=String(choices.some(x=>x.label==='Legendary'||x.label==='Mythic'))
+  dialog.style.setProperty('--prize',dialog.dataset.precious==='true'?'#ffd173':'#91c9b6')
+  cards.style.setProperty('--choices',String(choices.length))
+  dialog.querySelector('#reward-kicker')!.textContent=treasure?'Treasure found':chest?'Ashen gifts':'Run level '+run.level
   dialog.querySelector('h2')!.textContent=chest?'Choose an ability':'Choose an upgrade'
   dialog.querySelector('#reward-description')!.textContent=chest?'Choose one for this run.':'Next upgrade at level '+run.nextBlessing
   cards.replaceChildren()
   choices.forEach(({id,name,description,label,colour},i)=>{
    const b=document.createElement('button');b.type='button';b.className='reward-choice';b.style.setProperty('--rarity',colour)
+   b.dataset.tier=label
+   b.style.setProperty('--delay',i*105+'ms')
    b.innerHTML='<em aria-hidden="true">'+icon(id)+'</em><span class="reward-copy"><strong>'+name+'</strong><span>'+description+'</span></span><span class="reward-key"><small>'+label+'</small><kbd>'+(i+1)+'</kbd></span>'
    b.onclick=()=>choose(i);cards.append(b)
   })
   const reduce=document.documentElement.classList.contains('ui-reduced-motion')||window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  revealing=chest&&animateChest&&!reduce
+  revealing=treasure&&animateChest&&!reduce
   reveal.hidden=!revealing;cards.hidden=footer.hidden=revealing
   if(!dialog.open)dialog.showModal()
-  if(revealing){skip.focus();timer=setTimeout(finishReveal,780)}
+  if(revealing){skip.focus();timer=setTimeout(finishReveal,950)}
   else cards.querySelector<HTMLButtonElement>('button')?.focus()
  }
  dialog.onkeydown=e=>{

@@ -13,6 +13,7 @@ import {bossNames} from '../gameplay/boss'
 import {icon} from './icons'
 import '../styles/campaign-hud.css'
 import '../styles/game-menu.css'
+import '../styles/nightwood.css'
 import {runeCodex} from '../gameplay/exploration'
 import {recipes,type RuneId} from '../gameplay/runes'
 import type {createMovementScene} from '../rendering/movement-scene'
@@ -88,7 +89,7 @@ export function campaignMenu(game:Game,resume:()=>void,clear:()=>void,prefs:Pref
   const actions='<div class="preview-actions">'+button(endless?'Begin Endless':'Begin run','begin','menu-primary')+button('Continue','continue','menu-secondary',!save)+'</div>'
   const confirm=confirmReplace?'<div class="replace-confirm" role="alert"><h3>Replace saved run?</h3><p>Your current run will be lost. Character progress is kept.</p><div>'+button('Replace run','replace','menu-primary')+button('Cancel','cancel','menu-secondary')+'</div></div>':''
   const content:Record<string,string>={
-   Home:'<div class="home-panel"><p class="realm-label">Realm I</p><h2>Eldergrove</h2><div class="home-actions">'+button('Continue','continue',save?'menu-primary':'menu-secondary',!save)+button('Campaign','play',save?'menu-secondary':'menu-primary')+button('Endless Survival','survival','menu-secondary')+'</div><div class="save-strip"><span>Checkpoint</span><strong>'+checkpoint+'</strong></div></div>',
+   Home:'<div class="home-panel"><p class="realm-label">The Ashen Seal &nbsp; / &nbsp; Realm I</p><h2>Eldergrove</h2><div class="home-actions">'+(save?button('Continue','continue','menu-primary'):'')+button('Campaign','play',save?'menu-secondary':'menu-primary')+button('Endless Survival','survival','menu-secondary')+(save?'':button('Characters','Characters','menu-secondary'))+'</div><div class="save-strip"><span>'+(save?'Checkpoint':'Endless best')+'</span><strong>'+(save?checkpoint:formatTime(profile.bestSurvival??0))+'</strong></div></div>',
    Characters:'<div class="menu-panel roster-panel"><div class="panel-heading"><h2>Select character</h2><span>'+characterRoster.filter(id=>playable(id)&&(sandbox||saves.unlocked(id))).length+' / '+characterRoster.length+' available</span></div><div class="roster-grid">'+roster+'</div><div class="panel-heading kit-heading"><h3>Starting kit</h3></div><div class="kit-grid">'+kitCards+'</div><div class="panel-heading kit-heading"><h3>Passives · choose one to leave behind</h3></div><div class="kit-grid">'+passives+'</div></div>',
    Codex:'<div class="menu-panel data-panel"><div class="panel-heading"><h2>Codex</h2><div class="subtabs">'+button('Abilities','abilities',codexTab==='Abilities'?'active':'')+button('Runes','runes',codexTab==='Runes'?'active':'')+'</div></div><div class="codex-grid">'+(codexTab==='Abilities'?Object.entries(catalogue).map(([id,[name,tier,,desc]])=>'<article class="codex-card" style="--rarity:'+colours[tier]+'">'+icon(id as keyof typeof catalogue)+'<div><h3>'+name+'</h3><small>'+tiers[tier]+' · '+(abilityBook.entries.has(id as keyof typeof catalogue)?'Discovered':'Undiscovered')+'</small><p>'+desc+'</p></div></article>').join(''):Object.entries(recipes).map(([id,r])=>'<article class="codex-card">'+icon(r.requires[0]!)+'<div><h3>'+r.name+'</h3><p>'+(codex.entries.has(id as RuneId)?r.description:'Undiscovered · Forge at an anvil')+'</p></div></article>').join(''))+'</div></div>',
    Records:'<div class="menu-panel data-panel"><div class="panel-heading"><h2>Records</h2></div><div class="record-sheet"><h3>Character</h3>'+stat('Player level',1+Math.floor((profile.mastery+Object.values(profile.formMastery).reduce<number>((sum,x)=>sum+(x??0),0))/500))+stat('Endless best',formatTime(saves.profile.bestSurvival??0))+stat(selected+' level',level)+stat('Lifetime XP',c.run.mastery)+stat('Mastery health',4*Math.floor(level/5))+stat('Fragments',Number(profile.cleared))+'<h3>Achievements</h3>'+stat('First fragment',profile.cleared?'Earned':'Clear Eldergrove')+stat('Runesmith',codex.entries.size+' / '+Object.keys(recipes).length)+stat('Fortress',level>=10?'Unlocked':'Lv. 10')+stat('Warlord',level>=20?'Unlocked':'Lv. 20')+'<h3>Current run</h3>'+(save?stat('Wave',checkpointWave(save.ticks,save.phase))+stat('Run level',save.run.level)+stat('Enemies defeated',save.combat.kills)+stat('Coins',save.run.coins)+stat('Time',Math.floor(save.combat.elapsed/60)+'m '+Math.floor(save.combat.elapsed%60)+'s'):'<p>No saved run</p>')+(profile.lastResult?'<h3>Last run</h3>'+stat('Outcome',profile.lastResult.outcome==='clear'?'Realm cleared':'Defeat')+stat('Waves cleared',profile.lastResult.waves+' / 40')+stat('Time',formatTime(profile.lastResult.elapsed))+stat('Run level',profile.lastResult.level)+stat('Run XP',profile.lastResult.xp):'')+'</div></div>',
@@ -232,8 +233,8 @@ export function campaignMenu(game:Game,resume:()=>void,clear:()=>void,prefs:Pref
   const objective=waveHud(r,game.gates.stage==='complete')
   if(r?.endless){
    objective.title='Endless · '+formatTime(Math.floor(c.elapsed))
-   objective.detail=r.fighting?'Wave '+r.wave+' · '+r.remaining+' remaining':b?.kind==='beast'?'Ashen Echo · Beast':'Ashen Echo · Sentinel'
-   objective.extra='Best '+formatTime(saves.profile.bestSurvival??0)+' · Boss every 8 waves'
+   objective.detail='Wave '+r.wave+' · '+r.remaining+' remaining'
+   objective.extra='Best '+formatTime(saves.profile.bestSurvival??0)+(b&&!b.finished?' · Roaming boss nearby':' · Eldergrove')
   }
   const cinematic=game.cinematic.active
   app.classList.toggle('cinematic-active',cinematic)

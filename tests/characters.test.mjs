@@ -335,3 +335,21 @@ test('Windstrider blends a mid-flip double jump and guard release without a sing
   assert.ok(m.grounded&&Math.abs(pitch)<.01)
  }finally{scene.dispose();eng.dispose()}
 })
+
+test('Thornwalker holds the nock at full draw and releases on the simulated shot',async()=>{
+ const {Scene}=await import('@babylonjs/core/scene.js')
+ const {createExpansionRig}=await host.ssrLoadModule('/src/rendering/expansion-rig.ts')
+ const engine=new NullEngine(),scene=new Scene(engine)
+ try{
+  const rig=createExpansionRig(scene,'Thornwalker'),{c,m}=setup('Thornwalker')
+  const limbs=scene.transformNodes.filter(node=>node.name==='Thornwalker hand')
+  const arrow=scene.getTransformNodeByName('Thornwalker nocked shaft')
+  const pos=node=>node.computeWorldMatrix(true).getTranslation()
+  c.swingTime=c.spec.attackHit-.02;rig.update(m,1/60,false,c)
+  assert.ok(arrow.isEnabled())
+  assert.ok(pos(limbs[1]).subtract(pos(arrow)).length()<.01)
+  assert.ok(pos(limbs[0]).z-pos(limbs[1]).z>.5)
+  c.swingTime=c.spec.attackHit;rig.update(m,1/60,false,c)
+  assert.equal(arrow.isEnabled(),false)
+ }finally{scene.dispose();engine.dispose()}
+})

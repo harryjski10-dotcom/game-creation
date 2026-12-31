@@ -1,6 +1,6 @@
 # ASHWROUGHT handover
 
-**Active · [Phase 16 playtest](AI_MEMORY/Phase-16.md)** — [Open private build](https://ashwrought-phase16.cutemerit1024.chatgpt.site/). Two modes, 12 forms, 241 universal abilities, 60 passive options and eight recipes. Build and automated tests passed. WebGL hardware acceptance remains open. Separate origin and local storage from the prior release. See the active note for testing limits.
+**Active · [Phase 16.1 playtest](AI_MEMORY/Phase-16.md)** — [Open private build](https://ashwrought-phase16.cutemerit1024.chatgpt.site/). Random roaming bosses in Endless, unchanged campaign gates, revised combat and Nightwood UI. Two modes, 12 forms, 241 universal abilities, 60 passive options and eight recipes. Build and automated tests passed. WebGL hardware acceptance remains open. Separate origin and local storage from the prior release. See the active note for testing limits.
 
 ## Previous Phase 15 handover
 

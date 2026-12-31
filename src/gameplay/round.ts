@@ -4,6 +4,9 @@ export const waveQuota=(wave:number)=>Math.min(20,3+wave)
 export const WAVE_BREAK=240
 export class Round {
  endless=false
+ // Seconds of active play. Pause, rewards and cinematics never advance this clock.
+ encounterIn=45+Math.random()*40
+ postponeEncounter(){this.encounterIn=55+Math.random()*65}
  phase:Phase='first'
  ticks=0 // Retain legacy checkpoint milestones.
  defeated=0
@@ -25,16 +28,14 @@ export class Round {
   if(this.remaining)return
   this.defeated=0
   this.ticks=this.wave*900
-  if(this.endless){
-   if(this.wave%8===1)this.phase='sentinel'
-   return
-  }
+  if(this.endless)return
   if(this.ticks===18000)this.phase='sentinel'
   else if(this.ticks===36000)this.phase='gate'
   else this.breakTicks=WAVE_BREAK
  }
  win(){
-  if(this.phase==='sentinel')this.phase=this.endless?'second':'rest'
+  if(this.endless)return false
+  if(this.phase==='sentinel')this.phase='rest'
   else if(this.phase==='beast')this.phase='exit'
   else return false
   return true
