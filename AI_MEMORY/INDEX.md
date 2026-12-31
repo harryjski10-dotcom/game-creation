@@ -33,4 +33,5 @@ These are design references, not implementation authorisation. Preserve existing
 - [[Audio-Design]] [Audio-Design](Audio-Design.md)
 
 ## Pending V5 improvement programme — activate only after current work and owner instruction
-- [V5 condensed master directive, technical research, continuation and preservation](V5-Master-Directive.md). Full original prompt remains in the planning conversation; consult it for complete wording.
+- [V5 final full directive — authoritative, all 89 sections](V5-Final-Full-Directive.md). Complete text extracted from the final owner-approved Word document, including proportionate quality control. Read in full on activation; subsequently retrieve relevant sections only.
+- [Earlier condensed V5 directive](V5-Master-Directive.md) — historical reference, superseded by the final full directive.
