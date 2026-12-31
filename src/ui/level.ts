@@ -117,12 +117,12 @@ export function levelMenu(c:Combat,clear:()=>void,resume:()=>void,open:()=>void,
   if(!run.earned&&!run.coins)until=levelUntil=0
   previousEarned=run.earned;previousCoins=run.coins
   toast.hidden=performance.now()>=until
-  if(!practice&&run.mastery>save.value){save.add(run.mastery-save.value);run.mastery=save.value}
+  if(!practice&&!document.querySelector('#app.campaign-ui')&&run.mastery>save.value){save.add(run.mastery-save.value);run.mastery=save.value}
   const next='Run level '+run.level+' · '+run.xp+' / '+run.target+' run XP · Upgrade at '+run.nextBlessing
   if(previous!==next+run.mastery){
    previous=next+run.mastery;meter.max=run.target;meter.value=run.xp;caption.textContent=document.querySelector('#app.campaign-ui')?run.xp+' / '+run.target+' XP':next;runLevel.textContent='Run level '+run.level;upgradeCaption.textContent='Upgrade at level '+run.nextBlessing
    mastery.textContent=practice?'Practice · '+run.earned+' XP earned · Not saved':
-    'Ironclad Lv '+run.masteryLevel+' · '+run.mastery+' lifetime XP (permanent)'+(save.failed?'  ·  Save unavailable':'')
+    c.character+' Lv '+run.masteryLevel+' · '+run.mastery+' lifetime XP (permanent)'+(save.failed?'  ·  Save unavailable':'')
   }
   if(c.paused&&!dialog.open&&!document.querySelector('#run-results[open]'))show()
  }}

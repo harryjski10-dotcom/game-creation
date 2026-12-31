@@ -6,7 +6,7 @@ Ironclad and all equipment choices are user-approved. Remaining gameplay specifi
 
 ## Implementation gate and source register
 
-Ironclad only: implement in the earlier authorised phase. Remaining eleven: defer until explicit authorisation in the character expansion phase. Do not interrupt the roadmap. This document is planning only.
+Ironclad only: implement in the earlier authorised phase. Remaining eleven: Phase 15 is now explicitly authorized. This register remains the design authority, not an implementation status claim. See [Phase 15](Phase-15.md) and [Character Assets](Character-Assets.md).
 
 Source pages (download listings checked, actual files not imported). Sketchfab entries list CC Attribution; retain creator credits, source URL, licence and modification notes. Mint lists CC0. Recheck terms at acquisition.
 

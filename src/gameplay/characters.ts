@@ -1,0 +1,41 @@
+// Authoritative identities and starting stats from AI_MEMORY/Character-Design.md.
+// Non-Ironclad ranges/timings are provisional world-unit tuning. Only the
+// first three are implemented; planned profiles cannot enter a campaign.
+import {BALANCED,LIGHT,HEAVY} from './movement'
+import {makeKit} from './traversal'
+import {kitFor} from './movement-lab'
+export const characterRoster=['Ironclad','Embermage','Thornwalker','Rift Rider','Runegolem','Gravecaller','Bloodforged','Scrapling','Rootkeeper','Runesmith','Windstrider','Frostweaver'] as const
+export type CharacterId=typeof characterRoster[number]
+export type CombatKind='melee'|'magic'|'ranged'
+type Family='heavy'|'light'|'agile'|'balanced'|'board'|'wall'
+export type CharacterSpec={hp:number,damage:number,move:number,rate:number,defence:number,resist:number,crit:number,regen:number,family:Family,kind:CombatKind,weapon:string,guard:string,ability:string,range:number,projectileSpeed:number,attackHit:number,attackEnd:number,attackMove:number,guardMove:number,colour:string,implemented:boolean,unlock:string}
+function spec(stats:readonly [number,number,number,number,number,number,number],family:Family,kind:CombatKind,weapon:string,guard:string,ability:string,range:number,projectileSpeed:number,colour:string,unlock:string,implemented=false):CharacterSpec{
+ const [hp,damage,move,rate,defence,resist,crit]=stats
+ return {hp,damage,move,rate,defence,resist,crit,regen:0,family,kind,weapon,guard,ability,range,projectileSpeed,attackHit:kind==='melee'?.15:kind==='magic'?.24:.20,attackEnd:kind==='melee'?.52:kind==='magic'?.72:.60,attackMove:kind==='melee'?.75:.83,guardMove:.58,colour,unlock,implemented}
+}
+export const characters:Record<CharacterId,CharacterSpec>={
+ Ironclad:spec([160,115,85,85,140,40,7],'heavy','melee','Bastion Blade','Shield guard','Shieldquake',2.6,0,'#b9cbdc','Starter',true),
+ Embermage:spec([90,120,110,100,75,10,8],'light','magic','Flame staff','Ember ward','Ember pulse',13,19,'#ff9b49','Starter',true),
+ Thornwalker:spec([95,105,125,110,80,10,12],'agile','ranged','Longbow','Nature ward','Briar pulse',17,30,'#a1d38b','Open 15 chests in concluded runs',true),
+ 'Rift Rider':spec([100,95,140,115,80,15,6],'board','magic','Energy gauntlets','Energy barrier','Energy pulse',10,24,'#6ac7fc','Travel 10,000 m'),
+ Runegolem:spec([210,130,65,65,160,60,4],'heavy','melee','Stone hammer','Stone ward','Rune surge',3.1,0,'#81baff','Defeat the first miniboss'),
+ Gravecaller:spec([85,115,95,90,70,10,9],'light','magic','Necromancer staff','Spectral ward','Spectral pulse',14,16,'#bc87e3','Defeat 1,000 enemies'),
+ Bloodforged:spec([130,135,105,100,100,25,10],'balanced','melee','Crimson battle axe','Crimson guard','Crimson pulse',3,0,'#e97b84','Clear Eldergrove'),
+ Scrapling:spec([105,90,120,135,90,20,8],'agile','ranged','Scrap launcher','Mechanical guard','Scrap pulse',12,22,'#d6b078','Jump 250 times'),
+ Rootkeeper:spec([185,110,70,75,150,50,4],'heavy','melee','Wooden arms','Bark ward','Root pulse',3,0,'#8cbc77','Visit 20 shrines'),
+ Runesmith:spec([145,120,90,95,125,35,6],'balanced','melee','Forge hammer','Rune barrier','Forge pulse',2.8,0,'#e5b975','Forge five distinct recipes'),
+ Windstrider:spec([80,90,135,130,70,5,10],'wall','magic','Elemental magic','Wind ward','Wind pulse',8,25,'#b4a9ed','Clear a realm within ten minutes'),
+ Frostweaver:spec([90,110,115,95,80,10,8],'light','magic','Frost crystals','Crystal ward','Frost pulse',14,20,'#a9e4ff','Discover five distinct frost abilities')
+}
+export function isCharacter(value:unknown):value is CharacterId{return typeof value==='string'&&Object.hasOwn(characters,value)}
+export function playable(value:unknown):value is CharacterId{return isCharacter(value)&&characters[value].implemented}
+export const playableCharacters=characterRoster.filter(playable)
+export function characterUnlocked(id:CharacterId,chests:number){return playable(id)&&(id==='Ironclad'||id==='Embermage'||id==='Thornwalker'&&chests>=15)}
+export function characterKit(id:CharacterId){
+ if(id==='Ironclad')return kitFor('Ironclad') // Preserve the approved live kit exactly.
+ const c=characters[id],base=c.family==='heavy'?HEAVY:c.family==='light'||c.family==='agile'||c.family==='wall'?LIGHT:BALANCED
+ const kit=c.family==='board'?kitFor('Rune board'):c.family==='wall'?kitFor('Wall runner'):makeKit(base)
+ const ratio=c.move/100
+ Object.assign(kit.profile,{speed:BALANCED.speed*ratio,sprintSpeed:BALANCED.sprintSpeed*ratio,knockbackResistance:c.resist/100})
+ return kit
+}

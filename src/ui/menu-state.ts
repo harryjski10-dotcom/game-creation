@@ -1,5 +1,4 @@
-/** Roster names are the approved planning register; only Ironclad is implemented. */
-export const characterRoster=['Ironclad','Embermage','Thornwalker','Rift Rider','Runegolem','Gravecaller','Bloodforged','Scrapling','Rootkeeper','Runesmith','Windstrider','Frostweaver'] as const
+export {characterRoster} from '../gameplay/characters'
 export const startingKits=[
  {id:'balanced',name:'Balanced',mastery:1,description:'Bastion Blade & Shieldquake'},
  {id:'blade',name:'Blade',mastery:3,description:'+10% attack damage'},

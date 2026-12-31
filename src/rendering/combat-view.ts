@@ -42,6 +42,11 @@ export function combatView(scene:Scene){
    ring(h.x,h.y,h.z,h.radius,h.radius*.9,[.42,.23,.63,.16*alpha],0,TAU,22,floor)
    ring(h.x,h.y,h.z,h.radius,.12,[.76,.50,.98,.79*alpha],0,TAU,26,floor)
   }
+  for(const a of c.playerProjectiles){
+   const yaw=Math.atan2(a.vx,a.vz),dx=Math.sin(yaw),dz=Math.cos(yaw),magic=a.kind==='magic',w=magic?.17:.055
+   const col=Color3.FromHexString(a.colour),color:RGBA=[col.r,col.g,col.b,.96],ux=dz*w,uz=-dx*w
+   quad([a.x+dx*.24,a.y,a.z+dz*.24],[a.x+ux,a.y+w,a.z+uz],[a.x-dx*(magic?.44:.78),a.y,a.z-dz*(magic?.44:.78)],[a.x-ux,a.y-w,a.z-uz],color)
+  }
   for(const a of c.projectiles){
    const yaw=Math.atan2(a.vx,a.vz),dx=Math.sin(yaw),dz=Math.cos(yaw),ux=dz*.075,uz=-dx*.075
    quad([a.x+dx*.24,a.y,a.z+dz*.24],[a.x+ux,a.y+.07,a.z+uz],[a.x-dx*.62,a.y,a.z-dz*.62],[a.x-ux,a.y-.07,a.z-uz],[.63,1,.3,.95])
@@ -55,7 +60,8 @@ export function combatView(scene:Scene){
    }else if(e.kind==='ram'){
     ring(e.x,e.y,e.z,e.radius*(1+t),.14,[1,.56,.28,.78*f],e.yaw-.8,1.6,12,floor)
    }else if(e.kind==='shield'||e.kind==='slam'||e.kind==='rally'){
-    const color:RGBA=e.kind==='shield'?[.51,.87,1,.90*f]:e.kind==='slam'?[1,.58,.29,.82*f]:[.37,.94,.72,.76*f]
+    const tint=Color3.FromHexString(c.spec.colour)
+    const color:RGBA=e.kind==='shield'&&c.character!=='Ironclad'?[tint.r,tint.g,tint.b,.90*f]:e.kind==='shield'?[.51,.87,1,.90*f]:e.kind==='slam'?[1,.58,.29,.82*f]:[.37,.94,.72,.76*f]
     ring(e.x,e.y,e.z,e.radius*(reduce?1:.26+.74*t),.12+.25*f,color,0,TAU,28,floor)
    }else if(e.kind==='hit'||e.kind==='defeat'||e.kind==='block'||e.kind==='hurt'){
     // Small non-graphic sparks; avoid flashes over the whole screen.

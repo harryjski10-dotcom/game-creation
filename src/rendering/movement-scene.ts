@@ -1,3 +1,6 @@
+import {characterKit,playable,type CharacterId} from '../gameplay/characters'
+import {createExpansionRig} from './expansion-rig'
+import {TransformNode} from '@babylonjs/core/Meshes/transformNode'
 import {journal,snapshot,restore} from '../gameplay/checkpoint'
 import {runResult,type RunResult} from '../gameplay/run-result'
 import {Round} from '../gameplay/round'
@@ -91,9 +94,24 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
   scene.fogColor=new Color3(.28,.36,.39);
   scene.clearColor=new Color4(.48,.55,.53,1);scattering.configure('Retro');
   forest.refresh(SPAWN.x,SPAWN.z);
-  const rig=createIronclad(scene);
-  const player=rig.root;
-  for(const mesh of player.getChildMeshes()){shadow.addShadowCaster(mesh);if(['breastplate','sallet','pauldron','cuisses','greave','heater face','blade','swept plume'].includes(mesh.name))registerSilhouette(scene,mesh as import('@babylonjs/core/Meshes/mesh').Mesh,'hero')}
+  const player=new TransformNode('Active playable form',scene)
+  type PlayerRig=ReturnType<typeof createIronclad>|ReturnType<typeof createExpansionRig>
+  const rigs=new Map<CharacterId,PlayerRig>()
+  function rigFor(id:CharacterId):PlayerRig{
+    const old=rigs.get(id);if(old)return old
+    const next=id==='Embermage'||id==='Thornwalker'?createExpansionRig(scene,id):createIronclad(scene)
+    next.root.parent=player
+    for(const mesh of next.root.getChildMeshes()){
+      shadow.addShadowCaster(mesh)
+      if(id!=='Ironclad'||['breastplate','sallet','pauldron','cuisses','greave','heater face','blade','swept plume'].includes(mesh.name))registerSilhouette(scene,mesh as import('@babylonjs/core/Meshes/mesh').Mesh,'hero')
+    }
+    rigs.set(id,next);return next
+  }
+  let rig=rigFor('Ironclad')
+  function activateRig(id:CharacterId){
+    const next=rigFor(id)
+    if(next!==rig){rig.root.setEnabled(false);rig=next;rig.root.setEnabled(true)}
+  }
   let visualMode:Mode='Retro';const landscapeCasters=new Set<import('@babylonjs/core/Meshes/mesh').Mesh>();let shadowRefresh=1,shadowX=Infinity,shadowZ=Infinity;
   const nearby:Box[]=[];
   const valley=new Movement(HEAVY,nearby,radius,lab?(x,z)=>Math.max(world.floor(x,z),bank(x,z)):world.floor);
@@ -136,6 +154,13 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
   const exploration=new Exploration(stationKinds.flatMap(kind=>sites.filter(s=>s.type===kind).map((s,i)=>({
     id:kind+':'+i,kind:kind as StationKind,name:stationNames[kind][i]!,x:s.x,z:s.z,y:world.floor(s.x,s.z)
   }))),discoveries.map((s,i)=>({id:'secret:'+i,name:placeName(s.x,s.z),x:s.x,z:s.z,y:world.floor(s.x,s.z)})))
+  function selectCharacter(id:CharacterId){
+    if(!playable(id))return false
+    combat.selectCharacter(id);activateRig(id)
+    valley.setKit(characterKit(id));arena.setKit(characterKit(id))
+    rig.update(movement,0,true,combat)
+    return true
+  }
   function resetRun(){combat.reset();exploration.reset();clearBoss()}
   let stress=false,combatYaw=0;
   let swarm:Swarm|undefined;
@@ -256,7 +281,7 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
     if(!force&&!done&&!combat.defeated&&stamp===marker&&performance.now()<nextSave)return
     stamp=marker;nextSave=performance.now()+5000
     if(done||combat.defeated)lastResult=runResult(combat,exploration,round,done?'clear':'defeat',done&&!saves.profile.cleared)
-    saves.write(combat.run.mastery,done||combat.defeated?null:snapshot(combat,exploration,round,movement.position,crystals,boss),done,done||combat.defeated?lastResult:undefined)
+    saves.write(combat.run.mastery,done||combat.defeated?null:snapshot(combat,exploration,round,movement.position,crystals,boss),done,done||combat.defeated?lastResult:undefined,combat.character)
     if(done||combat.defeated)round=undefined
   }
   function populate(){
@@ -273,10 +298,12 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
     valley.previous={...valley.position};snap()
     startBoss('sentinel',campaignBossHP.sentinel)
   }
-  function campaign(resume:boolean,style:Combat['style']='balanced',showIntro=false){
+  function campaign(resume:boolean,style:Combat['style']='balanced',showIntro=false,character:CharacterId=combat.character){
     const saved=resume?saves.profile.active:null
     if(resume&&!saved)return
-    resetRun();lastResult=undefined;gates.reset();relocate(valley,SPAWN.z)
+    const id=saved?.character??(saved?'Ironclad':character)
+    if(!playable(id)||!sandbox&&!saves.unlocked(id))return
+    selectCharacter(id);resetRun();combat.run.mastery=saves.masteryFor(id);lastResult=undefined;gates.reset();relocate(valley,SPAWN.z)
     round=new Round()
     combat.run.interval=campaignBlessingInterval
     combat.style=style
@@ -309,7 +336,15 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
 
   if(lab)goTo(station);else snap();
   return {
-    campaign,suspend,checkpoint,saves,get round(){return round},get result(){return lastResult},
+    campaign,suspend,checkpoint,saves,
+    selectCharacter(id:CharacterId){
+      if(round&&!sandbox||!sandbox&&!saves.unlocked(id))return false
+      if(sandbox){clearSwarm();round=undefined}
+      const ok=selectCharacter(id)
+      if(ok){resetRun();combat.run.mastery=sandbox?0:saves.masteryFor(id)}
+      return ok
+    },
+    devPreset(name:Preset){if(!sandbox)return false;valley.setKit(kitFor(name));arena.setKit(kitFor(name));return true},get round(){return round},get result(){return lastResult},
     visualFixture(name:string){
       if(!sandbox)return false
       const fixtures:Record<string,[number,number]>={bank:[0,-9],hamlet:[-19,-18.5],court:[0,45],eastwatch:[99,30.8],chapel:[0,19],meadow:[-41,35],encounter:[-41,35],lodge:[0,-108],interior:[0,-117.8],river:[18,channelForFixture(18)],riverbank:[6,channelForFixture(6)-7]}
@@ -387,7 +422,7 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
     },
     mapState(){return {position:{...movement.position},arena:gates.inside,floor:world.floor,opened:combat.magic.opened,used:exploration.used,crystals,boss}},
     healthMarkers(alpha:number){
-      const p=movement.sample(alpha),markers=[{name:'Ironclad',x:p.x+offset(),y:p.y+2.48,z:p.z,hp:combat.hp,max:combat.maxHP,player:true,boss:false}]
+      const p=movement.sample(alpha),markers=[{name:combat.character as string,x:p.x+offset(),y:p.y+2.48,z:p.z,hp:combat.hp,max:combat.maxHP,player:true,boss:false}]
       const heights={Hollowling:1.75,Duskfang:1.78,Barkbound:2.7,Thornstalker:2.15,Blightwisp:1.95,Ruinboar:1.6,Sporekeeper:2.55}
       if(boss&&!boss.finished)markers.push({name:boss.kind==='sentinel'?'Rootbound Sentinel':'Forest Beast',x:boss.p.x+offset(),y:boss.p.y+(boss.kind==='beast'?6.5:4.5),z:boss.p.z,hp:boss.hp,max:boss.maxHp,player:false,boss:true})
       const nearby=(swarm?.actors??[]).filter(a=>a.hp>0&&Math.hypot(a.motion.x-p.x,a.motion.z-p.z)<27).sort((a,b)=>Math.hypot(a.motion.x-p.x,a.motion.z-p.z)-Math.hypot(b.motion.x-p.x,b.motion.z-p.z)).slice(0,36)
@@ -532,7 +567,7 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
       if(gates.stage==='complete')return;
       const magic=combat.magic
       const intent=boss&&boss.stun>0?{...input,x:0,z:0,jump:false,dash:false,roll:false,slide:false,sprint:false}:input
-      movement.update(dt,intent,(1+.08*combat.run.ranks.speed+(magic.owned.has('universal.swift')?.15:0))*(gates.inside?1:wadingSpeed(submergedDepth(world.floor,movement.position.x,movement.position.y,movement.position.z))),magic.owned.has('universal.feather')?1.2:1);
+      movement.update(dt,intent,(combat.character==='Ironclad'?1:combat.blocking?combat.spec.guardMove:combat.swinging?combat.spec.attackMove:1)*(1+.08*combat.run.ranks.speed+(magic.owned.has('universal.swift')?.15:0))*(gates.inside?1:wadingSpeed(submergedDepth(world.floor,movement.position.x,movement.position.y,movement.position.z))),magic.owned.has('universal.feather')?1.2:1);
       const pos=movement.position;
       if(gates.inside){
         const distance=Math.hypot(pos.x,pos.z);

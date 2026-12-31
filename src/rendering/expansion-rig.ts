@@ -1,0 +1,143 @@
+// Original development rigs, not the selected third-party production assets.
+// Articulated fitted mesh shells, original PBR atlas and weapon-specific poses.
+import type {Scene} from '@babylonjs/core/scene'
+import {TransformNode} from '@babylonjs/core/Meshes/transformNode'
+import {Mesh} from '@babylonjs/core/Meshes/mesh'
+import {VertexData} from '@babylonjs/core/Meshes/mesh.vertexData'
+import {Color3} from '@babylonjs/core/Maths/math.color'
+import {craftedSurface,atlasUV,surfaceLightBias,type Surface} from './surfaces'
+import {taperedTube} from './procedural-mesh'
+import {gaitStep,legPose} from './ironclad-gait'
+import type {Movement} from '../gameplay/movement'
+import type {Combat} from '../gameplay/combat'
+type Pt=readonly [number,number,number]
+type Ring=readonly [number,number,number,number?]
+export function createExpansionRig(scene:Scene,id:'Embermage'|'Thornwalker'){
+ const mage=id==='Embermage',root=new TransformNode(id+' prototype',scene)
+ function joint(name:string,parent:TransformNode,x=0,y=0,z=0){const n=new TransformNode(id+' '+name,scene);n.parent=parent;n.position.set(x,y,z);return n}
+ function material(name:string,hex:string,tile:Surface,glow=false){
+  const mat=craftedSurface(scene,id+' '+name,!glow,false)
+  mat.albedoColor=Color3.FromHexString(hex).toLinearSpace();surfaceLightBias(scene,mat,1.12,1.26,.9)
+  if(glow)mat.emissiveColor=Color3.FromHexString(hex).scale(.55)
+  return {mat,tile}
+ }
+ const cloth=material('outer fabric',mage?'#842d39':'#49644a','cloth'),inner=material('underlayer',mage?'#432947':'#253e35','cloth'),
+ trim=material('embroidery',mage?'#d8a454':'#adba78','brass'),leather=material('leather','#564334','organic'),
+ skin=material('skin',mage?'#d5a38c':'#b9906f','organic'),hair=material('hair',mage?'#4b2328':'#564534','cloth'),
+ wood=material('weapon',mage?'#6d3b32':'#8b673c','organic'),light=material('focus',mage?'#ffb45c':'#a7d97a','brass',true),dark=material('eyes','#27282b','cloth'),eyeWhite=material('eye white','#c7bfad','organic'),iris=material('iris',mage?'#976347':'#778c56','organic'),lip=material('lip',mage?'#94514d':'#926b56','organic'),edge=material('leather edge','#2d2c29','organic')
+ type Finish=typeof cloth
+ function geom(name:string,parent:TransformNode,finish:Finish,positions:number[],indices:number[],uv:number[]){
+  const m=new Mesh(id+' '+name,scene),v=new VertexData(),normals:number[]=[]
+  VertexData.ComputeNormals(positions,indices,normals);v.positions=positions;v.indices=indices;v.normals=normals
+  v.uvs=uv.flatMap((u,i)=>i%2===0?atlasUV(finish.tile,u,uv[i+1]!):[]);v.applyToMesh(m)
+  m.parent=parent;m.material=finish.mat;m.isPickable=false;return m
+ }
+ // Sculpted elliptical profiles and true fabric folds, with sealed ends.
+ function shell(name:string,parent:TransformNode,f:Finish,rows:readonly Ring[],n=24,fold=0,start=0,end=Math.PI*2){
+  const p:number[]=[],ix:number[]=[],uv:number[]=[]
+  rows.forEach(([y,rx,rz,off=0],j)=>{for(let k=0;k<=n;k++){
+   const a=start+(end-start)*k/n,b=1+fold*Math.cos(a*8+j*.35)
+   p.push(Math.sin(a)*rx*b,y,Math.cos(a)*rz*b+off);uv.push(k/n,j/(rows.length-1))
+   const i=j*(n+1)+k;if(j&&k)ix.push(i-n-2,i-1,i,i-n-2,i,i-n-1)
+  }})
+  return geom(name,parent,f,p,ix,uv)
+ }
+ function tube(name:string,parent:TransformNode,f:Finish,points:Pt[],radii:number[],sides=10){
+  const d=taperedTube(points.map((point,i)=>({point,radius:radii[i]!})),sides,4)
+  return geom(name,parent,f,d.positions,d.indices,d.uv)
+ }
+ const hips=joint('hips',root,0,.91),body=joint('spine',hips),head=joint('head',body,0,.59)
+ shell('tailored torso',body,inner,[[0,.16,.13],[.1,.18,.145],[.24,.20,.14],[.38,.245,.155],[.49,.21,.14],[.57,.105,.09]])
+ shell('fitted vest',body,cloth,[[.025,.185,.15],[.09,.178,.158],[.19,.173,.151],[.29,.209,.17],[.39,.237,.167],[.46,.237,.151],[.52,.18,.12],[.566,.101,.087]],32,.025)
+ shell('belt',hips,leather,[[-.025,.195,.166],[.05,.194,.166]])
+ shell('collar',body,trim,[[.47,.22,.166],[.51,.185,.14],[.56,.115,.10]],24,.02)
+ shell('neck',head,skin,[[-.075,.078,.071],[.05,.067,.071],[.09,.052,.056]])
+ shell('face',head,skin,[[.028,.018,.029,.025],[.045,.051,.062,.023],[.071,mage?.071:.081,.082,.017],[.12,.092,.099,.004],[.155,.105,.106,-.002],[.195,.104,.102,-.006],[.235,.100,.091,-.009],[.29,.078,.074,-.012],[.324,.042,.041,-.015],[.338,0,0]],36)
+ const nose=joint('nose',head,0,.131,.098)
+ shell('nose bridge',nose,skin,[[-.02,.014,.014,.007],[0,.022,.022,.009],[.032,.014,.012,.009],[.052,.011,.007,0],[.068,0,0]],12)
+ tube('mouth',head,lip,[[-.025,.091,.098],[0,.086,.106],[.025,.091,.098]],[.003,.0045,.003],8)
+ for(const sign of [-1,1]){
+  const e=joint('eye',head,sign*.045,.183,.092)
+  shell('recessed eye socket',e,lip,[[-.012,0,0],[-.007,.025,.013],[.006,.025,.012],[.013,0,0]],18)
+  shell('eye white',e,eyeWhite,[[-.007,0,0,.010],[-.004,.021,.006,.01],[.004,.021,.006,.01],[.008,0,0,.010]],18)
+  shell('iris',e,iris,[[-.007,.003,.003,.017],[0,.007,.004,.017],[.007,.003,.003,.017]],12)
+  shell('pupil',e,dark,[[-.003,.002,.002,.020],[0,.0035,.003,.020],[.004,.002,.002,.020]],12)
+  tube('upper lid',e,dark,[[-.021,.002,.01],[0,.009,.016],[.021,.003,.01]],[.0024,.003,.0024],6)
+  tube('brow',head,hair,[[sign*.018,.211,.092],[sign*.044,.220,.09],[sign*.075,.211,.078]],[.004,.005,.003],8)
+  tube('seam',body,trim,[[sign*.05,.06,.159],[sign*.10,.27,.167],[sign*.20,.45,.15]],[.008,.007,.008],7)
+ }
+ const coat=joint('drape',hips)
+ if(mage){
+  shell('embroidered split robe',coat,cloth,[[-.76,.33,.25,-.035],[-.59,.28,.21,-.03],[-.34,.24,.19,-.025],[-.04,.194,.16]],36,.115,.44,Math.PI*2-.44)
+  shell('gold hem',coat,trim,[[-.766,.333,.253,-.035],[-.73,.324,.245,-.035]],36,.115,.44,Math.PI*2-.44)
+  shell('sculpted auburn hair',head,hair,[[.10,.112,.105,-.033],[.19,.125,.115,-.014],[.26,.127,.117,-.015],[.31,.104,.096,-.015],[.354,.066,.061,-.018],[.37,0,0,-.021]],36,.045,1.0,Math.PI*2-1.0)
+  for(let i=0;i<6;i++){const k=i/5;const x=-.102+.204*k; tube('swept fringe',head,hair,[[x*.6,.33,.05],[x*.9,.30,.09],[x,.26+.024*Math.cos(k*4),.081]],[.029,.022,.005],10)}
+  shell('high collar mantle',body,cloth,[[.33,.29,.18,-.04],[.46,.30,.198,-.03],[.55,.17,.13],[.62,.11,.11]],28,.08,.45,Math.PI*2-.45)
+  for(const s of [-1,1])tube('swept hair lock',head,hair,[[s*.105,.28,-.03],[s*.14,.15,-.045],[s*.14,.03,-.07],[s*.11,-.08,-.10]],[.049,.04,.029,.004],10)
+ }else{
+  shell('split woodland tunic',coat,cloth,[[-.35,.255,.19],[-.16,.216,.174],[.01,.194,.16]],28,.07,.22,Math.PI*2-.22)
+  shell('leaf hood',head,cloth,[[.025,.129,.12,-.039],[.09,.145,.12,-.026],[.17,.151,.133,-.02],[.26,.148,.132,-.025],[.33,.117,.105,-.035],[.385,.069,.064,-.052],[.41,.015,.017,-.065]],36,.045,.92,Math.PI*2-.92)
+  const mantle=joint('short hunting mantle',body,0,.43,-.015)
+  shell('shoulder cape',mantle,cloth,[[-.28,.23,.17,-.035],[-.10,.29,.18,-.019],[.01,.29,.179],[.12,.15,.108]],30,.075,1.28,Math.PI*2-1.28)
+  for(const sign of [-1,1])tube('bound hood seam',head,trim,[[sign*.092,.05,.075],[sign*.127,.15,.084],[sign*.121,.23,.08],[sign*.083,.31,.048],[0,.37,.006]],[.007,.007,.006,.005,.003],8)
+  shell('hood binding',head,trim,[[.045,.135,.125,-.035],[.073,.139,.129,-.035]],32,0,.76,Math.PI*2-.76)
+  const quiver=joint('quiver',body,.10,.22,-.19);quiver.rotation.z=-.35
+  shell('quiver leather',quiver,leather,[[-.31,.055,.06],[.31,.075,.068],[.36,.075,.068]],20)
+  for(let i=0;i<5;i++)tube('arrow shaft',quiver,wood,[[.03*Math.sin(i*2),.10,.03*Math.cos(i*2)],[.03*Math.sin(i*2),.49+(i%2)*.06,.03*Math.cos(i*2)]],[.009,.009],6)
+  tube('diagonal chest strap',body,leather,[[-.20,.43,.16],[0,.26,.177],[.16,.08,.15]],[.035,.035,.029],8)
+ }
+ const limbs=[-1,1].map(s=>{
+  const leg=joint('thigh',hips,s*.116),knee=joint('knee',leg,0,-.424),ankle=joint('ankle',knee,0,-.415)
+  shell('breeches',leg,inner,[[-.45,.064,.072],[-.385,.078,.078],[-.25,.085,.091],[-.12,.101,.106],[-.035,.106,.109],[.055,.084,.083]])
+  shell('knee joint',knee,inner,[[-.10,.066,.07],[-.05,.075,.078],[.02,.077,.083],[.07,.066,.07]])
+  shell('fitted boot',knee,leather,[[-.43,.066,.075],[-.36,.062,.075],[-.27,.074,.081],[-.18,.085,.088],[-.12,.092,.094],[-.04,.081,.085]])
+  shell('boot cuff',knee,trim,[[-.12,.094,.094],[-.085,.09,.09]])
+  shell('boot toe',ankle,leather,[[-.071,.072,.131,.06],[-.048,.085,.156,.07],[-.005,.082,.151,.068],[.037,.072,.107,.037],[.085,.062,.076]],28)
+  shell('boot outsole',ankle,edge,[[-.082,.073,.139,.064],[-.066,.079,.151,.069],[-.05,.085,.157,.07]],28)
+  const arm=joint('shoulder',body,s*.25,.426),elbow=joint('elbow',arm,0,-.30),hand=joint('hand',elbow,0,-.285)
+  shell('fitted sleeve',arm,cloth,[[-.32,.063,.069],[-.27,.072,.074],[-.20,.077,.08],[-.10,.092,.094],[-.025,.104,.105],[.035,.09,.088],[.077,.047,.052],[.084,0,0]],24,.03)
+  shell('elbow cloth',elbow,inner,[[-.05,.071,.071],[.02,.075,.076],[.06,.064,.064]],20)
+  shell('tapered bracer',elbow,leather,[[-.26,.053,.061],[-.20,.061,.065],[-.06,.077,.075],[0,.068,.067]],20)
+  shell('cuff',elbow,trim,[[-.255,.059,.066],[-.225,.064,.069]],16)
+  shell('glove',hand,leather,[[-.105,0,0,.012],[-.088,.04,.044,.014],[-.046,.057,.051,.012],[.002,.054,.048],[.065,.047,.048]],24)
+  const thumb=joint('thumb',hand,s*.043,-.024,.027);thumb.rotation.z=-s*.4
+  shell('glove thumb',thumb,leather,[[-.048,.018,.018],[-.02,.023,.025],[.025,.021,.019],[.042,0,0]],12)
+  return {s,leg,knee,ankle,arm,elbow,hand}
+ })
+ const weapon=joint(mage?'staff':'longbow',limbs[mage?1:0]!.hand)
+ if(mage){
+  tube('carved staff shaft',weapon,wood,[[0,-.73,0],[0,-.3,.018],[0,.22,0],[.025,.65,0],[0,.79,0]],[.025,.032,.024,.035,.04],12)
+  for(const s of [-1,1])tube('ornate staff crown',weapon,trim,[[0,.63,0],[s*.13,.76,0],[s*.14,.93,0],[s*.05,1.01,0]],[.027,.023,.018,.006],10)
+  shell('ember crystal',weapon,light,[[.78,0,0],[.85,.073,.055],[.94,.053,.045],[1.05,0,0]],6)
+ }else{
+  tube('curved longbow',weapon,wood,[[0,-.73,.12],[0,-.55,-.025],[0,-.26,-.12],[0,0,0],[0,.26,-.12],[0,.55,-.025],[0,.73,.12]],[.012,.023,.03,.035,.03,.023,.012],12)
+  tube('bowstring',weapon,trim,[[0,-.73,.12],[0,.73,.12]],[.004,.004],6)
+ }
+ let clock=0,gait=0,pace=0,air=0,tuck=0,death=0,land=0,ground=true,priorFacing=0,lean=0
+ return {root,trails(_m:Movement,_reduced:boolean){},update(m:Movement,dt:number,reset=false,c?:Combat){
+  if(reset){clock=gait=pace=air=tuck=death=land=lean=0;ground=true;priorFacing=m.facing}
+  clock+=dt;const speed=c?.defeated?0:Math.hypot(m.velocity.x,m.velocity.z),smooth=1-Math.exp(-15*dt),sprint=Math.min(1,Math.max(0,(speed-6)/4))
+  pace+=(Math.min(1,speed/2.1)-pace)*smooth;air+=(Number(!m.grounded)-air)*smooth
+  tuck+=(Number(!!m.traversal?.slide||m.dashRemaining>0)-tuck)*smooth
+  const turn=Math.atan2(Math.sin(m.facing-priorFacing),Math.cos(m.facing-priorFacing));priorFacing=m.facing;lean+=(Math.max(-.21,Math.min(.21,turn*2))-lean)*smooth
+  if(!ground&&m.grounded)land=1;ground=m.grounded;land=Math.max(0,land-dt*5)
+  if(m.grounded)gait=(gait+Math.min(.45,Math.hypot(m.position.x-m.previous.x,m.position.z-m.previous.z))/(mage?2.65:2.4))%1
+  const stride=pace*(1-air)*(1-tuck),breath=Math.sin(clock*2.6),cast=c?.swinging?Math.sin(Math.PI*c.swingProgress):0
+  const accent=c?.swinging?(c.combo-2)*.09:0,ward=c?.blockBlend??0,pulse=(c?.shieldPose??0)/.4
+  death+=(Number(!!c?.defeated)-death)*(1-Math.exp(-4*dt))
+  hips.position.y=.91-.07*stride-.12*land-.27*tuck-.57*death+.018*breath
+  hips.rotation.x= m.rolling&&m.dashRemaining>0?Math.PI*2*(1-m.dashRemaining/m.dodgeDuration):0
+  hips.rotation.z=death*1.44-lean;body.rotation.set(.06+.13*stride+.22*tuck,.10*Math.sin(gait*6.28)*stride+accent*cast,lean)
+  head.rotation.x=-body.rotation.x*.5;coat.rotation.x=-.15*pace+.08*Math.sin(clock*5)+.18*air
+  for(const {s,leg,knee,ankle,arm,elbow} of limbs){
+   const step=gaitStep(gait+(s===1?.5:0),sprint),pose=legPose(hips.position.y-.075-step.lift*stride,step.z*stride)
+   leg.rotation.x=pose.hip*stride-air*(.45+s*.2)-tuck*(.4+s*.22);knee.rotation.x=.13+pose.knee*stride+.78*air+.73*tuck+.65*land;ankle.rotation.x=pose.ankle*stride
+   arm.rotation.set(-.2+.45*Math.sin(gait*6.28)*stride*s-.55*air,-s*.08,s*.15)
+   elbow.rotation.x=-.55-.25*stride
+   if(mage){arm.rotation.x-=cast*(s===1?1.38:1)+ward*.8+pulse*1.15;arm.rotation.z+=s*(cast*.40+ward*.47+pulse*.42);elbow.rotation.x-=cast*.5+ward*.35}
+   else {arm.rotation.x-=cast*(s===-1?1.2:.89)+ward*.72+pulse*.9;arm.rotation.y+=cast*(s===1?-.8:.12)+accent;arm.rotation.z+=s*(cast*(s===1?.56:.24)+ward*.65);elbow.rotation.x-=cast*(s===1?1.05:.15)}
+   arm.rotation.x+=(c?.hurtPose??0)*2.2
+  }
+  weapon.rotation.set(mage?.15-.5*cast:.06, mage?accent*cast:1.02-.5*cast,mage?-.18+.3*cast:.12)
+ }}
+}
