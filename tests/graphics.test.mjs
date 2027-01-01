@@ -2,8 +2,8 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {modeFrom,renderSize,graphicsProfiles} from '../src/rendering/graphics.ts'
 test('legacy Classic migrates to clearer Retro; graphics preferences are safe',()=>{
- for(const value of [null,'','unknown','Classic','Retro'])assert.equal(modeFrom(value),'Retro')
- for(const mode of ['Smooth','Realistic'])assert.equal(modeFrom(mode),'Smooth')
+ for(const value of ['','unknown','Classic','Retro'])assert.equal(modeFrom(value),'Retro')
+ for(const mode of [null,'Smooth','Realistic'])assert.equal(modeFrom(mode),'Smooth')
  assert.ok(graphicsProfiles.Smooth.atlasScale>graphicsProfiles.Retro.atlasScale)
  assert.ok(graphicsProfiles.Smooth.shadowSize>graphicsProfiles.Retro.shadowSize)
 })

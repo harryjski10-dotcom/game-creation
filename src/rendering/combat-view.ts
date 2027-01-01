@@ -5,6 +5,7 @@ import {StandardMaterial} from '@babylonjs/core/Materials/standardMaterial'
 import {Color3} from '@babylonjs/core/Maths/math.color'
 import type {TransformNode} from '@babylonjs/core/Meshes/transformNode'
 import type {Combat} from '../gameplay/combat'
+import {groundImpact} from './ground-impact'
 type P=[number,number,number]
 type RGBA=[number,number,number,number]
 const TAU=Math.PI*2,MAX_QUADS=1152
@@ -18,11 +19,11 @@ export function combatView(scene:Scene){
  const mat=new StandardMaterial('Arcane combat light',scene);mat.disableLighting=true;mat.emissiveColor=Color3.White();mat.backFaceCulling=false;mat.disableDepthWrite=true;mat.alpha=1
  mesh.material=mat;mesh.hasVertexAlpha=true;mesh.isPickable=false;mesh.alwaysSelectAsActiveMesh=true;mesh.setEnabled(false)
  let n=0
- function quad(a:P,b:P,c:P,d:P,col:RGBA){
+ function quad(a:P,b:P,c:P,d:P,col:RGBA,vertices?:readonly RGBA[]){
   if(n>=MAX_QUADS)return
   const k=n*12,j=n*16
   pos.set(a,k);pos.set(b,k+3);pos.set(c,k+6);pos.set(d,k+9)
-  for(let i=0;i<4;i++)colors.set(col,j+i*4)
+  for(let i=0;i<4;i++)colors.set(vertices?.[i]??col,j+i*4)
   n++
  }
  function ring(x:number,y:number,z:number,r:number,width:number,col:RGBA,angle=0,arc=TAU,steps=26,floor?:(x:number,z:number)=>number){
@@ -216,6 +217,7 @@ export function combatView(scene:Scene){
      quad(point(start,w,h),point(tip*.65,w-.085*f,h+.062*f),point(tip,w,h),point(tip*.65,w+.085*f,h-.062*f),[.68,.97,.94,.82*f])
     }
    }else if(e.kind==='slash'){
+    if(c.character==='Ironclad'&&Math.abs(e.amount)<=1)continue
     const yaw=e.yaw+(e.amount>=0?-1:1)*(.7-t*1.4)
     const tint=Color3.FromHexString(c.spec.colour)
     ring(e.x,e.y+.08,e.z,e.radius*.94,.43,c.character!=='Ironclad'?[tint.r,tint.g,tint.b,.9*f]:Math.abs(e.amount)>1?[.46,.88,1,.95*f]:[1,.76,.37,.90*f],yaw-.92,1.84,23)
@@ -231,6 +233,9 @@ export function combatView(scene:Scene){
     }
    }else if(e.kind==='ram'){
     ring(e.x,e.y,e.z,e.radius*(1+t),.14,[1,.56,.28,.78*f],e.yaw-.8,1.6,12,floor)
+   }else if((e.kind==='slam'&&(e.amount!==2||['Ironclad','Runegolem','Runesmith','Bloodforged'].includes(c.character)))||(e.kind==='shield'&&e.radius>2&&['Ironclad','Runegolem','Runesmith'].includes(c.character))){
+    // Prefer reduced fractures when crowd effects leave little room; reserve space for later hit feedback.
+    if(n<MAX_QUADS-80)groundImpact(e,floor,quad,reduce||n>MAX_QUADS-430,e.kind==='shield'&&e.amount===1)
    }else if(e.kind==='shield'||e.kind==='slam'||e.kind==='rally'){
     const tint=Color3.FromHexString(c.spec.colour)
     const color:RGBA=e.kind==='shield'&&c.character!=='Ironclad'?[tint.r,tint.g,tint.b,.90*f]:e.kind==='shield'?[.51,.87,1,.90*f]:e.kind==='slam'?[1,.58,.29,.82*f]:[.37,.94,.72,.76*f]

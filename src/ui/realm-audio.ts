@@ -9,9 +9,10 @@ export function musicFor(menu:boolean,boss?:{kind:'sentinel'|'beast';finished:bo
  if(shot==='sentinel'||shot==='beast')return shot
  return boss&&!boss.finished?boss.kind:'eldergrove'
 }
-type Cue='wind'|'axe'|'spectral'|'ratchet'|'soil'|'grass'|'stone'|'water'|'jump'|'land'|'blade'|'shield'|'hit'|'hurt'|'enemy'|'magic'|'xp'|'coin'|'level'|'chest'|'select'|'forge'|'boss'|'phase'|'victory'|'bird'
+type Cue='stoneImpact'|'stoneDebris'|'wind'|'axe'|'spectral'|'ratchet'|'soil'|'grass'|'stone'|'water'|'jump'|'land'|'blade'|'shield'|'hit'|'hurt'|'enemy'|'magic'|'xp'|'coin'|'level'|'chest'|'select'|'forge'|'boss'|'phase'|'victory'|'bird'
 type Tone=[frequency:number,duration:number,filter:number,volume:number,noise:number,end:number]
 const cues:Record<Cue,Tone>={
+ stoneImpact:[68,.42,380,.27,.72,27],stoneDebris:[174,.27,1800,.14,.95,53],
  soil:[98,.14,880,.16,.72,54],grass:[75,.14,1200,.15,.9,48],stone:[115,.11,2200,.16,.65,65],water:[265,.27,1700,.22,.9,100],
  jump:[130,.15,760,.15,.7,250],land:[70,.20,660,.25,.80,35],
  wind:[288,.24,1900,.18,.77,81],axe:[196,.26,2600,.22,.77,54],spectral:[740,.36,1450,.13,.23,132],ratchet:[295,.105,3900,.15,.83,84],
@@ -109,6 +110,12 @@ export function realmAudio(game:Game,prefs:()=>UiPreferences){
   lastXP=c.run.earned;lastCoins=c.run.coins;lastLevel=c.run.level;lastChests=c.magic.opened.size;lastUsed=game.exploration.used.size
   for(const effect of c.effects)if(!effectsSeen.has(effect)){
    effectsSeen.add(effect)
+   const earth=(effect.kind==='slam'&&(effect.amount!==2||['Ironclad','Runegolem','Runesmith','Bloodforged'].includes(c.character)))||(effect.kind==='shield'&&effect.radius>2&&['Ironclad','Runegolem','Runesmith'].includes(c.character))
+   if(earth){
+    // A short low body and a separate stone-grit layer, capped by the shared voice limiter.
+    cue('stoneImpact',.25);cue('stoneDebris',.25,.8)
+    continue
+   }
    const key:Cue=effect.kind==='gust'||effect.kind==='tempest'||effect.kind==='thrust'||c.monk&&(effect.kind==='slash'||effect.kind==='shield'||effect.kind==='block')?'wind':
     effect.kind==='slam'&&effect.amount===2?(c.character==='Runesmith'?'forge':c.character==='Bloodforged'?'axe':'land'):effect.kind==='release'?(c.character==='Scrapling'?'ratchet':c.character==='Frostweaver'?'magic':'spectral'):
     effect.kind==='slash'?(c.character==='Bloodforged'?'axe':c.character==='Rootkeeper'?'land':c.character==='Runesmith'?'forge':'blade'):effect.kind==='shield'||effect.kind==='block'?'shield':effect.kind==='hurt'?'hurt':effect.kind==='slam'||effect.kind==='ram'||effect.kind==='rally'?'enemy':'hit';cue(key,key==='hit'?.09:.18)

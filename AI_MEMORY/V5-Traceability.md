@@ -2,7 +2,7 @@
 
 [Authoritative directive](V5-Final-Full-Directive.md) · [Index](INDEX.md) · [Phase 17](Phase-17.md) · [Evidence](Playtest-Evidence.md) · [Issues](Known-Issues.md) · [Quality gates](Quality-Scorecard.md)
 
-Evidence covers `4e178f0` through `b1b4157` and the subsequent working-tree integration of [Phase 16.5](Phase-16.5.md). The recovered build restores separate resumable Endless saves and Shift sprint with Ctrl dodge. Earlier abandonment and key-binding results apply to their original builds. This register tracks scope and verification. The directive retains the full requirements. Update affected rows when accepting changes.
+Evidence covers `4e178f0` through the recovered integration `9e958b5` and latest [fourth increment](Playtest-Evidence.md#fourth-increment), including of [Phase 16.5](Phase-16.5.md). The recovered build restores separate resumable Endless saves and Shift sprint with Ctrl dodge. Earlier abandonment and key-binding results apply to their original builds. This register tracks scope and verification. The directive retains the full requirements. Update affected rows when accepting changes.
 
 **Activated** and **Recovered** record one-time actions. **Ongoing** duties recur throughout development. **Conditional** duties apply when creating the indicated content. **Partial** identifies specific evidence with work remaining. **Open** means acceptance evidence is outstanding.
 
@@ -141,3 +141,5 @@ Evidence covers `4e178f0` through `b1b4157` and the subsequent working-tree inte
 - NullEngine, separate in-memory journal. Accelerated Embermage Endless to wave 10,000, saved two bosses and three pending drafts, resumed and resolved all picks. Forced defeat cleared only survival. Ironclad campaign retained 48 coins and 500 mastery.
 - Ironclad guard sampled for 60 frames at each prescribed forward speed of 0, 5 and 9 m/s on flat ground. Shield forward projection stayed above 0.97. Lower boot bounds remained within 4 mm of ground. Sword tip projected 1.65–1.75 m ahead at contact over three non-evolved strikes in both directions. This checks transforms only.
 - Combat logic on ±24% diagonal slopes hit stationary targets and missed sidesteps. Two mirrored 23 m Sentinel paths used three ranged spells in phase two. Frontal active guard took 7 of 28 damage. Rear and area controls took 28. Pooled projectile flags cleared across a form switch.
+
+Supplement applied: §16 Windstrider directional jumps, §42 Gravecaller formation and §12 native Smooth default have targeted technical evidence; §§21–36 representative ground-impact production remains partial (needs final visual/audio acceptance). All wider modelling, abilities, battle feel and quality gates remain active.

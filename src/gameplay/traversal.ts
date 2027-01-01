@@ -46,6 +46,7 @@ export class Traversal {
   }
  }
  dive(m:Movement){
+  if(this.wind)this.wind.kind=undefined
   this.plunge=true;this.diveTime=0;m.dashRemaining=0
   m.velocity.y=Math.max(1,m.velocity.y*.55);m.velocity.x*=.5;m.velocity.z*=.5
   this.grapple?.release()
@@ -62,16 +63,16 @@ export class Traversal {
   this.slideDelay=Math.max(0,this.slideDelay-dt)
   if(m.grounded){this.wallTime=0;this.extra=true;this.lifting=0}
   const wall=!m.grounded&&!this.wallLock&&(f.kick||f.cling||f.wallRun)?this.wall(m):undefined
-  if(i.jump&&wall&&f.kick){
+  if(i.jump&&(!this.wind||!this.plunge)&&wall&&f.kick){
    m.didJump=true;v.x=wall.x*8;v.z=wall.z*8;v.y=m.profile.jumpSpeed;this.wallLock=.24;m.dashRemaining=0
    this.wind?.start('dismount',.68)
-  }else if(i.jump&&!m.grounded&&f.double&&this.extra){m.didJump=true;v.y=m.profile.jumpSpeed;this.extra=false;this.wind?.start('tuck',.63)}
+  }else if(i.jump&&(!this.wind||!this.plunge)&&!m.grounded&&f.double&&this.extra){m.didJump=true;v.y=m.profile.jumpSpeed;this.extra=false;this.wind?.start('tuck',.63)}
   if(((i.attackPressed??i.attack)||f.smash&&i.ability)&&!m.grounded&&!this.recharge&&!this.plunge&&!i.block){
    this.dive(m)
   }
   const along=wall?i.x*wall.z-i.z*wall.x:0
   this.running=!!wall&&f.wallRun&&!this.wallLock&&!this.plunge&&!m.dashRemaining&&Math.abs(along)>.25&&this.wallTime<1.2&&i.x*wall.x+i.z*wall.z<=0
-  if(this.wind&&wasRunning&&!this.running&&!i.jump&&!i.dash&&!i.roll&&!m.grounded){
+  if(this.wind&&!this.plunge&&wasRunning&&!this.running&&!i.jump&&!i.dash&&!i.roll&&!m.grounded){
    // Leaving the end of a wall gives the dismount room to clear the corner.
    v.y=Math.max(6.8,v.y);this.wallLock=.27;this.wind.start('dismount',.51)
   }

@@ -6,7 +6,7 @@ export const graphicsProfiles={
  Smooth:{height:Infinity,atlasScale:4,shadowSize:1024,shadowCasters:10,sun:1.22,ambient:.78}
 } as const
 export function modeFrom(value: string | null): Mode {
-  return value === 'Smooth' || value === 'Realistic' ? 'Smooth' : 'Retro';
+  return value === null || value === 'Smooth' || value === 'Realistic' ? 'Smooth' : 'Retro';
 }
 export function renderSize(width: number, height: number, mode: Mode) {
   const scale=mode==='Retro'?Math.max(1,height/graphicsProfiles.Retro.height):1;

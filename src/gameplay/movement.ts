@@ -90,7 +90,17 @@ export class Movement {
     this.jumpBuffer=jump&&!(tr&&!this.coyote&&(f?.double||f?.kick)) ? .12 : Math.max(0,this.jumpBuffer-dt);
     if (this.jumpBuffer>0 && this.coyote>0) {
       this.didJump=true;this.launch(this.profile.jumpSpeed*jumpFactor)
-      if(moving)tr?.wind?.start('front',.71*jumpFactor)
+      if(moving&&tr?.wind&&!tr.plunge&&!this.dashRemaining){
+        // Resolve the takeoff direction once in camera space. A diagonal tie
+        // favours pitch, independent of camera yaw and floating point noise.
+        const yaw=input.aimYaw??0
+        const forward=move.z*Math.cos(yaw)+move.x*Math.sin(yaw)
+        const right=move.x*Math.cos(yaw)-move.z*Math.sin(yaw)
+        const flip=Math.abs(right)>Math.abs(forward)+EPS
+          ? right>0?'right':'left'
+          : forward>0?'front':'back'
+        tr.wind.start(flip,.71*jumpFactor)
+      }
     }
     if(this.didJump&&input.attack&&tr&&!input.block&&!tr.recharge&&!tr.plunge)tr.dive(this)
     if(!this.dashRemaining)this.rolling=false;
@@ -99,6 +109,7 @@ export class Movement {
       this.dashDirection = moving ? move : {x:Math.sin(this.facing),z:Math.cos(this.facing)};
       this.dashRemaining=this.dodgeDuration=this.rolling?.38:this.profile.dashDuration;
       this.cooldown=this.profile.dashCooldown;
+      if(tr?.wind&&this.rolling)tr.wind.kind=undefined
       if(tr?.wind&&!this.rolling){
         const a=input.dodgeAngle??Math.atan2(move.x,move.z)
         const kind=Math.cos(a)<-.66?'back':Math.sin(a)>.66?'right':Math.sin(a)<-.66?'left':'front'
@@ -112,7 +123,9 @@ export class Movement {
       if(!tr?.wind||this.rolling)this.facing=Math.atan2(this.dashDirection.x,this.dashDirection.z);
       this.dashRemaining=Math.max(0,this.dashRemaining-dt);
     } else {
-      const yaw=input.aimYaw??0
+      // Bare movement profiles have no camera. Let them steer into travel,
+      // retaining camera-relative strafing for equipped forms and explicit aim.
+      const yaw=input.aimYaw??(tr?0:Math.atan2(move.x,move.z))
       const along=move.z*Math.cos(yaw)+move.x*Math.sin(yaw),across=move.x*Math.cos(yaw)-move.z*Math.sin(yaw)
       const length=Math.hypot(along,across)||1
       const directional=f?.board||f?.ice?1:.9+.1*along/length

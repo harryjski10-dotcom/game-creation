@@ -79,7 +79,7 @@ export function summonView(scene:Scene){
    root.rotation.y=u.yaw;root.scaling.setAll(Math.min(1,u.life*2))
    if(legs.length){
     stone.setEnabled(u.age<2&&['grave','archer','armoured'].includes(u.kind));stone.position.set(u.home.x+offset,u.home.y-.85*Math.max(0,1-u.age*5,u.age-1),u.home.z-.38)
-    legs.forEach((leg,i)=>leg.rotation.x=Math.sin(u.age*9+i*Math.PI)*.47)
+    legs.forEach((leg,i)=>leg.rotation.x=Math.sin((u.stride??u.age*9)+i*Math.PI)*.47*(u.walk??1))
    }
    arm.rotation.x=u.kind==='turret'?0:u.kind==='weapon'?1.45+.6*Math.sin(u.age*5):1.6*Math.max(0,(u.attack-.54)*3.5)
   }

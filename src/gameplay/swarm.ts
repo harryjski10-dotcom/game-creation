@@ -134,7 +134,12 @@ export class Swarm {
    }
   }
  }
- private waypoint(a:Actor,target:Point):Point{
+ // Allies share the player-centred flow field when the formation slot is obstructed.
+ allyRoute(from:Point,goal:Point,player:Point,radius:number,side:number):Point{
+  if(this.pathClear(from,goal,radius))return goal
+  return this.waypoint({motion:{...from,side},blocked:false,radius},player)
+ }
+ private waypoint(a:{motion:Point&{side:number},blocked:boolean,radius:number},target:Point):Point{
   const {x,z}=a.motion,d=Math.hypot(target.x-x,target.z-z)
   if(d<.001)return target
   const from={x,z},end=d>7?{x:x+(target.x-x)*7/d,z:z+(target.z-z)*7/d}:target

@@ -1,12 +1,14 @@
+import {Formation} from './summons'
 import {forms} from './expansion'
 import type {Combat} from './combat'
 import type {Movement,Position} from './movement'
 import type {Actor,Swarm} from './swarm'
 import {ENEMY_STATS} from './combat-data'
+import {profiles} from './enemy-behavior'
 import {arts} from './mastery-arts'
 type Hit=(enemy:Actor,damage:number,force:number,from:Position,interrupt?:boolean)=>void
 type Mark=(p:Position,r:number)=>void
-type Unit=Position&{life:number,attack:number,yaw:number,age:number,armour?:number,kind:'grave'|'turret'|'weapon'|'wolf'|'guardian'|'knight'|'archer'|'armoured'|'copy'|'drone',home:Position}
+type Unit=Position&{walk?:number,stride?:number,lastX?:number,lastZ?:number,life:number,attack:number,yaw:number,age:number,armour?:number,kind:'grave'|'turret'|'weapon'|'wolf'|'guardian'|'knight'|'archer'|'armoured'|'copy'|'drone',home:Position}
 const dist=(p:Position,a:Actor)=>Math.hypot(a.motion.x-p.x,a.motion.z-p.z)
 const point=(a:Actor)=>({x:a.motion.x,y:a.y,z:a.motion.z})
 export class Signature{
@@ -19,6 +21,7 @@ export class Signature{
  cooldown=0;time=0;age=0;wait=0;shots=0;heading=0
  units:Unit[]=[]
  converts:Actor[]=[]
+ private recruitTarget=new WeakMap<Actor,Actor>()
  field?:Position
  impacts:{at:Position,delay:number,arrow:boolean,radius?:number,power?:number}[]=[]
  reset(){Object.assign(this,new Signature());this.field=undefined}
@@ -64,7 +67,15 @@ export class Signature{
     for(let i=0;i<count;i++){
      const angle=i*2*Math.PI/count+this.heading
      let x=p.x+Math.sin(angle)*1.8,z=p.z+Math.cos(angle)*1.8
-     if(!s.free(x,z,.32,p.y)){x=p.x;z=p.z}
+     if(id==='Gravecaller'){
+      // Search alternate ring points before allowing a summon into a blocked slot.
+      for(let k=0;k<36;k++){
+       const trial=angle+(k%12)*Math.PI/6,r=1.8+Math.floor(k/12)*.86
+       x=p.x+Math.sin(trial)*r;z=p.z+Math.cos(trial)*r
+       if(s.free(x,z,.36)&&s.chargeReachable(p,{x,z})&&this.units.every(v=>Math.hypot(x-v.x,z-v.z)>.86))break
+       x=p.x;z=p.z
+      }
+     }else if(!s.free(x,z,.32,p.y)){x=p.x;z=p.z}
      const home={x,z,y:s.groundY(x,z)}
      const armoured=kind==='grave'&&id==='Gravecaller'&&c.run.masteryLevel>=35
      const role=armoured?c.run.masteryLevel>=40&&i%3===2?'archer':'armoured':kind
@@ -169,6 +180,7 @@ export class Signature{
   if(level>=45&&id==='Scrapling'&&(this.drone-=dt)<=0){
    this.drone=16;this.units.push({...p,home:{...p},kind:'drone',age:0,life:6,attack:.2,yaw:0})
   }
+  const party=id==='Gravecaller'&&(this.units.length||this.converts.length)?new Formation(s,p,this.heading):undefined
   for(let i=this.units.length-1;i>=0;i--){
    const u=this.units[i]!
    if((u.life-=dt)<=0){this.units.splice(i,1);continue}
@@ -184,13 +196,20 @@ export class Signature{
     const q=c.elapsed*3+i*Math.PI*2/this.units.length
     u.x=p.x+Math.sin(q)*2;u.y=u.kind==="copy"?p.y:p.y+1+.22*Math.sin(q*2);u.z=p.z+Math.cos(q)*2
    }
-   const a=nearest(u,grave?10:14)
+   party?.add(u,.36)
+   const a=party?party.target(u,10):nearest(u,grave?10:14)
    if(u.age<.6)continue
    const goal=a?point(a):p,d=Math.hypot(goal.x-u.x,goal.z-u.z)
    u.yaw=Math.atan2(goal.x-u.x,goal.z-u.z)
-   if(grave&&!archer&&d>(a?1.25:2)){
+   if(party&&(!a||archer)){
+    const x=u.x,z=u.z
+    const step=party.follow(u,.36,i,this.units.length,dt)
+    if(!a)u.yaw=step?Math.atan2(u.x-x,u.z-z):m.facing
+    u.y=s.groundY(u.x,u.z)
+   }else if(grave&&!archer&&d>(a?1.25:2)){
     const x=u.x+Math.sin(u.yaw)*dt*5,z=u.z+Math.cos(u.yaw)*dt*5
-    if(s.free(x,z,.23,u.y)){u.x=x;u.z=z;u.y=s.groundY(x,z)}
+    if(party)party.move(u,.36,x-u.x,z-u.z)
+    else if(s.free(x,z,.23,u.y)){u.x=x;u.z=z;u.y=s.groundY(x,z)}
    }
    if(a&&(!grave||archer||d<=1.55)&&u.attack<=0){
     u.attack=grave?.82:sword?1.1:c.evolved?.28:.45
@@ -201,16 +220,42 @@ export class Signature{
   for(let i=this.converts.length-1;i>=0;i--){
    const a=this.converts[i]!,v=a.motion
    if((a.friendly=(a.friendly??0)-dt)<=0||a.hp<=0){if(level>=45)area(point(a),3.5,48);this.converts.splice(i,1);continue}
-   const target=nearest(point(a),16)
+   party?.add(v,a.radius)
+   const locked=this.recruitTarget.get(a)
+   const target=v.phase==='approach'?(party?party.target(point(a),16):nearest(point(a),16)):locked&&locked.hp>0&&!locked.friendly?locked:undefined
    a.previous.x=v.x;a.previous.z=v.z;a.previousYaw=v.yaw
+   if(!target&&party&&v.phase==='approach'){
+    this.recruitTarget.delete(a)
+    const step=party.follow(v,a.radius,i,this.converts.length,dt,true)
+    v.walk=Math.min(1,step/(dt*4||1))
+    v.yaw=step?Math.atan2(v.x-a.previous.x,v.z-a.previous.z):m.facing
+    continue
+   }
+   const wasApproach=v.phase==='approach'
    const goal=target?point(target):p
    const action=v.tick(dt,goal.x,goal.z,false,undefined,!!target)
-   if(!s.free(v.x,v.z,a.radius,a.y)){v.x=a.previous.x;v.z=a.previous.z}
+   if(wasApproach&&v.phase==='prepare'&&target)this.recruitTarget.set(a,target)
+   if(v.phase==='approach')this.recruitTarget.delete(a)
+   if(!s.free(v.x,v.z,a.radius,a.y)){
+    const dx=v.x-a.previous.x,dz=v.z-a.previous.z
+    v.x=a.previous.x;v.z=a.previous.z
+    party?.move(v,a.radius,dx,dz)
+   }
    a.y=s.groundY(v.x,v.z)
-   if(action&&target){
+   if(action&&target&&dist(point(a),target)<=profiles[v.kind].range+.2&&Math.abs(a.y-target.y)<2.5&&s.lineClear({...point(a),y:a.y+.85},{...point(target),y:target.y+.85})){
     hit(target,ENEMY_STATS[v.kind].damage*.6/c.strength/(1+.15*c.run.ranks.power),2,point(a))
     if(dist(point(a),target)<2.4)a.hp-=ENEMY_STATS[target.motion.kind].damage
    }
+  }
+  if(party){
+   party.separate()
+   for(const u of this.units){
+    const travel=Math.hypot(u.x-(u.lastX??u.x),u.z-(u.lastZ??u.z))
+    u.walk=(u.walk??0)+(Math.min(1,travel/(dt*3||1))-(u.walk??0))*(1-Math.exp(-16*dt))
+    u.stride=(u.stride??0)+Math.min(travel*4,dt*20)
+    u.lastX=u.x;u.lastZ=u.z;u.y=s.groundY(u.x,u.z)
+   }
+   for(const a of this.converts)a.y=s.groundY(a.motion.x,a.motion.z)
   }
  }
 }
