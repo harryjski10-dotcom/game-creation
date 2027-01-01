@@ -1,6 +1,7 @@
 # AI Mind Bank
 Status: active | tags: index, navigation
 Start with the [handover](../HANDOVER.md) and [active V5 Phase 17](Phase-17.md). Read only relevant supporting sections.
+- [V5 issues](Known-Issues.md) · [Tests and browser evidence](Playtest-Evidence.md) · [Quality gates](Quality-Scorecard.md)
 - [[Phase-16]] [Private playtest, catalogue, Endless, evidence and open checks](Phase-16.md)
 - [[Phase-15]] [Phase 15E — twelve playable forms, Windstrider staff combat and acrobatics, review pending](Phase-15.md)
 - [[Character-Assets]] [Character asset sources and actual integration status](Character-Assets.md)

@@ -20,6 +20,7 @@ export const moves={
 export const moveList=(kind:BossKind)=>Object.keys(moves[kind])
 export class Boss {
  roamingClear?:(x:number,z:number,y:number)=>boolean
+ chargeReachable?:(from:Point,to:Point)=>boolean
  readonly actor:Actor
  readonly maxHp:number
  readonly origin:Point
@@ -92,6 +93,22 @@ export class Boss {
      const max=this.roamingClear?Infinity:this.kind==='sentinel'?12:28,dx=this.target.x-this.origin.x,dz=this.target.z-this.origin.z,length=Math.hypot(dx,dz)
      if(length>max){this.target.x=this.origin.x+dx*max/length;this.target.z=this.origin.z+dz*max/length}
     }
+    // Clip the warning and the damage segment together. Checking only the
+    // animated position lets a charge resume on the far side of a building.
+    if(a.shape==='charge'&&this.roamingClear){
+     const dx=this.target.x-p.x,dz=this.target.z-p.z
+     const samples=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.25))
+     let y=p.y
+     for(let i=1;i<=samples;i++){
+      const x=p.x+dx*i/samples,z=p.z+dz*i/samples
+      if(!this.roamingClear(x,z,y)){
+       this.target.x=p.x+dx*(i-1)/samples
+       this.target.z=p.z+dz*(i-1)/samples
+       break
+      }
+      y=ground(x,z)
+     }
+    }
     this.target.y=ground(this.target.x,this.target.z)
    }return
   }
@@ -111,7 +128,9 @@ export class Boss {
     let distance=Math.hypot(player.x-this.target.x,player.z-this.target.z)
     if(a.shape==='charge'){
      const x=this.target.x-this.start.x,z=this.target.z-this.start.z,f=Math.max(0,Math.min(1,((player.x-this.start.x)*x+(player.z-this.start.z)*z)/(x*x+z*z||1)))
-     distance=Math.hypot(player.x-this.start.x-x*f,player.z-this.start.z-z*f)
+     const cx=this.start.x+x*f,cz=this.start.z+z*f
+     distance=Math.hypot(player.x-cx,player.z-cz)
+     if(distance<=a.radius&&this.chargeReachable&&!this.chargeReachable({x:cx,y:ground(cx,cz),z:cz},player))distance=Infinity
     }
     if(a.damage&&distance<=a.radius&&Math.abs(player.y-ground(player.x,player.z))<1.3){this.connected=true;damage(a.damage,this.p,a.root??0)}
    }

@@ -20,3 +20,5 @@ No numerical reassessment at this checkpoint. Baseline 4.6 is the owner's provis
 | Originality | 3% | Originality 8 |
 
 Use the mean of component scores within paired dimensions, then sum score × weight. Overall polish 8.5 is a separate gate. Require every threshold, no category below 7, weighted result ≥8 and no unresolved critical issue. Keep final human and hardware verification separate from autonomous completion.
+
+Second increment adds finite continuity and collision evidence for gameplay, abilities and replayability. High confidence in the stated fixtures. No broader score inferred. See [stress evidence](Playtest-Evidence.md#second-increment).

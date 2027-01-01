@@ -337,6 +337,7 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
         swarm.actors.some(a=>Math.hypot(x-a.motion.x,z-a.motion.z)<radius+a.radius))continue
       boss=new Boss(kind,{x,y,z},campaignBossHP[kind]*(.48+round.wave*.025))
       boss.roamingClear=(x,z,y)=>!!swarm?.free(x,z,radius*.6,y)
+      boss.chargeReachable=(a,b)=>!!swarm?.chargeReachable(a,b)
       boss.yaw=Math.atan2(pos.x-x,pos.z-z)
       round.postponeEncounter()
       return
@@ -676,7 +677,7 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
         const i=targetSet.actors.indexOf(b.actor);if(i>=0)targetSet.actors.splice(i,1)
         if(b.finished){
           if(round?.endless){
-            combat.magic.draft();combat.run.earnCoins(b.kind==='beast'?50:25)
+            combat.magic.endlessReward();combat.run.earnCoins(b.kind==='beast'?50:25)
             combat.hp=Math.min(combat.maxHP,combat.hp+40)
             combat.run.ranks.power++
             boss=undefined
@@ -703,7 +704,7 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
         const before=round.phase,completed=round.completed
         round.step(fighting?combat.kills-killsBefore:0)
         if(round.completed>completed){
-          if(round.endless&&Math.floor(round.completed/4)>Math.floor(completed/4))combat.magic.draft()
+          if(round.endless&&Math.floor(round.completed/4)>Math.floor(completed/4))combat.magic.endlessReward()
           combat.hp=Math.min(combat.maxHP,combat.hp+(round.endless?4*(round.completed-completed):10))
           if(!round.endless)combat.projectiles.length=combat.hazards.length=0
         }

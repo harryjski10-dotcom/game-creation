@@ -11,3 +11,6 @@
 | V5-05 | Major, synthetic navigation | On 0.94 m corridor wide leader retries starve wave 3, 7 or 80. | Spawn reachable small enemies after wide attempts, preserve open-land roster. Fixed in fixture. Actual map coverage pending. |
 | V5-06 | Major, Retro preview | Shield and chest panels join nine-wide rows in a thirteen-wide mesh. Overlapping outlines darken plume and shield. | All vertices referenced, visible heraldry and crest. Fixed in tested views. |
 | V5-07 | Medium, Retro preview | Ironclad feet lack convincing contact shadow and limb outlines remain heavy. | Open. Check grounded poses and contact in both modes. |
+| V5-08 | Major, 8bda24d simulation | Finish a roaming boss and fourth wave on one tick. The open draft suppresses the second reward. | Keep both choices where inventory permits. Fixed, clears on reset. |
+| V5-09 | Major, 8bda24d NullEngine | Charge through a wall into a player. Checking only animated positions allows movement and damage beyond a blocked lane. | Clip warning and damage. Check diagonal cover inside damage radius and open controls. Fixed in fixture. |
+| V5-10 | Investigate, 8bda24d scripted simulation | One boss remained active across many minute samples. The automated path did not target the boss. | Open. Trace boss distance, line of sight, position and damage before attributing to pathfinding. |

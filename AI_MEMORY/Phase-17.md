@@ -19,3 +19,10 @@ Reuse [character workflow](../docs/CHARACTER-WORKFLOW.md), [asset register](Char
 - [Quaternius Universal Base Characters](https://quaternius.com/packs/universalbasecharacters.html) listed as CC0, screened as an alternative only. Avoid extra downloads until a concrete need emerges.
 
 Phase 17 remains open. No ratings, human playtest, release or realm expansion authorised by this checkpoint.
+
+## Second increment over 8bda24d
+
+- Clip roaming Beast charge warnings and movement at the first obstructed sample. Use overlapping ground-level clearance samples for splash reach from the nearest point of the charge. Preserve open lanes and campaign behaviour.
+- Simultaneous roaming boss and wave rewards now offer the second selection after the first, subject to remaining inventory. The simulation pauses for a pick, so only one pending extra pick is needed. No new campaign save fields.
+- [Ryan, Rigby and Przybylski](https://selfdeterminationtheory.org/SDT/documents/2006_RyanRigbyPrzybylski_MandE.pdf) associate autonomy and competence with enjoyment. Apply this as a hypothesis about keeping both earned choices and allowing deliberate use of cover. [GameFlow heuristics](https://ojs.aut.ac.nz/journal-of-creative-technologies/index.php/JCT/article/view/16) motivate specific checks. Compare where the charge warning ends with where damage lands, and whether players can predict both rewards. Mechanism tests cannot establish perceived fairness or enjoyment.
+- Run `node --expose-gc tools/ash/endless-soak.mjs 15` for a short stress benchmark. Fixed movement and input seed, no render, invincible Ironclad, auto attack, simulated choices, forced defeat. This is an isolated executable. Never import it into the game. Changing scene setup or random consumption can change results. See [evidence](Playtest-Evidence.md).

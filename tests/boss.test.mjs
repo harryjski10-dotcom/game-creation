@@ -184,3 +184,35 @@ test('campaign boss rotations exercise every existing move and phase two starts 
   assert.deepEqual([...seen].sort(),moveList(kind).sort())
  }
 })
+
+test('roaming Beast charge telegraph and impact stop before a blocked lane',()=>{
+ for(const blocked of [true,false]){
+  const b=new Boss('beast',p),player={x:0,y:0,z:16}
+  b.roamingClear=(_,z)=>!blocked||z<6||z>9
+  let hits=0
+  for(let i=0;i<600&&b.move!=='charge';i++)b.step(1/60,player,ground,()=>hits++)
+  assert.equal(b.move,'charge')
+  assert.equal(b.target.z<6,blocked,'warning endpoint')
+  for(let i=0;i<240&&b.move==='charge';i++)b.step(1/60,player,ground,()=>hits++)
+  assert.notEqual(b.move,'charge')
+  assert.equal(b.p.z<6,blocked,'actual endpoint')
+  assert.equal(hits,blocked?0:1)
+ }
+})
+
+test('diagonal charge radius cannot hit through thin cover beside the endpoint',async()=>{
+ const {Swarm}=await host.ssrLoadModule('/src/gameplay/swarm.ts')
+ const player={x:13,y:0,z:8}
+ for(const blocked of [true,false]){
+  const walls=blocked?[{x:12.4,z:12.4*8/13,width:.05,depth:5,height:3,bottom:0}]:[]
+  const world=new Swarm(ground,walls,()=>true)
+  const b=new Boss('beast',p)
+  b.roamingClear=(x,z,y)=>world.free(x,z,2.28,y)
+  b.chargeReachable=(a,b)=>world.chargeReachable(a,b)
+  let hits=0
+  for(let i=0;i<600&&b.move!=='charge';i++)b.step(1/60,player,ground,()=>hits++)
+  assert.equal(b.move,'charge')
+  for(let i=0;i<240&&b.move==='charge';i++)b.step(1/60,player,ground,()=>hits++)
+  assert.equal(hits,blocked?0:1)
+ }
+})

@@ -85,3 +85,23 @@ test('wide wave leaders do not stall the director on narrow connected paths',asy
   }
  }
 })
+
+test('simultaneous roaming boss and fourth-wave rewards give two distinct picks',async()=>{
+ const {Combat}=await host.ssrLoadModule('/src/gameplay/combat.ts')
+ const c=new Combat()
+ c.magic.endlessReward()
+ const first=c.magic.offers[0]
+ c.magic.endlessReward()
+ assert.equal(c.magic.offers[0],first)
+ c.choose(0)
+ assert.ok(c.paused)
+ assert.equal(c.magic.offers.length,3)
+ assert.ok(!c.magic.offers.includes(first))
+ c.choose(0)
+ assert.equal(c.magic.owned.size,2)
+ assert.ok(!c.paused)
+ c.magic.endlessReward();c.magic.endlessReward()
+ c.reset()
+ c.magic.draft();c.choose(0)
+ assert.ok(!c.paused)
+})

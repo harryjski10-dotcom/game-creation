@@ -74,6 +74,8 @@ export class Swarm {
   }
   return true
  }
+ // Use overlapping samples for the charge's damage radius, including thin walls.
+ chargeReachable(a:Point,b:Point){return this.pathClear(a,b,.3)}
  private pathClear(a:Point,b:Point,r:number){
   const d=Math.hypot(b.x-a.x,b.z-a.z),steps=Math.max(1,Math.ceil(d/.55))
   let y=this.floor(a.x,a.z)

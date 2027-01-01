@@ -2,7 +2,7 @@
 
 **V5 active · [Phase 17](AI_MEMORY/Phase-17.md)** · review branch `ashwrought/v5-continuous-improvement`. Rollback `4e178f0`. Owner activated 1 January 2027. The [89-section directive](AI_MEMORY/V5-Final-Full-Directive.md) supersedes earlier drafts. No V5 deployment. Preserve previous private versions. See [evidence](AI_MEMORY/Playtest-Evidence.md), [issues](AI_MEMORY/Known-Issues.md) and [assessment](AI_MEMORY/Quality-Scorecard.md).
 
-**Next action** — instrument an extended seeded Eldergrove Endless session with real spawn, combat, reward and boss updates. Sample memory, actor counts and pacing at fixed intervals. The Warrior fixture passed offline attachment and browser pose checks but failed artistic acceptance. Keep it out of gameplay. Next compare blended motion and grip rotation with the offline probes. No owner playtest requested.
+**Next action** — investigate V5-10 in the [issue register](AI_MEMORY/Known-Issues.md). Add boss position, clearance, damage and distance samples to the isolated Endless stress runner and compare a directed approach with the circular input. Then test blended humanoid motion and grip orientation. The Warrior fixture failed artistic acceptance and must stay out of gameplay. No owner playtest yet.
 
 **Previous · [Phase 16.2 playtest](AI_MEMORY/Phase-16.md)** — [Open private build](https://ashwrought-phase16.cutemerit1024.chatgpt.site/). Random roaming bosses in Endless, unchanged campaign gates, revised weapon grips, ranged effects and Nightwood UI. Two modes, 12 forms, 241 universal abilities, 60 passive options and eight recipes. Build and automated tests passed. WebGL hardware acceptance remains open. Separate origin and local storage from the prior release. See the active note for testing limits.
 
