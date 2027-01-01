@@ -377,3 +377,29 @@ test('staff grips remain upright at rest, extend forward at contact and recover'
   }
  }finally{scene.dispose();engine.dispose()}
 })
+
+test('both default sprint keys accelerate every playable form and release back to run',async()=>{
+ const {KeyboardInput}=await load('input')
+ const target=new EventTarget(),input=new KeyboardInput(target)
+ const key=(code,type='keydown')=>target.dispatchEvent(Object.assign(new Event(type,{cancelable:true}),{code}))
+ try{
+  for(const id of playableCharacters){
+   const m=new Movement(undefined,[],500)
+   m.setKit(characterKit(id))
+   key('KeyW')
+   const steady=()=>{
+    for(let i=0;i<90;i++)m.update(1/60,input.sample())
+    return Math.hypot(m.velocity.x,m.velocity.z)
+   }
+   const run=steady()
+   assert.ok(run>0,id)
+   for(const code of ['KeyZ','ShiftRight']){
+    key(code)
+    assert.ok(steady()>run*1.2,id+' '+code)
+    key(code,'keyup')
+    assert.ok(Math.abs(steady()-run)<.01,id+' release')
+   }
+   input.clear()
+  }
+ }finally{input.dispose()}
+})

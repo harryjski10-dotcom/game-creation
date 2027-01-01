@@ -28,6 +28,7 @@ export class Swarm {
  private readonly solids=new Map<string,Box[]>()
  private cells=new Map<string,Actor[]>()
  private serial=0
+ private lastSpawnWave=0
  private spawnWait=0
  private flowWait=0
  private distances=new Map<string,number>()
@@ -44,7 +45,7 @@ export class Swarm {
     const k=i+','+j,a=this.solids.get(k)??[];a.push(b);this.solids.set(k,a)
   }
  }
- clear(){this.actors.length=0;this.attacks.length=0;this.fallen.length=0;this.cells.clear();this.distances.clear();this.wideDistances.clear();this.flowSeeds.fill(undefined);for(const m of this.flowEdges)m.clear();this.serial=0;this.spawnWait=0;this.flowWait=0}
+ clear(){this.actors.length=0;this.attacks.length=0;this.fallen.length=0;this.cells.clear();this.distances.clear();this.wideDistances.clear();this.flowSeeds.fill(undefined);for(const m of this.flowEdges)m.clear();this.serial=this.lastSpawnWave=0;this.spawnWait=0;this.flowWait=0}
  groundY(x:number,z:number){return this.floor(x,z)}
  /** Segment test against authoritative world boxes and terrain at attack height. */
  lineClear(a:{x:number,y:number,z:number},b:{x:number,y:number,z:number}){
@@ -170,6 +171,7 @@ export class Swarm {
   if(this.actors.length>=Math.min(SWARM_LIMIT,this.max)||!this.free(x,z,radius))return false
   if(this.actors.some(a=>Math.hypot(a.motion.x-x,a.motion.z-z)<a.radius+radius+.2))return false
   const id=this.serial++,base=this.wave&&kind==='Hollowling'?50:ENEMY_STATS[kind].hp
+  this.lastSpawnWave=this.wave
   const elite=this.endless&&this.wave>=4&&id%6===0
   const hp=this.endless?Math.ceil((base+survivalBonus(this.wave))*(elite?2:1)):base
   this.actors.push({freeze:0,slow:0,root:0,fall:0,hp,maxHp:hp,flash:0,buff:elite?10:0,knockX:0,knockZ:0,ramHit:false,id,motion:new EnemyMotion(kind,x,z,id%2?1:-1),previous:{x,z},previousYaw:0,radius,y:this.floor(x,z),blocked:false})
@@ -187,9 +189,13 @@ export class Swarm {
    const x=target.x+r*Math.sin(angle),z=target.z+r*Math.cos(angle)
    if(!this.distances.has(key(x,z)))continue
    const available=Math.min(this.wave,waveRoster.length)
-   const kind=this.wave?(this.serial===0?waveRoster[available-1]!:this.serial%3===0?waveRoster[Math.floor(this.serial/3)%available]!:'Hollowling'):crowdMix[this.serial%crowdMix.length]!
-   const map=radii[kind]>.5?this.wideDistances:this.distances
-   if(!map.has(key(x,z)))continue
+   const preferred=this.wave?(this.lastSpawnWave!==this.wave?waveRoster[available-1]!:this.serial%3===0?waveRoster[Math.floor(this.serial/3)%available]!:'Hollowling'):crowdMix[this.serial%crowdMix.length]!
+   // A wide role can block the entire queue on a narrow path. Keep trying
+   // it first when connected, then reserve the last eight samples for relief.
+   const wide=radii[preferred]>.5
+   const fallback=this.wave>0&&wide&&(!this.wideDistances.size||n>=28)
+   const kind=fallback?'Hollowling':preferred
+   if(wide&&!fallback&&!this.wideDistances.has(key(x,z)))continue
    if(this.spawn(kind,x,z)){
     const a=this.actors[this.actors.length-1]!
     a.motion.yaw=a.previousYaw=Math.atan2(target.x-x,target.z-z)

@@ -1,0 +1,21 @@
+# V5 · Phase 17 · 1 January 2027
+
+[Directive](V5-Final-Full-Directive.md) §§1–89 read on activation. [Index](INDEX.md) · [Handover](../HANDOVER.md) · [Prior baseline](Phase-16.md) · [Evidence](Playtest-Evidence.md) · [Issues](Known-Issues.md) · [Scorecard](Quality-Scorecard.md)
+
+Rollback at 4e178f0 on ashwrought/stage11-eldergrove. Work on ashwrought/v5-continuous-improvement. Lead handled save lifecycle, Ironclad, browser QA and asset adaptation. Separate specialists handled director and navigation, original GLB checks, and independent verification. Keep testing saves isolated. Continue on activation only.
+
+## Implemented
+
+- Retain active foes and attacks across Endless quotas. Carry excess kills, grant healing per wave and offer drafts on crossing a fourth wave. Fall back to a small foe when the preferred wide role cannot reach the player. Preserve campaign breaks, gates and boss sequencing.
+- Stage jump, travel, enemy, shrine and forge unlock counters during Endless. Defeat banks them and earned frost abilities. Abandonment discards staged progress and restores mastery. Codex sightings remain separate. No save format changes.
+- Ironclad level 3 targeted mesh repair. Original ASHWROUGHT geometry in src/rendering/ironclad.ts. Corrected indices and UVs for 13 shield and cuirass panels without increasing vertex or triangle counts. Keep outlines off overlapping shield layers and plume strands. Menu uses close outline widths independent of play camera. Existing movement rig, PBR atlas, red crest, sword and gameplay identifiers retained. See [Art Bible](Art-Bible.md).
+
+## Isolated asset experiments
+
+Reuse [character workflow](../docs/CHARACTER-WORKFLOW.md), [asset register](Character-Assets.md) and §49 findings. Night Striker accessory and Blockbench experiments remain prior evidence only. The earlier organic goblin is not approved. [Khronos skinning](https://github.khronos.org/glTF-Tutorials/gltfTutorial/gltfTutorial_020_Skins.html) explains weighted joint transforms and inverse binds. Check the same vertex in actor space and via weighted bone sockets to catch drift. NullEngine checks cannot assess clothing clipping or draw cost.
+
+- Run `node tools/character/phase17-skin.mjs` with the isolated tools/character lockfile installed. Seven original review rigs only. Production animation is separate.
+- Kay Lousberg, [KayKit Skeletons 1.0](https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Skeletons-1.0/tree/15b62b9bad122f72926c10fb14d622c73819fa54), [CC0](https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Skeletons-1.0/blob/15b62b9bad122f72926c10fb14d622c73819fa54/LICENSE.txt). Commercial use, modification and redistribution permitted. Temporary Git checkout. Run `node tools/character/phase17-warrior.mjs /path/to/checkout /tmp/warrior.glb` against that revision. Script checks three input digests. No asset binaries shipped. Level 2 test adds the matching pack blade to handslot.r, reusing the embedded PNG atlas. No changes to weights, animations or UVs. Technical candidate only. Serious styling, grip orientation, retargeting, transitions, LOD and gameplay cost remain unapproved.
+- [Quaternius Universal Base Characters](https://quaternius.com/packs/universalbasecharacters.html) listed as CC0, screened as an alternative only. Avoid extra downloads until a concrete need emerges.
+
+Phase 17 remains open. No ratings, human playtest, release or realm expansion authorised by this checkpoint.

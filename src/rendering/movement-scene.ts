@@ -112,7 +112,7 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
     for(const mesh of next.root.getChildMeshes()){
       if(mesh.metadata?.heroDetail)continue
       shadow.addShadowCaster(mesh)
-      if(id!=='Ironclad'||['breastplate','sallet','pauldron','cuisses','greave','heater face','blade','swept plume'].includes(mesh.name))registerSilhouette(scene,mesh as import('@babylonjs/core/Meshes/mesh').Mesh,'hero')
+      if(id!=='Ironclad'||['breastplate','sallet','pauldron','cuisses','greave','blade'].includes(mesh.name))registerSilhouette(scene,mesh as import('@babylonjs/core/Meshes/mesh').Mesh,'hero')
     }
     rigs.set(id,next);return next
   }
@@ -282,21 +282,28 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
   let spawnWait=0
   let sandboxSave:string|null=null
   const saves=journal(()=>sandbox?{getItem:()=>sandboxSave,setItem:(_key:string,value:string)=>{sandboxSave=value}}:localStorage)
+  // Campaign counters are checkpointed live. Endless only banks them on defeat.
+  function counters(){
+    const {jumps,travelMetres,enemyDefeats,shrines,forgedRecipes}=saves.profile
+    return {jumps,travelMetres,enemyDefeats,shrines,forgedRecipes:[...forgedRecipes]}
+  }
+  let progress:ReturnType<typeof counters>=saves.profile
   let stamp='',nextSave=0
   let lastResult:RunResult|undefined
   function checkpoint(force=false){
     if(!round)return
+    if(round.endless&&!combat.defeated)return
+    if(!sandbox)for(const id of frostIds)if(combat.magic.owned.has(id)&&!combat.magic.borrowed.has(id)&&!saves.profile.frostAbilities.includes(id))saves.profile.frostAbilities.push(id)
     if(round.endless){
-      if(combat.defeated){
-        lastResult=runResult(combat,exploration,round,'defeat')
-        saves.profile.completedChests+=lastResult.chests
-        saves.write(combat.run.mastery,saves.profile.active,false,lastResult,combat.character)
-        round=undefined
-      }
+      Object.assign(saves.profile,progress)
+      progress=saves.profile
+      lastResult=runResult(combat,exploration,round,'defeat')
+      saves.profile.completedChests+=lastResult.chests
+      saves.write(combat.run.mastery,saves.profile.active,false,lastResult,combat.character)
+      round=undefined
       return
     }
     const done=gates.stage==='complete'
-    if(!sandbox)for(const id of frostIds)if(combat.magic.owned.has(id)&&!combat.magic.borrowed.has(id)&&!saves.profile.frostAbilities.includes(id))saves.profile.frostAbilities.push(id)
     const marker=[round.phase,round.ticks-(round.phase==='rest'?round.ticks%900:0),round.defeated,combat.run.mastery,combat.run.coins,combat.run.choices.join(),combat.magic.owned.size,combat.magic.opened.size,combat.magic.offers.join(),combat.magic.forged.size,exploration.used.size,exploration.secretsFound.size,combat.path].join('|')
     if(!force&&!done&&!combat.defeated&&stamp===marker&&performance.now()<nextSave)return
     stamp=marker;nextSave=performance.now()+5000
@@ -349,6 +356,7 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
     if(!playable(id)||!sandbox&&!saves.unlocked(id))return
     effects.cancelReveal();selectCharacter(id);resetRun();combat.run.mastery=saves.masteryFor(id);lastResult=undefined;gates.reset();relocate(valley,SPAWN.z)
     round=new Round();round.endless=endless&&!resume
+    progress=round.endless?counters():saves.profile
     combat.run.interval=campaignBlessingInterval
     combat.attunement.excluded=excluded
     combat.style=style
@@ -377,7 +385,8 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
   }
   function suspend(){
     checkpoint(true);round=undefined;lastResult=undefined
-    resetRun();gates.reset();relocate(valley,SPAWN.z)
+    progress=saves.profile
+    resetRun();combat.run.mastery=saves.masteryFor(combat.character);gates.reset();relocate(valley,SPAWN.z)
   }
 
   if(lab)goTo(station);else snap();
@@ -513,8 +522,8 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
     useStation(stationId:string,action:string){
       scanExploration();const ok=exploration.act(combat,stationId,action)
       if(ok&&round&&!sandbox){
-        if(stationId.startsWith('shrine:'))saves.profile.shrines++
-        if(stationId.startsWith('forge:')&&!saves.profile.forgedRecipes.includes(action))saves.profile.forgedRecipes.push(action)
+        if(stationId.startsWith('shrine:'))progress.shrines++
+        if(stationId.startsWith('forge:')&&!progress.forgedRecipes.includes(action))progress.forgedRecipes.push(action)
       }
       return ok
     },
@@ -636,7 +645,7 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
         else if(active&&Math.abs(movement.previous.x)<=2.05)pos.x=Math.sign(pos.x)*2.05;
         else pos.z=line+(movement.previous.z<=line?-1.25:1.25);
       }
-      if(round&&!sandbox&&!input.reset){const d=Math.hypot(pos.x-movement.previous.x,pos.z-movement.previous.z);if(d<=1)saves.profile.travelMetres+=d;if(movement.didJump)saves.profile.jumps++}
+      if(round&&!sandbox&&!input.reset){const d=Math.hypot(pos.x-movement.previous.x,pos.z-movement.previous.z);if(d<=1)progress.travelMetres+=d;if(movement.didJump)progress.jumps++}
       gates.step(dt,pos.x,movement.previous.z,pos.z);
       if((gates.stage as string)==='complete'){
         cinematic.start('completion',{x:arenaX,y:0,z:exitZ},reducedFX);rig.update(movement,dt,false,combat);return
@@ -646,9 +655,11 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
       const killsBefore=combat.kills
       const fighting=round?.fighting
       if(round?.fighting&&!round.breakTicks){
-        if(!swarm||swarm.wave!==round.wave)populate()
+        // Endless quotas change spawn difficulty without resetting living foes or navigation.
+        if(swarm&&round.endless)swarm.wave=round.wave
+        else if(!swarm||swarm.wave!==round.wave)populate()
         spawnWait-=dt
-        const need=Math.min(round.remaining,round.activeCap)-(swarm?.actors.length??0)
+        const need=(round.endless?round.activeCap:Math.min(round.remaining,round.activeCap))-(swarm?.actors.length??0)
         if(swarm&&need>0&&spawnWait<=0){swarm.seedNear(pos,Math.min(need,3),7,13);spawnWait=round.endless?.52:.85}
       }
       if(gates.stage!=='sealed'&&swarm)clearSwarm();
@@ -682,7 +693,7 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
         if(!labHold)swarm?.step(dt,pos,!round,true,combat.elapsed,stress);
         combat.step(dt,movement,intent,swarm??(round?(gates.inside?bossTargets:peaceTargets):undefined));
       }
-      if(round&&!sandbox)saves.profile.enemyDefeats+=Math.max(0,combat.kills-killsBefore)
+      if(round&&!sandbox)progress.enemyDefeats+=Math.max(0,combat.kills-killsBefore)
       scanInteractions()
       if((swarm||round)&&!combat.defeated){
         const targets=swarm??(gates.inside?bossTargets:peaceTargets)
@@ -692,9 +703,9 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
         const before=round.phase,completed=round.completed
         round.step(fighting?combat.kills-killsBefore:0)
         if(round.completed>completed){
-          if(round.endless&&round.completed%4===0&&round.fighting)combat.magic.draft()
-          combat.hp=Math.min(combat.maxHP,combat.hp+(round.endless?4:10))
-          combat.projectiles.length=combat.hazards.length=0
+          if(round.endless&&Math.floor(round.completed/4)>Math.floor(completed/4))combat.magic.draft()
+          combat.hp=Math.min(combat.maxHP,combat.hp+(round.endless?4*(round.completed-completed):10))
+          if(!round.endless)combat.projectiles.length=combat.hazards.length=0
         }
         if(before!==round.phase){
           if(round.phase==='sentinel')midway()
@@ -716,7 +727,7 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
       combatYaw+=Math.atan2(Math.sin(attackYaw-combatYaw),Math.cos(attackYaw-combatYaw))*blend;
       player.rotation.y=combatYaw;
       // Frame both participants without losing player readability at long range.
-      configureSilhouettes(scene,visualMode,cameraMode)
+      configureSilhouettes(scene,visualMode,previewTurn===undefined?cameraMode:'Close')
       const b=boss&&!boss.finished?boss:undefined,closeView=cameraMode==='Close',wideView=cameraMode==='Tactical';
       const dx=b?b.p.x+offset()-p.x:0,dz=b?b.p.z-p.z:0,span=Math.hypot(dx,dz),share=b&&!closeView?Math.min(.29,9/Math.max(1,span)):0;
       follow.x+=(p.x+dx*share-follow.x)*blend;follow.y+=(p.y+(b&&!closeView?(b.kind==='beast'?2.6:1.8):.8)-follow.y)*blend;follow.z+=(p.z+dz*share-follow.z)*blend;

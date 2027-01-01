@@ -24,11 +24,21 @@ export class Round {
   }
   if(!this.fighting)return
   if(this.breakTicks>0){this.breakTicks--;return}
+  if(this.endless){
+   // A burst can kill the last foe of one quota and fill the next.
+   if(Number.isSafeInteger(kills)&&kills>0)this.defeated+=kills
+   while(this.defeated>=this.total){
+    const quota=this.total
+    const waves=quota===waveQuota(this.wave+1)?Math.floor(this.defeated/quota):1
+    this.defeated-=waves*quota
+    this.ticks+=waves*900
+   }
+   return
+  }
   this.defeated=Math.min(this.total,this.defeated+Math.max(0,kills))
   if(this.remaining)return
   this.defeated=0
   this.ticks=this.wave*900
-  if(this.endless)return
   if(this.ticks===18000)this.phase='sentinel'
   else if(this.ticks===36000)this.phase='gate'
   else this.breakTicks=WAVE_BREAK

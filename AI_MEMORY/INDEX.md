@@ -1,6 +1,6 @@
 # AI Mind Bank
 Status: active | tags: index, navigation
-Start with the [handover](../HANDOVER.md) and [Phase 16 playtest](Phase-16.md). Read only relevant supporting sections.
+Start with the [handover](../HANDOVER.md) and [active V5 Phase 17](Phase-17.md). Read only relevant supporting sections.
 - [[Phase-16]] [Private playtest, catalogue, Endless, evidence and open checks](Phase-16.md)
 - [[Phase-15]] [Phase 15E — twelve playable forms, Windstrider staff combat and acrobatics, review pending](Phase-15.md)
 - [[Character-Assets]] [Character asset sources and actual integration status](Character-Assets.md)
@@ -32,6 +32,6 @@ These are design references, not implementation authorisation. Preserve existing
 - [[Economy-Progression]] [Economy-Progression](Economy-Progression.md)
 - [[Audio-Design]] [Audio-Design](Audio-Design.md)
 
-## Pending V5 improvement programme — activate only after current work and owner instruction
+## Active V5 improvement programme
 - [V5 final full directive — authoritative, all 89 sections](V5-Final-Full-Directive.md). Complete text extracted from the final owner-approved Word document, including proportionate quality control. Read in full on activation; subsequently retrieve relevant sections only.
 - [Earlier condensed V5 directive](V5-Master-Directive.md) — historical reference, superseded by the final full directive.

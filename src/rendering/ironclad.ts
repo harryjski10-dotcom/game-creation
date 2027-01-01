@@ -68,9 +68,9 @@ export function createIronclad(scene:Scene) {
       const columns=12;for(let j=0;j<=columns;j++){
         const x=j/(columns/2)-1
         positions.push(w*x,y,side*(z-bow*x*x))
-        uvs.push(j/8,i/(rows.length-1))
-        const n=i*9+j
-        if(i&&j)indices.push(n-10,n-9,n,n-10,n,n-1)
+        uvs.push(j/columns,i/(rows.length-1))
+        const stride=columns+1,n=i*stride+j
+        if(i&&j)indices.push(n-stride-1,n-stride,n,n-stride-1,n,n-1)
       }
     })
     if(side>0)indices.reverse()
