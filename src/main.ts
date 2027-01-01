@@ -1,3 +1,4 @@
+import './styles/embers.css';
 import './styles/main.css';
 import './styles/fonts.css';
 import './styles/dev-lab.css';

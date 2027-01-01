@@ -4,7 +4,7 @@ import type { Scene } from '@babylonjs/core/scene';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
-import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder';
 import { CreateTube } from '@babylonjs/core/Meshes/Builders/tubeBuilder';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
@@ -117,7 +117,8 @@ export function createIronclad(scene:Scene) {
     const lock=CreateTube('swept plume',{path,tessellation:10,radiusFunction:i=>.003+(.041+.046*Math.sin(i/24*Math.PI))*Math.pow(1-i/24,.47)},scene);
     lock.parent=plume;chart(lock,s<0?wine:red);
   }
-  let weapon:TransformNode|undefined
+  let weapon:TransformNode|undefined,tip:TransformNode|undefined
+  let grip!:TransformNode
   const limbs=[-1,1].map(s=>{
     const leg=joint('thigh',hips,s*.129,0);
     leg.scaling.x=.84;leg.rotation.z=s*.067;
@@ -148,7 +149,7 @@ export function createIronclad(scene:Scene) {
     oval(elbow,'gauntlet',trim,0,-.302,0,.158,.183,.181);
     if(s===1){
       const blade=weapon=joint('Bastion Blade',elbow,0,-.302,0);
-      blade.rotation.set(.35,1.16,-.35);
+      tip=joint('impact tip',blade,0,0,1.13);blade.rotation.set(.35,1.16,-.35);
       oval(blade,'grip',black,0,0,0,.058,.058,.46);
       oval(blade,'pommel',edge,0,0,-.20,.089,.089,.104);
       oval(blade,'guard',brass,0,0,.16,.075,.366,.083);
@@ -156,8 +157,11 @@ export function createIronclad(scene:Scene) {
       steel.scaling.set(.73,1.08,.69);steel.rotation.x=Math.PI/2;
       steel.convertToFlatShadedMesh();
     } else {
-      const shield=joint('heater shield',elbow,-.105,-.20,.118);
-      shield.rotation.y=-.29;
+      grip=joint('shield grip',elbow,-.03,-.28,0)
+      grip.rotationQuaternion=Quaternion.Identity()
+      const shield=joint('heater shield',grip,-.025,.055,.205)
+      const handle=CreateTube('shield handgrip',{path:[new Vector3(-.105,0,.135),new Vector3(-.082,0,0),new Vector3(.082,0,0),new Vector3(.105,0,.135)],radius:.018,tessellation:8},scene)
+      handle.parent=grip;chart(handle,trim)
       shield.scaling.set(1.13,1.1,1)
       for(const [m,k] of [[edge,1],[trim,.93],[wine,.80]] as const){
         const panel=plate(shield,'heater face',m,[[-.43,.002,.086],[-.21,.177,.105,.048],[.18,.244,.12,.088],[.272,.216,.115,.076],[.309,.001,.112]])
@@ -169,6 +173,8 @@ export function createIronclad(scene:Scene) {
     }
     return {leg,knee,ankle,arm,elbow,s};
   });
+  const armQ=Quaternion.Identity(),elbowQ=Quaternion.Identity(),faceQ=Quaternion.Identity()
+  const smooth=(v:number)=>{const q=Math.max(0,Math.min(1,v));return q*q*(3-2*q)}
   let cut=0,lastSwing=-1
   let board:TransformNode|undefined,lean=0,tuck=0,hover=0;
   let skates:TransformNode[]=[]
@@ -240,7 +246,7 @@ export function createIronclad(scene:Scene) {
       for(const w of wakes)w.update(!reduced&&!!w.anchor.isEnabled()&&m.grounded&&Math.hypot(m.velocity.x,m.velocity.z)>2&&!m.rolling)
     },
     update(m:Movement,dt:number,reset=false,combat?:Combat){
-      if(reset){time=phase=gait=pace=run=dodge=air=land=death=turnLean=0;priorFacing=m.facing;ground=true;}
+      if(reset){cut=0;lastSwing=-1;time=phase=gait=pace=run=dodge=air=land=death=turnLean=0;priorFacing=m.facing;ground=true;}
       const speed=combat?.defeated?0:Math.hypot(m.velocity.x,m.velocity.z);
       time+=dt;
       const blend=1-Math.exp(-15*dt);
@@ -264,7 +270,17 @@ export function createIronclad(scene:Scene) {
       board?.setEnabled(riding);
       const stride=pace*(1-air)*(1-dodge)*(1-tuck)*(riding||skating?0:1);
       const breath=Math.sin(time*2.7);
-      hips.position.y=.91-stride*(.078+.014*sprint)+.021*stride*Math.cos(gait*4*Math.PI)-.102*land-.12*dodge;
+      const guard=combat?.blockBlend??0,impact=Math.sin(Math.PI*Math.min(1,(combat?.blockImpact??0)/.23))
+      const brace=Math.sin(Math.PI*Math.min(1,(combat?.shieldPose??0)/.4))
+      const sweep=combat?.swinging?smooth((combat.swingTime-BLADE_HIT+.085)/.17):0
+      const contact=Math.sin(Math.PI*sweep)
+      const bash=Math.max(brace,combat?.combo===1&&combat.has(0)?contact:0)
+      const defend=Math.max(guard,impact*.82,bash)
+      // Compress before solving the leg chain, so a weight shift bends the knees
+      // instead of pushing the entire boot through the floor.
+      const plant=Math.max(defend,contact)*(1-air)*(1-dodge)*(1-tuck)*(riding||skating?0:1)
+      hips.position.y=.91-stride*(.078+.014*sprint)+.021*stride*Math.cos(gait*4*Math.PI)-.102*land-.12*dodge
+      hips.position.y-=plant*(.068+.024*impact+.023*bash+.018*contact)
       body.rotation.x=.04+.10*run+.12*sprint+.52*dodge+.22*land+.015*breath;
       body.rotation.y=.075*stride*Math.sin(gait*2*Math.PI);body.rotation.z=-turnLean*run;
       head.rotation.x=-body.rotation.x*.62;
@@ -272,12 +288,14 @@ export function createIronclad(scene:Scene) {
       plume.rotation.y=.09*Math.sin(time*4)+.18*air+.045*Math.sin(gait*2*Math.PI)*stride;
       for(const {leg,knee,ankle,arm,elbow,s} of limbs){
         const step=gaitStep(gait+(s===1?.5:0),sprint)
-        const pose=legPose(hips.position.y-.075-step.lift*stride,step.z*stride)
-        const weight=stride
+        const lead=-s*plant*(1-pace)*.155
+        const pose=legPose(hips.position.y-.075-step.lift*stride,step.z*m.forward*stride+lead)
+        const weight=(1-air)*(1-dodge)*(1-tuck)*(riding||skating?0:1)
         leg.rotation.x=pose.hip*weight-air*(.48+s*.38)-.39*land+s*.67*dodge
         knee.rotation.x=.12*(1-weight)+pose.knee*weight+.68*air+.73*land+.63*dodge
         ankle.rotation.x=pose.ankle*weight
-        const swing=step.z*stride/.35
+        const swing=step.z*m.forward*stride/.35
+        arm.rotation.y=0
         arm.rotation.x=.34*swing-.13+.25*dodge+s*.29*air-(s<0?.08*run:0)
         arm.rotation.z=s*(.12+.17*air+.065*run)
         elbow.rotation.x=-.36-.25*run-.28*air
@@ -287,8 +305,8 @@ export function createIronclad(scene:Scene) {
         frost+=(Number(skating)-frost)*blend
         wallLean+=((tr.running?tr.side:0)-wallLean)*blend
         flight+=(Number(tr.floating||tr.glide)-flight)*blend
-        const strike=tr.recharge>2.75?tr.landing:0
-        weapon?.setEnabled(!tr.plunge&&!strike)
+        const strike=tr.recharge>1.25?tr.landing:0
+        weapon?.setEnabled(true)
         drive+=(Number(tr.plunge)-drive)*blend
         hips.position.y-=.25*strike
         lean+=((riding||flags.ice?tr.bank:0)-lean)*blend
@@ -310,7 +328,7 @@ export function createIronclad(scene:Scene) {
           arm.rotation.z+=s*(hover*.65+flight*.88+.36*skate+Math.abs(wallLean)*.47)
           arm.rotation.x+=s*skate*beat*.7+drive*(s>0?-2.3:.45)
           if(strike&&s>0){arm.rotation.x=-body.rotation.x;elbow.rotation.x=0;arm.rotation.z=.07}
-          leg.rotation.z=s*(.067+.36*push+.13*hover)
+          leg.rotation.z=s*(.067+.36*push+.13*hover)+m.lateral*gaitStep(gait+(s===1?.5:0),sprint).z*stride*1.28
           leg.rotation.y=s*(.36*push+.16*frost)
           leg.rotation.x-=curl*1.24+hover*(.31+.42*s)+skate*.23-.52*push
           knee.rotation.x+=curl*1.68+hover*.58+tr.landing*.54+.29*skate
@@ -325,44 +343,50 @@ export function createIronclad(scene:Scene) {
         if(combat.swinging){
           // Twist at the waist and sweep across the body, with a wind-up and a
           // smooth return to locomotion. The arm never detaches from the pauldron.
-          const smooth=(v:number)=>{const q=Math.max(0,Math.min(1,v));return q*q*(3-2*q)};
-          const a=t<BLADE_HIT?smooth(t/BLADE_HIT):1;
-          const sweep=smooth((t-(BLADE_HIT-.065))/.13),recover=1-smooth((t-.29)/(BLADE_END-.29));
+          const load=smooth(t/(BLADE_HIT-.055)),recover=1-smooth((t-.265)/(BLADE_END-.265))
           const preset=IRONCLAD_COMBAT_PRESETS[combat.combo]??IRONCLAD_COMBAT_PRESETS[0];
-          body.rotation.y+=side*(preset.twist*a-2*preset.twist*sweep)*recover;
-          sword.arm.rotation.x+=( preset.windup*a+.55*sweep)*recover;
-          sword.arm.rotation.z+=(.6*a-.96*sweep*side)*recover;
-          sword.arm.rotation.y=side*(.76*a-preset.sweep*sweep)*recover;
-          sword.elbow.rotation.x+=(-.35*a+.28*sweep)*recover;
-          const arc=preset.arc*[1,.92,1.08,.95,1.03][cut]!
-          sword.arm.rotation.x+=arc*(a-1.55*sweep)*recover
-          sword.elbow.rotation.z=arc*Math.sin(Math.PI*sweep)*recover
-          body.rotation.x+=Math.abs(arc)*.28*sweep*recover
-          const drive=Math.sin(Math.PI*sweep)*recover
-          hips.position.y-=(combat.combo===0?.11:.05)*drive*(1-tuck)
-          body.rotation.z+=side*.16*drive
-          sword.arm.rotation.x-=(combat.combo===0?.57:.21)*drive
-          if(weapon)weapon.rotation.set(.35-.28*drive,1.16+side*(.22*a-.66*sweep)*recover,-.35+.3*side*drive)
-          shield.arm.rotation.x-=.3*recover;
+          const overhead=combat.combo===2,arc=preset.arc*[1,.92,1.08,.95,1.03][cut]!
+          const path=(1-2*sweep)*side*(overhead?.18:1)
+          const drop=overhead&&sweep>.5?.45:1
+          const weight=load*recover
+          body.rotation.y+=preset.twist*path*weight
+          body.rotation.x+=(.11*contact-(.10*run+.12*sprint)*weight-arc*(1-sweep)*weight*.31)
+          body.rotation.z+=side*.11*contact
+          // Aim the grip through the same contact beat as the damage event.
+          // Crosscuts travel across the chest. The overhead cut drops vertically.
+          sword.arm.rotation.x+=(-1.15+arc*(2*sweep-1)*drop-sword.arm.rotation.x)*weight
+          sword.arm.rotation.z+=(.1-sword.arm.rotation.z)*weight
+          sword.arm.rotation.y=(-.29+path*preset.sweep*.32)*weight
+          sword.elbow.rotation.x+=(-.37-.39*(1-contact)-sword.elbow.rotation.x)*weight
+          sword.elbow.rotation.z=arc*contact*.22
+          if(weapon)weapon.rotation.set(.35+weight*(1.18+(overhead?1.18:.31)*(2*sweep-1)*drop),1.16+weight*(path*.46-1.11),-.35+.3*side*contact)
+          shield.arm.rotation.x-=.24*weight
+          if(combat.combo===0&&(combat.has(3)||combat.evolved))hips.rotation.y+=Math.PI*(combat.run.masteryLevel>=40?4:2)*smooth(combat.swingProgress)
         }else {weapon?.rotation.set(.35,1.16,-.35);sword.arm.rotation.y=0;sword.elbow.rotation.z=0}
-        if(combat.shieldPose>0){
-          const brace=Math.sin(Math.PI*Math.min(1,combat.shieldPose/.4));
-          shield.arm.rotation.x-=1.35*brace;shield.elbow.rotation.x-=.72*brace;
-          body.rotation.x+=.25*brace;hips.position.y-=.10*brace*(1-tuck);
+        if(weapon&&tr&&(tr.plunge||tr.blast||tr.recharge>1.25)){
+          sword.arm.rotation.set(-.84,0,.08);sword.elbow.rotation.set(-.2,0,0)
+          weapon.rotation.set(2.03,0,0)
         }
-        // Layer defensive arms over the locomotion legs; shield does not snap to
-        // idle between steps. Impact recoil decays on the same simulation clock.
-        const guard=combat.blockBlend,impact=Math.sin(Math.PI*Math.min(1,combat.blockImpact/.23))
-        shield.arm.rotation.x-=1.06*guard+.46*impact;
-        shield.arm.rotation.y=-.34*guard;shield.arm.rotation.z-=.22*guard
-        shield.elbow.rotation.x-=.95*guard+.35*impact
-        sword.arm.rotation.x-=.22*guard;body.rotation.x+=.12*guard+.15*impact
-        hips.position.y-=.075*guard*(1-tuck);body.rotation.y+=.12*guard
+        shield.arm.rotation.x+=(-.89-.37*bash+.17*impact-shield.arm.rotation.x)*defend
+        shield.arm.rotation.y=(.69-.17*bash)*defend
+        shield.arm.rotation.z+=(.03-shield.arm.rotation.z)*defend
+        shield.elbow.rotation.x+=(-1.18+.58*bash-.29*impact-shield.elbow.rotation.x)*defend
+        sword.arm.rotation.x-=.22*guard
+        body.rotation.x+=.085*guard-.08*impact+.18*bash
+        body.rotation.y+=.09*guard-.1*bash
         const recoil=Math.sin(Math.PI*Math.min(1,combat.hurtPose/.28))
         body.rotation.x-=.24*recoil;head.rotation.x+=.22*recoil
         death+=(Number(combat.defeated)-death)*(1-Math.exp(-5*dt))
         body.rotation.x+=death*.92;body.rotation.z+=death*.36;hips.position.y-=death*.46;head.rotation.x+=death*.40
+        if(tip&&tr?.blast)hips.position.y-=tip.computeWorldMatrix(true).getTranslation().y-root.computeWorldMatrix(true).getTranslation().y
       }
+      // Cancel the pitch inherited from the forearm at the actual handgrip.
+      // Keep the painted face towards incoming attacks while the elbow recoils.
+      const left=limbs[0]!
+      Quaternion.FromEulerVectorToRef(left.arm.rotation,armQ)
+      Quaternion.FromEulerVectorToRef(left.elbow.rotation,elbowQ)
+      Quaternion.FromEulerAnglesToRef(-.16-.08*impact,-.37+.31*defend,-.09+.05*defend,faceQ)
+      armQ.multiplyInPlace(elbowQ).conjugateInPlace().multiplyToRef(faceQ,grip.rotationQuaternion!)
     }
   };
 }

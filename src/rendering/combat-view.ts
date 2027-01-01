@@ -34,6 +34,7 @@ export function combatView(scene:Scene){
  }
  // Selection-only Ashen Seal. No simulation time, combat action or save event.
  let reduce=false,sealTime=1
+ const tracks:{x:number,y:number,z:number,t:number}[]=[]
  return {
   configure(reduced:boolean){reduce=reduced;if(reduced)sealTime=1},
   reveal(){if(!reduce)sealTime=0},
@@ -45,18 +46,81 @@ export function combatView(scene:Scene){
   // so important signals cannot be dropped as a result of the cosmetic cap.
   for(const h of c.hazards){
    const alpha=Math.min(1,h.life*2)
+   if(!reduce)for(let j=0;j<12;j++){
+    const q=j*2.4+c.elapsed*.5,t=(c.elapsed*.78+j/12)%1,r=h.radius*(j%4+1)*.18
+    const x=h.x+Math.sin(q)*r,y=h.y+.6*t,z=h.z+Math.cos(q)*r,w=.15+.35*t
+    quad([x-w,y,z],[x,y+w,z],[x+w,y,z],[x,y-w,z],[.62,.38,.84,.28*alpha*(1-t)])
+    ring(x,y,z,w*.18,.017,[.81,.66,1,.6*(1-t)],0,TAU,8)
+   }
    ring(h.x,h.y,h.z,h.radius,h.radius*.9,[.42,.23,.63,.16*alpha],0,TAU,22,floor)
    ring(h.x,h.y,h.z,h.radius,.12,[.76,.50,.98,.79*alpha],0,TAU,26,floor)
+  }
+  if(c.character!=='Frostweaver'||reduce||!c.elapsed)tracks.length=0
+  else{
+   const last=tracks.at(-1)
+   if(last&&Math.hypot(last.x-player.x,last.z-player.z)>4)tracks.length=0
+   if(player.y-floor(player.x,player.z)<.13&&(!last||Math.hypot(last.x-player.x,last.z-player.z)>.18))
+    tracks.push({x:player.x,y:player.y+.045,z:player.z,t:c.elapsed})
+   while(tracks.length>28||tracks.length&&c.elapsed-tracks[0]!.t>.6)tracks.shift()
+   for(let i=1;i<tracks.length;i++){
+    const a=tracks[i-1]!,b=tracks[i]!,yaw=Math.atan2(b.x-a.x,b.z-a.z),f=1-(c.elapsed-a.t)/.6
+    for(const side of [-1,1]){
+     const at=(q:typeof a,d:number):P=>[q.x+Math.cos(yaw)*d,q.y,q.z-Math.sin(yaw)*d]
+     const d=side*(.14+.06*Math.sin(a.t*11))
+     quad(at(a,d-.032),at(b,d-.032),at(b,d+.032),at(a,d+.032),[.61,.9,1,.85*f])
+     const [x,y,z]=at(a,d+side*.07)
+     quad([x-.022,y,z],[x,y+.16*(1-f),z],[x+.03,y,z],[x,y,z+.05],[.81,1,1,.74*f])
+    }
+   }
+  }
+  const sig=c.signature
+  if(!reduce&&c.character==='Runegolem'&&sig.pulses&&sig.time>0){
+   for(let j=0;j<6;j++)ring(player.x,player.y+j*.31,player.z,.6,.042,[.2,.68,1,.7],j+c.elapsed*7,2.3,14)
+  }
+  for(const zone of sig.zones){
+   const {x,y,z}=zone.at,fire=zone.kind==='fire',s=zone.life
+   for(let i=0;i<10;i++){
+    const q=i*2.4,d=i*.14,h=(.25+.21*Math.sin(i+s*12))*Math.min(1,s*5),u=x+Math.cos(q)*d,v=z+Math.sin(q)*d
+    quad([u-.13,y+.06,v],[u+.12,y+.06,v],[u+.11,y+h,v+.15],[u+.07,y+h*.8,v+.1],fire?[1,.46,.07,.86]:[.26,.77,1,.82])
+   }
+  }
+  for(const a of sig.converts){
+   const x=a.motion.x,z=a.motion.z,y=a.y+1.3
+   ring(x,a.y+.06,z,a.radius+.16,.045,[.16,1,.51,.8])
+   for(let j=0;j<3;j++)ring(x,y+j*.12,z,.24-j*.06,.042,[.25,1,.49,.85],c.elapsed*3,TAU,10)
+  }
+  for(const d of sig.impacts){
+   const {x,y,z}=d.at,h=y+d.delay*19,r=d.arrow?.032:.39
+   quad([x-r,h,z],[x+r,h,z],[x+r*.45,h+1.65,z+.35],[x-r*.45,h+1.65,z+.35],d.arrow?[.94,.85,.54,1]:[1,.35,.07,.93])
+   ring(x,y+.08,z,d.arrow?.4:1.55,.045,[1,.68,.25,.66])
+  }
+  if(sig.time&&sig.field&&c.character==='Rootkeeper')ring(sig.field.x,sig.field.y,sig.field.z,6,.09,[.54,.94,.26,.65],0,TAU,42,floor)
+  if(c.raging)ring(player.x-offset,player.y+.06,player.z,1.1,.1,[1,.13,.08,.81],c.elapsed*6,4)
+  const hook=c.reel.aimed
+  if(hook&&c.character==='Scrapling'){
+   ring(hook.motion.x,hook.y+.1,hook.motion.z,hook.radius+.25,.065,[1,.74,.24,.92],c.elapsed*2,5.4,24,floor)
+  }
+  if(sig.alternate&&sig.time>0&&c.character==='Embermage'){
+   for(const side of [-1,1])for(let i=0;i<6;i++){
+    const x=player.x-offset,y=player.y+1.1,z=player.z
+    const len=1.75-i*.15,h=1+Math.sin(c.elapsed*5)*.37-i*.28
+    quad([x,y,z],[x+side*.73,y+h*.64,z-.4],[x+side*len,y+h,z-.87],[x+side*.58,y+h*.64-.18,z-.4],[1,.36+i*.062,.06,.8])
+   }
   }
   for(const shot of c.playerProjectiles){
    // Short cosmetic launch transition. Never change collision or trajectory.
    let a=shot
-   if(shot.age<.085&&sockets?.length){
+   if(!c.socket&&shot.age<.085&&sockets?.length){
     const origin=sockets[shot.beat%sockets.length]!.computeWorldMatrix(true).getTranslation()
     const w=(1-shot.age/.085)**2
     a={...shot,x:shot.x+(origin.x-offset-shot.x)*w,y:shot.y+(origin.y-shot.y)*w,z:shot.z+(origin.z-shot.z)*w}
    }
    const yaw=Math.atan2(a.vx,a.vz),dx=Math.sin(yaw),dz=Math.cos(yaw)
+   if(['Ironclad','Bloodforged','Windstrider'].includes(c.character)){
+    const tint=Color3.FromHexString(a.colour)
+    ring(a.x-dx,a.y,a.z,1.15,.19,[tint.r,tint.g,tint.b,.86],yaw-1.11,2.22,22)
+    continue
+   }
    // Points in the projectile's local frame. Keep the shaft aligned to its actual slope.
    const tint=Color3.FromHexString(a.colour),color:RGBA=[tint.r,tint.g,tint.b,.95]
    const pitch=a.vy/Math.max(1,Math.hypot(a.vx,a.vz))
@@ -92,8 +156,15 @@ export function combatView(scene:Scene){
     }
    }else{
     const frost=c.character==='Frostweaver',ember=c.character==='Embermage',rift=c.character==='Rift Rider'
-    solid(0,frost?.42:.22,frost?.13:.21,color,spin)
+    solid(0,a.giant?.78:frost?.42:ember&&c.has(1)?.39:.22,a.giant?.68:frost?.13:ember&&c.has(1)?.34:.21,color,spin)
     if(frost)solid(-.21,.22,.083,[.85,.99,1,.92],-spin)
+    if(ember&&!reduce)for(let k=0;k<4;k++){
+     const strand=(i:number,side:number)=>{
+      const t=i/8,r=.125*(1-t),q=spin+k*1.57-t*4
+      return point(Math.sin(q)*.16+side*r,Math.cos(q)*.14+t*t*.26,-t*1.24)
+     }
+     for(let i=0;i<8;i++)quad(strand(i,-1),strand(i,1),strand(i+1,1),strand(i+1,-1),[1,.68-i*.065,.075,.84-i*.09])
+    }
     if(ember)for(let j=0;j<4;j++){
      const u=.16*Math.sin(spin+j*4),h=.12*Math.cos(spin+j*4)+j*.05,v=-.17-j*.15
      quad(point(u,h,v),point(u+.036,h+.03,v-.09),point(u,h+.056,v-.18),point(u-.036,h+.03,v-.09),[1,.66,.16,.82])
@@ -102,12 +173,20 @@ export function combatView(scene:Scene){
      const u=sign*.12
      quad(point(u,.08,.12),point(u*.42,.08,.18),point(u*.51,-.02,.18),point(u,-.01,.12),[.96,.83,1,1])
     }
-    solid(.07,.2,.11,[1,.97,.83,1])
+    solid(.07,.2,.11,a.green?[.24,1,.49,1]:[1,.97,.83,1])
     if(rift)ring(a.x,a.y,a.z,.34,.055,color,spin,TAU,13)
     for(let j=0;j<(frost?3:2);j++){
      const q=spin+TAU*j/(frost?3:2),u=Math.cos(q)*.19,h=Math.sin(q)*.19
      quad(point(0,0,.05),point(u,h,-.2),point(u*.55,h*1.3,-(ember?.83:frost?.56:1.05)),point(-.04,-.03,-.3),ember?[1,.39,.08,.79]:[tint.r,tint.g,tint.b,.68])
     }
+   }
+  }
+  if(!reduce&&sockets?.length&&c.swinging&&c.swingTime<c.spec.attackHit&&c.spec.kind==='magic'){
+   const p=sockets[c.combo%sockets.length]!.computeWorldMatrix(true).getTranslation(),u=c.swingTime/c.spec.attackHit
+   const tint=Color3.FromHexString(c.spec.colour)
+   for(let i=0;i<14;i++){
+    const q=i*2.4+u*6,d=.38*(1-u)+.09,x=p.x-offset+Math.sin(q)*d,z=p.z+Math.cos(q)*d,y=p.y+.12*Math.cos(q*4),r=.06*u
+    quad([x-r,y,z],[x,y+r*2,z],[x+r,y,z],[x,y-r,z],[tint.r,tint.g,tint.b,u])
    }
   }
   for(const a of c.projectiles){
@@ -155,6 +234,21 @@ export function combatView(scene:Scene){
    }else if(e.kind==='shield'||e.kind==='slam'||e.kind==='rally'){
     const tint=Color3.FromHexString(c.spec.colour)
     const color:RGBA=e.kind==='shield'&&c.character!=='Ironclad'?[tint.r,tint.g,tint.b,.90*f]:e.kind==='shield'?[.51,.87,1,.90*f]:e.kind==='slam'?[1,.58,.29,.82*f]:[.37,.94,.72,.76*f]
+    if(e.kind==='slam'&&e.amount===2&&!reduce){
+     if(c.character==='Runesmith')for(let i=0;i<3;i++){
+      const angle=i*TAU/3,x=e.x+Math.sin(angle)*1.5,z=e.z+Math.cos(angle)*1.5,y=floor(x,z)+1.4*f*f
+      quad([x-.04,y,z],[x+.04,y,z],[x+.04,y+.72,z],[x-.04,y+.72,z],[.94,.77,.36,f])
+      quad([x-.29,y,z],[x+.29,y,z],[x+.25,y+.24,z],[x-.25,y+.24,z],[1,.93,.68,f])
+     }
+     for(let j=0;j<26;j++){
+      const q=j*2.4,r=e.radius*(.28+.68*t)*(1+.09*Math.sin(j*13)),x=e.x+r*Math.sin(q),z=e.z+r*Math.cos(q)
+      const y=floor(x,z)+.04,h=4*t*f*(.35+.6*(j%5)/5),w=.04+.09*f
+      const pillar=c.character==='Rootkeeper'||c.character==='Frostweaver'
+      const base=pillar?y:y+h
+      quad([x-w,base,z],[x+w,base,z],[x+w*.3,base+(pillar?h*1.8:w),z+.12],[x-w*.45,base+(pillar?h*1.6:w),z+.1],[tint.r,tint.g,tint.b,.92*f])
+      ring(x,y+.06,z,w*(2+t*4),w*2,[.79,.68,.48,.24*f],q,2.6,4)
+     }
+    }
     ring(e.x,e.y,e.z,e.radius*(reduce?1:.26+.74*(e.amount===-1?f:t)),.12+.25*f,color,e.kind==='shield'&&e.amount===1?e.yaw-Math.acos(.35):0,e.kind==='shield'&&e.amount===1?2*Math.acos(.35):TAU,28,floor)
    }else if(e.kind==='hit'||e.kind==='defeat'||e.kind==='block'||e.kind==='hurt'){
     // Small non-graphic sparks; avoid flashes over the whole screen.

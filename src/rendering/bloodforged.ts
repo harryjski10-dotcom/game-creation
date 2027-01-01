@@ -62,6 +62,7 @@ export function bloodforged({mesh,hip,spine,head,arms,legs}:Bones){
   for(let i=-1;i<=2;i++)tube('knuckle',wrist,black,[[side*.048,i*.027-.055,.016],[side*.042,i*.027-.057,.066],[-side*.035,i*.027-.055,.076]],[.018,.017,.013],6)
  }
  const axe=joint('axe',arms[1]!.wrist,0,-.026,.022)
+ joint('impact tip',axe,0,.881)
  shell('haft',axe,leather,[[-.317,0,0],[-.279,.04,.04],[-.15,.029,.029],[.392,.03,.03],[.70,.046,.046],[.794,0,0]],12)
  for(const y of [-.258,-.138,.099,.377,.498,.749])shell('grip',axe,trim,[[y,.039,.039],[y+.022,.047,.047],[y+.044,.036,.036]],12)
  tube('axe bridge',axe,plate,[[-.241,.645,0],[-.077,.619,0],[0,.619,0],[.077,.619,0],[.241,.645,0]],[.006,.043,.068,.043,.006],8)

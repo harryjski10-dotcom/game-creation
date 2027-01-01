@@ -1,8 +1,9 @@
+import {savePrefix,maxPlaytest} from './playtest'
 import {ids,type Relic} from './relics'
-const key='ashwrought.v1.ability-discovery'
+const key=savePrefix+'ashwrought.v1.ability-discovery'
 /** Discovery is informational only. It never grants or removes abilities. */
 export function abilityDiscovery(storage:()=>Pick<Storage,'getItem'|'setItem'>){
- const entries=new Set<Relic>();let failed=false
+ const entries=new Set<Relic>(maxPlaytest?ids:[]);let failed=false
  function read(){
   const raw=storage().getItem(key);if(raw===null)return
   const list:unknown=JSON.parse(raw)

@@ -101,3 +101,6 @@ For every asset record stable ID, event, exact source URL, filename, creator, li
 
 ## Integration gate
 Place this document at AI_MEMORY/Audio-Design.md and index it when repository access is available. Compare against existing docs and report conflicts (including historical wave-count and unlock discrepancies); do not change mechanics, code, Phase 10, or roadmap. This is a standalone planning artifact, not a repository commit. No exact individual asset approvals or listening tests have occurred.
+### Recovered existing playtest tracks
+
+Phase 16.5 private source version 11 (`5314c46da2626e32dc2fc9f787c80bd8412f6fd7`) already used `public/audio/armoury.ogg`, `endless.ogg`, and `onslaught.ogg` for character selection, survival, and later campaign combat. Recovered byte-for-byte from the user's existing project, not regenerated or fetched from external music sources. Original generation/licence evidence for these three tracks has not been located in the recovered notes; verify before public distribution. Audio mix and transitions still need listening acceptance.

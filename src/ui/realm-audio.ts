@@ -3,7 +3,7 @@ import type {UiPreferences} from './ui-preferences'
 import {channel} from '../gameplay/eldergrove'
 import {cinematicCues} from './boss-sound'
 type Game=ReturnType<typeof createMovementScene>
-export type Track='menu'|'eldergrove'|'sentinel'|'beast'
+export type Track='armoury'|'onslaught'|'endless'|'menu'|'eldergrove'|'sentinel'|'beast'
 export function musicFor(menu:boolean,boss?:{kind:'sentinel'|'beast';finished:boolean},shot?:string):Track{
  if(menu)return 'menu'
  if(shot==='sentinel'||shot==='beast')return shot
@@ -80,7 +80,11 @@ export function realmAudio(game:Game,prefs:()=>UiPreferences){
  function update(_dt:number,menu:boolean,paused:boolean){
   if(!ctx||ctx.state!=='running'||hidden||disposed)return
   const p=prefs(),c=game.combat,m=game.movement,b=game.boss,position=m.position
-  select(musicFor(menu,b,game.cinematic.kind))
+  const base=musicFor(menu,b,game.cinematic.kind)
+  const score=base==='menu'&&document.getElementById('title-screen')?.dataset.page==='characters'?'armoury':
+    base!=='eldergrove'||game.cinematic.active||!game.round?.fighting?base:
+    game.round.endless?'endless':game.round.wave>=11?'onslaught':base
+  select(score)
   const mix=[p.masterVolume,p.musicVolume,p.ambienceVolume,p.effectsVolume,paused,menu,game.cinematic.active].join('|')
   if(mix!==lastMix){lastMix=mix;target(master,p.masterVolume);target(music,p.musicVolume*(paused&&!menu?.58:game.cinematic.active?.7:1));target(ambient,p.ambienceVolume*(menu?.42:paused?.25:1));target(fx,p.effectsVolume)}
   const water=game.gates.inside?0:Math.max(0,1-Math.abs(position.z-channel(position.x))/19)
@@ -106,7 +110,7 @@ export function realmAudio(game:Game,prefs:()=>UiPreferences){
   for(const effect of c.effects)if(!effectsSeen.has(effect)){
    effectsSeen.add(effect)
    const key:Cue=effect.kind==='gust'||effect.kind==='tempest'||effect.kind==='thrust'||c.monk&&(effect.kind==='slash'||effect.kind==='shield'||effect.kind==='block')?'wind':
-    effect.kind==='release'?(c.character==='Scrapling'?'ratchet':c.character==='Frostweaver'?'magic':'spectral'):
+    effect.kind==='slam'&&effect.amount===2?(c.character==='Runesmith'?'forge':c.character==='Bloodforged'?'axe':'land'):effect.kind==='release'?(c.character==='Scrapling'?'ratchet':c.character==='Frostweaver'?'magic':'spectral'):
     effect.kind==='slash'?(c.character==='Bloodforged'?'axe':c.character==='Rootkeeper'?'land':c.character==='Runesmith'?'forge':'blade'):effect.kind==='shield'||effect.kind==='block'?'shield':effect.kind==='hurt'?'hurt':effect.kind==='slam'||effect.kind==='ram'||effect.kind==='rally'?'enemy':'hit';cue(key,key==='hit'?.09:.18)
   }
   for(const spark of c.magic.sparks)if(!magicSeen.has(spark)){magicSeen.add(spark);cue('magic',.25,spark.colour==='#ffdf49'?1.45:spark.shape==='ring'?.58:spark.shape==='blade'?.87:.7)}

@@ -77,6 +77,7 @@ export function createGolemRig(scene:Scene){
  const handle=taperedTube([{point:[0,-.22,0],radius:.043},{point:[0,.76,0],radius:.048}],12)
  mesh('heavy stone handle',hammer,slate,handle.positions,handle.indices,handle.uv)
  const face=joint('hammer head',hammer,0,.74,0)
+ const tip=joint('impact tip',hammer,0,.93)
  mass('etched hammer',face,granite,[[-.13,.14,.16],[-.09,.36,.19],[.06,.39,.20],[.15,.27,.16],[.18,.09,.09],[.19,0,0]],22,20)
  seam('hammer blue binding',face,[[-.28,-.02,.139],[-.13,.03,.188],[0,-.01,.201],[.16,.05,.179],[.31,.024,.13]],.014)
  let clock=0,gait=0,slide=0,pace=0,tuck=0,air=0,land=0,death=0,ground=true
@@ -95,10 +96,10 @@ export function createGolemRig(scene:Scene){
   hips.position.y=slideHeight(hips.position.y,slide,1,.195);torso.rotation.x-=.25*slide
   head.rotation.x=-torso.rotation.x*.45
   for(const {s,leg,knee,ankle,arm,elbow} of limbs){
-   const step=gaitStep(gait+(s===1?.5:0),.2),pose=legPose(.84-step.lift*stride,step.z*stride)
+   const step=gaitStep(gait+(s===1?.5:0),.2),pose=legPose(.84-step.lift*stride,step.z*m.forward*stride)
    leg.rotation.x=pose.hip*stride-.38*air-s*.23*tuck;knee.rotation.x=.10+pose.knee*stride+.60*air+.8*land+.45*tuck;ankle.rotation.x=pose.ankle*stride
-   kneeSlide(leg,knee,ankle,s,slide)
-   arm.rotation.set(-.18+1.28*step.z*stride-(s===1?1.9:1.05)*wind-.9*pulse-.62*guard,wind*(s===1?.68:-.20),s*(.20+.18*wind+.40*guard))
+   leg.rotation.z=m.lateral*step.z*stride*1.28;kneeSlide(leg,knee,ankle,s,slide)
+   arm.rotation.set(-.18+1.28*step.z*m.forward*stride-(s===1?1.9:1.05)*wind-.9*pulse-.62*guard,wind*(s===1?.68:-.20),s*(.20+.18*wind+.40*guard))
    elbow.rotation.x=-.35-.48*wind-.65*guard
    arm.rotation.x+=(c?.hurtPose??0)*1.5
   }
@@ -106,8 +107,19 @@ export function createGolemRig(scene:Scene){
   const contact=c?.swinging?Math.sin(Math.PI*.5*Math.min(1,c.swingTime/c.spec.attackHit))*(1-Math.max(0,c.swingTime-c.spec.attackHit)/(c.spec.attackEnd-c.spec.attackHit)):0
   torso.rotation.y+=side*(wind*.72-contact*.94)
   torso.rotation.x+=(stroke===0?.43:.16)*contact
+  hips.rotation.y=c?.spinning?Math.PI*2*c.swingProgress:0
+  if(c?.has(0)&&c.swinging&&stroke===1)limbs[0]!.arm.rotation.x-=1.48*contact
+  if(c?.signature.time&&c.signature.age<1.15)for(const limb of limbs)limb.arm.rotation.x=-2.7+2.2*Math.min(1,c.signature.age**3)
   const right=limbs[1]!
   grip(hammer,right.arm,right.elbow,.19-.53*wind+1.36*contact,side*.4*contact,-.18+side*(.51*wind-.73*contact))
+  const tr=m.traversal,titan=c?.signature.time&&c.signature.pulses>0&&c.signature.wait>.13,slam=titan||tr?.plunge||tr?.blast||c?.heavy&&c.swinging||c&&c.impactTime>.04
+  if(slam){
+   const down=tr?.plunge?Math.min(1,tr.diveTime*3):titan||c?.impactTime||tr?.blast?1:Math.min(1,(c?.swingTime??0)/(c?.spec.attackHit??1))**2
+   torso.rotation.set(.32*down,0,0)
+   right.arm.rotation.set(-2.8+2.05*down,0,.05);right.elbow.rotation.set(-.14,0,0)
+   grip(hammer,right.arm,right.elbow,-.4+2.55*down,0,0)
+   if(down===1&&m.grounded)hips.position.y-=tip.computeWorldMatrix(true).getTranslation().y-root.computeWorldMatrix(true).getTranslation().y
+  }
  }}
 }
 function castRecover(c?:Combat){return c?.swinging?Math.max(0,Math.sin(Math.PI*(c.swingProgress-.15))):0}

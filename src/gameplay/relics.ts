@@ -41,14 +41,13 @@ export class Treasure{
  offers:Relic[]=[]
  nearby=-1
  get available(){return ids.filter(id=>!this.owned.has(id)||this.borrowed.has(id)).length}
- // A roaming boss and a fourth wave can finish on the same tick.
- // Gameplay pauses while choosing, so at most one further pick can be due.
- private extraEndlessPick=false
+ // Two roaming bosses and a wave may award picks on the same tick.
+ extraEndlessPicks=0
  endlessReward(){
-  if(this.offers.length)this.extraEndlessPick=true
+  if(this.offers.length)this.extraEndlessPicks=Math.min(this.available,this.extraEndlessPicks+1)
   else this.draft()
  }
- reset(){this.extraEndlessPick=false;this.fromChest=false;this.borrowed.clear();this.owned.clear();this.opened.clear();this.offers=[];this.nearby=-1}
+ reset(){this.extraEndlessPicks=0;this.fromChest=false;this.borrowed.clear();this.owned.clear();this.opened.clear();this.offers=[];this.nearby=-1}
  open(random=Math.random){
   if(this.nearby<0||this.opened.has(this.nearby)||this.offers.length)return
   this.draft(random,true)
@@ -77,7 +76,7 @@ export class Treasure{
   const id=this.offers[i]
   if(!id)return
   this.borrowed.delete(id);this.owned.add(id);this.offers=[];this.fromChest=false
-  if(this.extraEndlessPick){this.extraEndlessPick=false;this.draft()}
+  if(this.extraEndlessPicks>0){this.extraEndlessPicks--;this.draft();if(!this.offers.length)this.extraEndlessPicks=0}
   return id
  }
 }

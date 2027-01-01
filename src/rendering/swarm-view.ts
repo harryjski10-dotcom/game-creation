@@ -68,7 +68,7 @@ export function createSwarmView(scene:Scene){
  function finish(){for(const parts of rigs?.values()??[])for(const p of parts)p.buffer.flush();for(const b of cues?.values()??[])b.flush();shadows?.flush()}
  function start(){for(const parts of rigs?.values()??[])for(const p of parts)p.buffer.reset();for(const b of cues?.values()??[])b.reset();shadows?.reset()}
  function clear(){start();finish();for(const v of fallback.values())v.rig.root.dispose();fallback.clear();for(const list of spare.values())for(const rig of list)rig.root.dispose();spare.clear();pooled=0;time=0;drawn=0}
- return {clear,get drawn(){return drawn},render(swarm:Swarm,alpha:number,dt:number,x:number,z:number){
+ return {clear,get drawn(){return drawn},render(swarm:Swarm,alpha:number,dt:number,x:number,z:number,allies:Swarm['actors']=[]){
    time+=Math.min(dt,.1);start();drawn=0;crowdDetail(scene,swarm.actors.length)
    const cam=scene.activeCamera
    if(instanced&&cam){
@@ -79,7 +79,7 @@ export function createSwarmView(scene:Scene){
       .sort((a,b)=>((x-a.motion.x)**2+(z-a.motion.z)**2)-((x-b.motion.x)**2+(z-b.motion.z)**2)).slice(0,CUE_LIMIT)
    const activeCue=new Set(threatening.map(a=>a.id))
    const live=new Set<number>()
-   for(const a of swarm.fallen.length?[...swarm.actors,...swarm.fallen]:swarm.actors){
+   for(const a of swarm.fallen.length||allies.length?[...swarm.actors,...swarm.fallen,...allies]:swarm.actors){
     const m=a.motion,distance=Math.hypot(x-m.x,z-m.z)
     if(distance>39)continue
     const px=a.previous.x+(m.x-a.previous.x)*alpha,pz=a.previous.z+(m.z-a.previous.z)*alpha

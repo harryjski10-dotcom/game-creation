@@ -463,7 +463,7 @@ export function gateways(scene:Scene){
   }
   const entry=build(court,fire),exit=build(out,ice);
   let clock=0
-  return (state:Gates,phase=1,collected:ReadonlySet<number>=empty,reduced=false,time=0)=>{
+  return (state:Gates,phase=1,collected:ReadonlySet<number>=empty,reduced=false,time=0,endless=false)=>{
     if(!reduced)clock=(clock+Math.min(.06,Math.max(0,scene.getEngine().getDeltaTime()/1000)))%3600
     if(state.inside){
       inside=true
@@ -496,7 +496,7 @@ export function gateways(scene:Scene){
       if(sun&&savedSun&&savedSunIntensity!==undefined){sun.diffuse.copyFrom(savedSun);sun.intensity=savedSunIntensity}
       if(ambient&&savedAmbient&&savedAmbientIntensity!==undefined){ambient.diffuse.copyFrom(savedAmbient);ambient.intensity=savedAmbientIntensity}
     }
-    court.setEnabled(!state.inside);arena.setEnabled(state.inside);
+    court.setEnabled(!state.inside&&!endless);arena.setEnabled(state.inside);
     entry(state.inside?0:state.progress,clock,reduced);exit(state.inside?state.progress:0,clock,reduced);
   };
 }

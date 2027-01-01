@@ -92,6 +92,7 @@ export function createExpansionRig(scene:Scene,id:'Embermage'|'Thornwalker'|'Rif
  if(mage){
   weapon.position.set(0,-.035,.006)
   for(const y of [-.085,-.06,-.035,-.01])tube('curled fingers',weapon,leather,[[-.04,y,.01],[-.024,y,.048],[.023,y,.048],[.042,y,.01]],[.015,.016,.016,.014],6)
+  joint('impact tip',weapon,0,1.05,0)
   joint('release point',weapon,0,.92,0)
   tube('carved staff shaft',weapon,wood,[[0,-.73,0],[0,-.3,.018],[0,.22,0],[.025,.65,0],[0,.79,0]],[.025,.032,.024,.035,.04],12)
   for(const s of [-1,1])tube('ornate staff crown',weapon,trim,[[0,.63,0],[s*.13,.76,0],[s*.14,.93,0],[s*.05,1.01,0]],[.027,.023,.018,.006],10)
@@ -103,6 +104,7 @@ export function createExpansionRig(scene:Scene,id:'Embermage'|'Thornwalker'|'Rif
    tube('silk cord',strand,trim,[[0,0,0],[0,1,0]],[.005,.005],5)
    strings.push(strand)
   }
+  joint('release point',weapon,0,0,-.24)
   arrow=joint('nocked shaft',weapon)
   tube('cedar arrow',arrow,wood,[[0,0,0],[0,0,.77]],[.012,.012],6)
   tube('broadhead',arrow,trim,[[0,0,.75],[0,0,.89]],[.042,.001],4)
@@ -155,13 +157,13 @@ export function createExpansionRig(scene:Scene,id:'Embermage'|'Thornwalker'|'Rif
   hips.position.y=slideHeight(hips.position.y,kneel)
   body.rotation.x-=.54*kneel;coat.rotation.x+=((mage?1.31:1.04)-coat.rotation.x)*kneel
   for(const {s,leg,knee,ankle,arm,elbow} of limbs){
-   const step=gaitStep(gait+(s===1?.5:0),sprint),pose=legPose(hips.position.y-.075-step.lift*stride,step.z*stride)
+   const step=gaitStep(gait+(s===1?.5:0),sprint),pose=legPose(hips.position.y-.075-step.lift*stride,step.z*m.forward*stride)
    leg.rotation.x=pose.hip*stride-air*(.45+s*.2)-tuck*(.4+s*.22);knee.rotation.x=.13+pose.knee*stride+.78*air+.73*tuck+.65*land;ankle.rotation.x=pose.ankle*stride
-   arm.rotation.set(-.2+1.28*step.z*stride-.55*air,-s*.08,s*.15)
+   arm.rotation.set(-.2+1.28*step.z*m.forward*stride-.55*air,-s*.08,s*.15)
    elbow.rotation.x=-.55-.25*stride
    if(mage){
     if(s===1){
-     arm.rotation.set(-.28+.13*charge-(.68+.06*beat)*throwing-.35*pulse+.12*step.z*stride,.06*side*charge,.26+.22*charge+.13*ward)
+     arm.rotation.set(-.28+.13*charge-(.68+.06*beat)*throwing-.35*pulse+.12*step.z*m.forward*stride,.06*side*charge,.26+.22*charge+.13*ward)
      elbow.rotation.x=-1.04-.36*charge+.55*throwing-.17*ward
      grip(weapon,arm,elbow,.08+.09*stride-.31*charge+(.83+.06*beat)*throwing+.18*finish+.42*pulse,side*.16*throwing,-.10+side*(.27*charge-.17*finish))
     }else{
@@ -175,7 +177,7 @@ export function createExpansionRig(scene:Scene,id:'Embermage'|'Thornwalker'|'Rif
     arm.rotationQuaternion=null;elbow.rotationQuaternion=null
     arm.rotation.x-=ward*.72+pulse*.9;arm.rotation.z+=s*ward*.65
    }
-   if(riding){leg.rotation.x-=.10;knee.rotation.x+=.38+tuck*.4;leg.rotation.z=s*.68;ankle.rotation.x=-.18;arm.rotation.z+=s*.18}else leg.rotation.z=0
+   if(riding){leg.rotation.x-=.10;knee.rotation.x+=.38+tuck*.4;leg.rotation.z=s*.68;ankle.rotation.x=-.18;arm.rotation.z+=s*.18}else leg.rotation.z=m.lateral*step.z*stride*1.28
    kneeSlide(leg,knee,ankle,s,kneel)
    arm.rotation.x+=(c?.hurtPose??0)*2.2-.23*kneel*(1-cast)
   }
@@ -217,5 +219,19 @@ export function createExpansionRig(scene:Scene,id:'Embermage'|'Thornwalker'|'Rif
     strand.rotation.x=Math.atan2(v.z,v.y)
    }
   }
+  const tr=m.traversal
+  if(board){
+   const spin=tr?.plunge?ease(tr.diveTime*3):c?.swinging&&beat===0&&c.has(3)?ease(c.swingProgress):0
+   hips.rotation.y+=spin*Math.PI*2;board.rotation.y=spin*Math.PI*2
+  }
+  if(mage&&(tr?.plunge||tr?.blast||tr&&tr.recharge>1.39)){
+   const u=tr.plunge?ease(tr.diveTime*3):1
+   const {arm,elbow}=limbs[1]!
+   body.rotation.x=.32*u;arm.rotation.set(-2.45+1.72*u,0,.16);elbow.rotation.x=-.21
+   grip(weapon,arm,elbow,-.41+2.56*u,0,0)
+   const tip=weapon.getChildTransformNodes().find(n=>n.name.endsWith('impact tip'))
+   if(tip&&m.grounded)hips.position.y-=tip.computeWorldMatrix(true).getTranslation().y-root.computeWorldMatrix(true).getTranslation().y
+  }
+  if(arrow&&tr?.plunge)body.rotation.x+=ease(tr.diveTime*3)*.7
  }}
 }

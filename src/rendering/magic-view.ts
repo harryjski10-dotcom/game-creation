@@ -194,6 +194,7 @@ export function magicView(scene:Scene,chests:{x:number,y:number,z:number}[]){
   for(const pool of pools.values())pool.count=0
   if(active){
    const time=reduced?0:t
+   let motes=60
    if(!offset)chests.forEach(({x,y,z},i)=>{
     if(Math.hypot(p.x-x,p.z-z)>28||magic.opened.has(i))return
     const mark=take('crest',x,y+1.55+.085*Math.sin(time*3),z)
@@ -209,15 +210,28 @@ export function magicView(scene:Scene,chests:{x:number,y:number,z:number}[]){
      if(length<.001)continue
      const m=take('fork',v.x,v.y,v.z)
      m.scaling.set(Math.min(1,length*.4),1,length)
-     m.rotation.set(-Math.atan2(y,Math.hypot(x,z)),Math.atan2(x,z),0)
+     m.rotation.set(-Math.atan2(y,Math.hypot(x,z)),Math.atan2(x,z),.29*Math.sin(time*57))
     }else if(v.shape==='blade'){
      const m=take('crescent',v.x,v.y,v.z)
-     m.rotation.set(0,time*3.3,-.3)
+     m.rotation.set(.2*Math.sin(time*6),time*9,-.3)
+     if(!reduced)for(let j=1;j<=6&&motes>0;j++,motes--){
+      const a=time*3.3-j*.12
+      const mote=take(v.colour==='#ff702b'?'flame':v.colour==='#78eaff'?'shard':'wisp',v.x+.53*Math.sin(a),v.y+.09,v.z+.53*Math.cos(a))
+      mote.scaling.setAll(.19-j*.023);mote.rotation.y=a
+     }
     }else if(v.shape==='spirit'){
      const m=take('sentinel',v.x,v.y+.09*Math.sin(time*3),v.z)
      m.rotation.y=.22*Math.sin(time*2)
     }else if(v.shape==='ring'){
      const m=take(ring(v),v.x,v.y,v.z)
+     if(!reduced){
+      const form=ring(v)
+      if(form==='vortex'||form==='embers'||form==='glacier'||form==='thicket')for(let i=0;i<12&&motes>0;i++,motes--){
+       const u=(time*1.65+i/12)%1,a=i*2.4+time*3+u*2,r=v.r*(form==='vortex'?1-u:.78+.14*Math.sin(i))
+       const particle=take(form==='embers'?'flame':form==='glacier'?'shard':'wisp',v.x+r*Math.sin(a),v.y+u*(form==='vortex'?1.2:.74),v.z+r*Math.cos(a))
+       particle.rotation.set(-1.4,a,time+i);particle.scaling.setAll(Math.sin(Math.PI*u)*.38)
+      }
+     }
      m.scaling.setAll(v.r);m.rotation.y=time*(v.colour==='#c47aff'?-1.6:.33)
     }else if(v.colour==='#ffca46'){
      take('sun',v.x,v.y,v.z).rotation.set(.47,time*1.6,.22)
@@ -228,6 +242,11 @@ export function magicView(scene:Scene,chests:{x:number,y:number,z:number}[]){
     const kind=shot.id==='universal.fireball'?'flame':shot.id==='universal.bolt'?'shard':'wisp'
     const dx=shot.enemy.motion.x-shot.x,dz=shot.enemy.motion.z-shot.z
     const m=take(kind,shot.x,shot.y,shot.z)
+    if(!reduced&&kind==='flame')for(let j=1;j<=6&&motes>0;j++,motes--){
+     const t=j/6,d=Math.max(.1,Math.hypot(dx,dz))
+     const ember=take('flame',shot.x-t*dx/d+.076*Math.sin(time*23+j),shot.y+t*t*.24,shot.z-t*dz/d)
+     ember.scaling.setAll(.76-.1*j);ember.rotation.set(-t,Math.atan2(dx,dz),time*7+j)
+    }
     m.rotation.set(-Math.atan2(shot.enemy.y+.75-shot.y,Math.hypot(dx,dz)),Math.atan2(dx,dz),time*4)
    }
   }

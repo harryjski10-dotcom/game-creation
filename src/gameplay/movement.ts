@@ -3,7 +3,7 @@ import { COURSE, COURSE_RADIUS, SPAWN } from './course.ts';
 import type { Box } from './course.ts';
 
 export type Position = { x: number; y: number; z: number };
-export type Intent = { x: number; z: number; sprint: boolean; jump: boolean; dash: boolean; reset?: boolean; ability?: boolean; attack?: boolean; block?: boolean; roll?: boolean; slide?: boolean; heldJump?: boolean; grapple?:boolean; dodgeAngle?:number };
+export type Intent = { x: number; z: number; sprint: boolean; jump: boolean; dash: boolean; reset?: boolean; ability?: boolean; aimYaw?:number; special?:boolean; attack?: boolean; attackPressed?:boolean; block?: boolean; roll?: boolean; slide?: boolean; heldJump?: boolean; grapple?:boolean; dodgeAngle?:number };
 export type MovementProfile = {
   speed: number; sprintSpeed: number; acceleration: number; braking: number;
   airControl: number; jumpSpeed: number; dashSpeed: number; dashDuration: number; dashCooldown: number;
@@ -31,7 +31,11 @@ export class Movement {
   position: Position = {...SPAWN};
   previous: Position = {...SPAWN};
   velocity: Position = {x:0,y:0,z:0};
+  sprinting=false;
   facing = 0;
+  forward=1; lateral=0; stopping=false
+  get skating(){return !!this.traversal?.kit.features.ice}
+  get speedRatio(){return Math.min(1,Math.hypot(this.velocity.x,this.velocity.z)/this.profile.speed)}
   grounded = true;
   didJump=false;
   dashRemaining = 0;
@@ -57,7 +61,7 @@ export class Movement {
   }
   reset() {
     this.rolling=false;this.traversal?.reset();this.position={...SPAWN}; this.previous={...SPAWN}; this.velocity={x:0,y:0,z:0};
-    this.facing=0; this.grounded=true; this.dashRemaining=0; this.cooldown=0;
+    this.sprinting=false;this.forward=1;this.lateral=0;this.facing=0; this.grounded=true; this.dashRemaining=0; this.cooldown=0;
     this.coyote=.10; this.jumpBuffer=0;
   }
   // Non-input launches still obey the same floor, ceiling and wall sweeps.
@@ -88,6 +92,7 @@ export class Movement {
       this.didJump=true;this.launch(this.profile.jumpSpeed*jumpFactor)
       if(moving)tr?.wind?.start('front',.71*jumpFactor)
     }
+    if(this.didJump&&input.attack&&tr&&!input.block&&!tr.recharge&&!tr.plunge)tr.dive(this)
     if(!this.dashRemaining)this.rolling=false;
     if (((input.dash&&f?.dash!==false)||(input.roll&&f?.roll)) && this.cooldown<=EPS && !this.dashRemaining && !tr?.plunge) {
       this.rolling=!!input.roll&&!!f?.roll;
@@ -107,18 +112,31 @@ export class Movement {
       if(!tr?.wind||this.rolling)this.facing=Math.atan2(this.dashDirection.x,this.dashDirection.z);
       this.dashRemaining=Math.max(0,this.dashRemaining-dt);
     } else {
-      const target = speedFactor*(input.sprint && f?.sprint!==false ? this.profile.sprintSpeed : this.profile.speed);
-      const rate=(tr?.steer(this,dt,moving)??1)*(moving?this.profile.acceleration:this.profile.braking)*(this.grounded?1:this.profile.airControl);
+      const yaw=input.aimYaw??0
+      const along=move.z*Math.cos(yaw)+move.x*Math.sin(yaw),across=move.x*Math.cos(yaw)-move.z*Math.sin(yaw)
+      const length=Math.hypot(along,across)||1
+      const directional=f?.board||f?.ice?1:.9+.1*along/length
+      this.stopping=!!input.slide||!moving
+      const target = speedFactor*directional*(input.sprint && f?.sprint!==false ? this.profile.sprintSpeed : this.profile.speed);
+      const rate=(input.sprint&&moving?1.35:1)*(tr?.steer(this,dt,moving)??1)*(moving?this.profile.acceleration:this.profile.braking)*(this.grounded?1:this.profile.airControl);
       // Limit the length of the acceleration vector, not each diagonal axis.
       const dx=move.x*target-this.velocity.x, dz=move.z*target-this.velocity.z;
       const delta=Math.hypot(dx,dz), ratio=delta>EPS?Math.min(1,rate*dt/delta):0;
       this.velocity.x+=dx*ratio;this.velocity.z+=dz*ratio;
       const flipping=tr?.wind?.kind
       if(moving&&flipping!=='back'&&flipping!=='left'&&flipping!=='right') {
-        const targetAngle=Math.atan2(move.x,move.z);
+        const targetAngle=yaw;
         const diff=Math.atan2(Math.sin(targetAngle-this.facing),Math.cos(targetAngle-this.facing));
         this.facing+=approach(0,diff,this.profile.turnRate*dt);
       }
+    }
+    if(input.aimYaw!==undefined&&!this.dashRemaining)this.facing=input.aimYaw
+    this.sprinting=!!(moving&&input.sprint&&f?.sprint!==false&&!this.dashRemaining&&!tr?.slide&&!tr?.plunge)
+    const speed=Math.hypot(this.velocity.x,this.velocity.z)
+    if(speed>.15){
+      const k=1-Math.exp(-22*dt)
+      this.forward+=((this.velocity.z*Math.cos(this.facing)+this.velocity.x*Math.sin(this.facing))/speed-this.forward)*k
+      this.lateral+=((this.velocity.x*Math.cos(this.facing)-this.velocity.z*Math.sin(this.facing))/speed-this.lateral)*k
     }
     if(tr?.running)this.facing=Math.atan2(this.velocity.x,this.velocity.z)
     this.moveAxis('x',this.velocity.x*dt);

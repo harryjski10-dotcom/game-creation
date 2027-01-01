@@ -19,8 +19,41 @@ export const details=Object.fromEntries(Object.entries(inscriptions).map(([id,[n
  id,[name,t,glyphs[k]!,patterns[k]+' · '+families[f]![1]+' · '+delays[k]+'s. '+(k===9?'Below 65% HP. ':'')+'Paired +35%.']
 ])) as unknown as Record<Key,readonly [string,0|1|2|3|4,string,string]>
 export type Benefits={hp:number,maxHP:number,cooldown:number,coins:number,moving:boolean,level:number}
+// A cast batch shares one spatial index and one visibility result per enemy.
+// Keep original swarm ordering for equal distances and recheck HP per cast.
+export class TargetBatch{
+ private cells=new Map<number,Actor[]>()
+ private visibility=new Map<Actor,boolean>()
+ private ranges=new Map<number,Actor[]>()
+ constructor(private s:Swarm,private p:Point){
+  for(const a of s.actors){
+   const k=this.key(a.motion.x,a.motion.z)
+   let group=this.cells.get(k)
+   if(!group)this.cells.set(k,group=[])
+   group.push(a)
+  }
+ }
+ private key(x:number,z:number){return 1024*Math.floor(x/8)+Math.floor(z/8)}
+ query(r:number){
+  const known=this.ranges.get(r)
+  if(known)return known
+  const p=this.p,found:Actor[]=[]
+  const d=Math.ceil((r+6)/8)
+  for(let x=-d;x<=d;x++)for(let z=-d;z<=d;z++){
+   const cell=this.cells.get(this.key(p.x+x*8,p.z+z*8))
+   if(!cell)continue
+   for(const a of cell){
+    if(a.hp<=0||Math.abs(a.y+.75-p.y)>=3||Math.hypot(a.motion.x-p.x,a.motion.z-p.z)>r+a.radius)continue
+    if(!this.visibility.has(a))this.visibility.set(a,this.s.lineClear(p,{x:a.motion.x,y:a.y+.75,z:a.motion.z}))
+    if(this.visibility.get(a))found.push(a)
+   }
+  }
+  found.sort((a,b)=>this.s.actors.indexOf(a)-this.s.actors.indexOf(b))
+  this.ranges.set(r,found);return found
+ }
+}
 export function cast(id:Key,time:number,p:Point,s:Swarm,hit:(a:Actor,n:number)=>void,
- b:Benefits,owned:ReadonlySet<string>,runes:ReadonlySet<string>,emit:(spark:Spark)=>void){
+ b:Benefits,owned:ReadonlySet<string>,runes:ReadonlySet<string>,emit:(spark:Spark)=>void,batch=new TargetBatch(s,p)){
  const [,tier,f,k,pair]=inscriptions[id]
  const colour='#'+families[f]![0],angle=time*(2.3+f*.065)
  const origin=k===3?{...p,x:p.x+2.4*Math.cos(angle),z:p.z+2.4*Math.sin(angle)}:p
@@ -28,8 +61,7 @@ export function cast(id:Key,time:number,p:Point,s:Swarm,hit:(a:Actor,n:number)=>
  const point=(a:Actor)=>({x:a.motion.x,y:a.y+.75,z:a.motion.z})
  if(k===4&&!b.moving||k===9&&b.hp>b.maxHP*.65)return .25
  const range=[11,10,4,1.65,3,16,9,2.6,7,6][k]!
- const targets=s.actors.filter(a=>a.hp>0&&Math.abs(a.y+.75-p.y)<3&&dist(a,origin)<=range+a.radius&&
-  (k!==8||dist(a)>3)&&s.lineClear(p,point(a))).sort((a,c)=>(dist(a)-dist(c))*(f===12||k===5?-1:1))
+ const targets=batch.query(k===3?range+2.4:range).filter(a=>a.hp>0&&dist(a,origin)<=range+a.radius&&(k!==8||dist(a)>3)).sort((a,c)=>(dist(a)-dist(c))*(f===12||k===5?-1:1))
  const first=targets[0]
  if(!first)return .2
  const centre=k===1?point(first):origin

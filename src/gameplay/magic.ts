@@ -10,23 +10,27 @@ type Field=Point&{id:Relic,r:number,life:number,tick:number,trailDamage?:number,
 const distance=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.z-b.z)
 const point=(a:Actor)=>({x:a.motion.x,y:a.y+.75,z:a.motion.z})
 const colours={fire:'#ff702b',ice:'#78eaff',sun:'#ffca46',spirit:'#78ffc4',arc:'#adbbff',well:'#c47aff'}
-import {cast,details,type Benefits} from './resonance'
+import {cast,TargetBatch,details,type Benefits} from './resonance'
 export class Magic extends Treasure{
  sparks:Spark[]=[]
  shots:Missile[]=[]
  fields:Field[]=[]
+ private clock=0
+ private due=new Map<Relic,number>()
  private timers=new Map<Relic,number>()
- remaining(id:Relic){return id==='universal.oath'?this.barrier:Math.max(0,this.timers.get(id)??0)}
+ remaining(id:Relic){if(this.due.has(id))return Math.max(0,this.due.get(id)!-this.clock);return id==='universal.oath'?this.barrier:Math.max(0,this.timers.get(id)??0)}
  private casts=0
  private last?:Point
  private lastTrailTime=0
  private lastRime?:Point
+ private toxins=new Map<Actor,number>()
+ private poisonClock=0
  private wardDelay=0
  private thermalDelay=0
  private chillNext=false
  readonly forged=new Set<RuneId>()
  barrier=0
- override reset(){super.reset();this.forged.clear();this.clearCasts()}
+ override reset(){this.toxins.clear();super.reset();this.forged.clear();this.clearCasts()}
  canForge(id:RuneId){
   return Object.prototype.hasOwnProperty.call(recipes,id)&&!this.forged.has(id)&&
    recipes[id].requires.every(source=>this.owned.has(source)&&!this.borrowed.has(source))
@@ -46,8 +50,8 @@ export class Magic extends Treasure{
  }
  clearTransient(){this.clearCasts()}
  private clearCasts(){
-  this.lastRime=undefined;this.wardDelay=this.thermalDelay=0;this.chillNext=false
-  this.sparks=[];this.shots=[];this.fields=[];this.timers.clear()
+  this.toxins.clear();this.poisonClock=0;this.lastRime=undefined;this.wardDelay=this.thermalDelay=0;this.chillNext=false
+  this.sparks=[];this.shots=[];this.fields=[];this.timers.clear();this.clock=0;this.due.clear()
   this.casts=this.barrier=this.lastTrailTime=0;this.last=undefined
  }
  absorb(){
@@ -58,9 +62,9 @@ export class Magic extends Treasure{
   if(this.sparks.length<64)this.sparks.push({...p,shape,colour,r,life,end})
  }
  step(dt:number,time:number,feet:Point,s:Swarm,hit:Strike,benefits:Benefits={hp:1,maxHP:1,coins:0,moving:false,cooldown:0,level:1}){
-  if(!this.owned.size)return
   this.barrier=Math.max(0,this.barrier-dt)
   for(let i=this.sparks.length-1;i>=0;i--)if((this.sparks[i]!.life-=dt)<=0)this.sparks.splice(i,1)
+  if(!this.owned.size)return
   const p={...feet,y:feet.y+.75}
   const near=(from:Point,r:number,skip?:Set<Actor>)=>{
    let best:Actor|undefined
@@ -82,17 +86,38 @@ export class Magic extends Treasure{
    this.mark({...feet,y:feet.y+.13},'ring',this.chillNext?colours.ice:colours.fire,3.75,.37)
    this.chillNext=!this.chillNext
   }
+  if((this.poisonClock-=dt)<=0){
+   this.poisonClock=.55
+   for(const [a,n] of this.toxins){
+    if(a.hp<=0||!s.actors.includes(a)){this.toxins.delete(a);continue}
+    hit(a,6);this.mark(point(a),'ring','#87dc78',.5,.19)
+    if(n<=1)this.toxins.delete(a);else this.toxins.set(a,n-1)
+   }
+  }
   const orbit=(angle:number,r:number)=>({...p,x:p.x+Math.sin(angle)*r,z:p.z+Math.cos(angle)*r})
   if(this.owned.has('universal.oath')&&!this.barrier)this.mark(p,'ring',colours.arc,.91,dt)
+  this.clock+=dt
+  let batch:TargetBatch|undefined,added=0
+  const limit=this.owned.size>100?24:48
+  const emit=(spark:Spark)=>{if(this.sparks.length<limit)this.sparks.push(spark)}
   for(const id of this.owned){
-   const wait=(this.timers.get(id)??0)-dt
    if(Object.hasOwn(details,id)){
-    this.timers.set(id,wait>0?wait:cast(id as keyof typeof details,time,p,s,hit,benefits,this.owned,this.forged,spark=>{if(this.sparks.length<48)this.sparks.push(spark)}))
+    const due=this.due.get(id)
+    if(due!==undefined&&due>this.clock)continue
+    if(due===undefined&&this.owned.size>50&&++added>12){
+     this.due.set(id,this.clock+Math.floor((added-1)/12)/60);continue
+    }
+    batch??=new TargetBatch(s,p)
+    const delay=cast(id as keyof typeof details,time,p,s,hit,benefits,this.owned,this.forged,emit,batch)
+    this.due.set(id,this.clock+delay)
     continue
    }
+   const wait=(this.timers.get(id)??0)-dt
    const blade=id==='universal.blade',orb=id==='universal.orb',spirit=id==='universal.guardian'
-   const origin=blade?orbit(3.3*time,1.95):orb?orbit(-2*time,3.15):spirit?{...p,x:p.x-1.2,y:p.y+.6}:p
-   if(blade||orb||spirit)this.mark(origin,blade?'blade':orb?'bolt':'spirit',blade?'#eeeeff':orb?colours.sun:colours.spirit,orb?.34:.24,dt)
+   const wind=blade&&this.forged.has('wind-edge'),cyclone=blade&&this.forged.has('cyclone-edge')
+   const angle=(wind?4.8:3.3)*time
+   const origin=blade?orbit(angle,(wind?2.65:1.95)+(cyclone?1.25*(1-Math.cos(time*2)):0)):orb?orbit(-2*time,3.15):spirit?{...p,x:p.x-1.2,y:p.y+.6}:p
+   if(blade||orb||spirit)this.mark(origin,blade?'blade':orb?'bolt':'spirit',blade?(this.forged.has('fire-edge')?colours.fire:this.forged.has('venom-edge')?'#87dc78':this.forged.has('storm-edge')?colours.arc:'#eeeeff'):orb?colours.sun:colours.spirit,orb?.34:.24,dt)
    const frosted=blade&&this.forged.has('glacial-orbit')
    const frostOrigin=frosted?orbit(3.3*time+Math.PI,2.35):undefined
    if(frostOrigin){
@@ -105,6 +130,16 @@ export class Magic extends Treasure{
      if(frosted)a.slow=Math.max(a.slow,1.35)
      if(orb&&this.forged.has('solar-ward')&&!this.wardDelay&&this.barrier>0){
       this.barrier=Math.max(0,this.barrier-1);this.wardDelay=3;this.mark(p,'ring',colours.sun,1.1,.35)
+     }
+     if(blade){
+      if(this.forged.has('fire-edge')){this.mark(origin,'ring',colours.fire,1.35,.2);area(origin,1.35,b=>hit(b,7))}
+      if(this.forged.has('storm-edge')){
+       const b=near(point(a),5,new Set([a]))
+       if(b){hit(b,16);this.mark(point(a),'ray',colours.arc,.06,.2,point(b))}
+      }
+      if(this.forged.has('venom-edge'))this.toxins.set(a,3)
+      if(cyclone){a.knockX+=(p.x-a.motion.x)*2;a.knockZ+=(p.z-a.motion.z)*2}
+      if(frosted&&a.freeze>0)hit(a,22)
      }
      hit(a,orb?26:19)
     })
@@ -220,7 +255,10 @@ export class Magic extends Treasure{
    }
    area(f,f.r,a=>{
     if(root)a.root=.35
-    else if(well){a.knockX+=(f.x-a.motion.x)*3;a.knockZ+=(f.z-a.motion.z)*3}
+    else if(well){
+     if(this.forged.has('blizzard')){a.slow=1.4;hit(a,5);this.mark(point(a),'ring',colours.ice,.75,.2)}
+     if(this.forged.has('tempest-core')){hit(a,6);this.mark(ground,'ray',colours.arc,.05,.2,point(a))}
+     a.knockX+=(f.x-a.motion.x)*3;a.knockZ+=(f.z-a.motion.z)*3}
     else hit(a,f.trailDamage??10)
    })
   }

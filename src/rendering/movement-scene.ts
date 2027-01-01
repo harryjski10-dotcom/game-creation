@@ -1,3 +1,6 @@
+import {ids as relicIDs} from '../gameplay/relics'
+import {type RuneId as ForgeKey} from '../gameplay/runes'
+import {dress} from './skins'
 import {frostIds} from '../gameplay/relics'
 import {createSealRig} from './seal-rig'
 import {characterKit,playable,type CharacterId} from '../gameplay/characters'
@@ -18,6 +21,7 @@ import {kitFor,course,bank,stations,type Preset} from '../gameplay/movement-lab'
 import { Gates, arenaRadius, arenaX, north, exitZ } from '../gameplay/gates';
 import { gateways } from './gates';
 import {Boss,crystalSites,campaignBossHP} from '../gameplay/boss'
+import {summonView} from './summons'
 import {bossView} from './boss-view'
 import {BossCinematic} from '../gameplay/boss-cinematic'
 import type { Engine } from '@babylonjs/core/Engines/engine';
@@ -144,6 +148,7 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
   const chests=sites.filter(s=>s.type==='chest').map(s=>({...s,y:world.floor(s.x,s.z)}))
   const drawMagic=magicView(scene,chests)
   const drawDrops=pickupView(scene);
+  const drawSummons=summonView(scene)
   const combat=new Combat(),effects=combatView(scene);
   let boss:Boss|undefined
   const drawBoss=!lab?bossView(scene,shadow):undefined
@@ -157,7 +162,8 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
     miniSpawnWait=0
     cinematic.start(kind,{...boss.p,x:boss.p.x+(kind==='beast'?arenaX:0)},reducedFX)
   }
-  function clearBoss(){cinematic.stop();boss=undefined;crystals.clear();miniWon=false;bossTargets.clear()}
+  let companion:Boss|undefined,drawCompanion:typeof drawBoss
+  function clearBoss(){companion=undefined;cinematic.stop();boss=undefined;crystals.clear();miniWon=false;bossTargets.clear()}
 
   const stationKinds=['shrine','forge','fountain','merchant'] as const
   const stationNames={forge:['Ember Anvil','Moonfire Forge'],fountain:['Silver Spring','Mosswater Well','Cairn Spring'],merchant:['Wayfarer’s Stall','Bridge Market'],shrine:shrineNames}
@@ -221,6 +227,27 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
   }
   let movement=valley;
   const offset=()=>gates.inside?arenaX:0;
+  // Sample the live hand/weapon on the simulation release tick, including arena offset.
+  function poseAtContact(){
+    const p=movement.position
+    player.position.set(p.x+offset(),p.y,p.z)
+    if(combat.swinging)player.rotation.y=combatYaw=combat.swingYaw
+    rig.update(movement,0,false,combat)
+  }
+  combat.socket=beat=>{
+    const list=sockets.get(combat.character)
+    if(!list?.length)return
+    poseAtContact()
+    const q=list[combat.character==='Rift Rider'?(beat%2):beat%list.length]!.computeWorldMatrix(true).getTranslation()
+    return {x:q.x-offset(),y:q.y,z:q.z}
+  }
+  combat.contact=()=>{
+    poseAtContact()
+    const tip=rig.root.getChildTransformNodes().find(n=>n.name.endsWith('impact tip'))
+    if(!tip)return movement.position
+    const q=tip.computeWorldMatrix(true).getTranslation(),x=q.x-offset(),z=q.z
+    return {x,y:gates.inside?0:world.floor(x,z),z}
+  }
   function relocate(m:Movement,z:number){
     clearSwarm();combat.magic.clearTransient();movement=m;m.reset();m.position.z=z;m.previous={...m.position};
     collisionX=Infinity;snap();
@@ -282,25 +309,25 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
   let spawnWait=0
   let sandboxSave:string|null=null
   const saves=journal(()=>sandbox?{getItem:()=>sandboxSave,setItem:(_key:string,value:string)=>{sandboxSave=value}}:localStorage)
-  // Campaign counters are checkpointed live. Endless only banks them on defeat.
-  function counters(){
-    const {jumps,travelMetres,enemyDefeats,shrines,forgedRecipes}=saves.profile
-    return {jumps,travelMetres,enemyDefeats,shrines,forgedRecipes:[...forgedRecipes]}
-  }
-  let progress:ReturnType<typeof counters>=saves.profile
   let stamp='',nextSave=0
   let lastResult:RunResult|undefined
   function checkpoint(force=false){
     if(!round)return
-    if(round.endless&&!combat.defeated)return
     if(!sandbox)for(const id of frostIds)if(combat.magic.owned.has(id)&&!combat.magic.borrowed.has(id)&&!saves.profile.frostAbilities.includes(id))saves.profile.frostAbilities.push(id)
     if(round.endless){
-      Object.assign(saves.profile,progress)
-      progress=saves.profile
-      lastResult=runResult(combat,exploration,round,'defeat')
-      saves.profile.completedChests+=lastResult.chests
-      saves.write(combat.run.mastery,saves.profile.active,false,lastResult,combat.character)
-      round=undefined
+      if(!sandbox&&!combat.defeated&&(force||performance.now()>=nextSave||stamp!==String(round.wave))){
+        stamp=String(round.wave);nextSave=performance.now()+5000
+        const roamers=[boss,companion].flatMap(b=>b&&b.hp>0?[{kind:b.kind,x:b.p.x,z:b.p.z,hp:b.hp,maxHp:b.maxHp,phase:b.phase}]:[])
+        saves.profile.survival=structuredClone({...snapshot(combat,exploration,round,movement.position,crystals),encounterIn:round.encounterIn,roamers})
+        saves.write(combat.run.mastery,saves.profile.active,false,undefined,combat.character)
+      }
+      if(combat.defeated){
+        saves.profile.survival=null
+        lastResult=runResult(combat,exploration,round,'defeat')
+        saves.profile.completedChests+=lastResult.chests
+        saves.write(combat.run.mastery,saves.profile.active,false,lastResult,combat.character)
+        round=undefined
+      }
       return
     }
     const done=gates.stage==='complete'
@@ -321,20 +348,23 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
   }
   function encounter(dt:number,pos:{x:number,y:number,z:number}){
     if(!round?.endless||!swarm)return
+    if(companion&&Math.hypot(companion.p.x-pos.x,companion.p.z-pos.z)>65)companion=undefined
+    if(!boss&&companion){boss=companion;companion=undefined}
     if(boss&&!boss.finished){
       if(Math.hypot(boss.p.x-pos.x,boss.p.z-pos.z)>55){
-        boss=undefined;round.postponeEncounter()
+        boss=companion;companion=undefined;round.postponeEncounter()
       }
-      return
+      if(companion||round.wave<16)return
     }
     if((round.encounterIn-=dt)>0)return
-    const kind=Math.random()<.5?'sentinel':'beast',radius=kind==='sentinel'?2.3:3.8
+    const kind=boss?.kind==="sentinel"?"beast":boss?.kind==="beast"?"sentinel":Math.random()<.5?'sentinel':'beast',radius=kind==='sentinel'?2.3:3.8
     for(let i=0;i<48;i++){
       const angle=Math.random()*Math.PI*2,d=13+Math.random()*9
       const x=pos.x+d*Math.sin(angle),z=pos.z+d*Math.cos(angle),y=world.floor(x,z)
       if(!swarm.free(x,z,radius)||Math.abs(y-pos.y)>4||
         !swarm.lineClear({...pos,y:pos.y+1.4},{x,y:y+1.4,z})||
         swarm.actors.some(a=>Math.hypot(x-a.motion.x,z-a.motion.z)<radius+a.radius))continue
+      if(boss){companion=boss;drawCompanion??=bossView(scene,shadow)}
       boss=new Boss(kind,{x,y,z},campaignBossHP[kind]*(.48+round.wave*.025))
       boss.roamingClear=(x,z,y)=>!!swarm?.free(x,z,radius*.6,y)
       boss.chargeReachable=(a,b)=>!!swarm?.chargeReachable(a,b)
@@ -351,13 +381,13 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
     startBoss('sentinel',campaignBossHP.sentinel)
   }
   function campaign(resume:boolean,style:Combat['style']='balanced',showIntro=false,character:CharacterId=combat.character,endless=false,excluded=4){
-    const saved=resume?saves.profile.active:null
+    const survival=resume&&endless?saves.profile.survival:null
+    const saved=resume?(endless?survival:saves.profile.active):null
     if(resume&&!saved)return
     const id=saved?.character??(saved?'Ironclad':character)
     if(!playable(id)||!sandbox&&!saves.unlocked(id))return
-    effects.cancelReveal();selectCharacter(id);resetRun();combat.run.mastery=saves.masteryFor(id);lastResult=undefined;gates.reset();relocate(valley,SPAWN.z)
-    round=new Round();round.endless=endless&&!resume
-    progress=round.endless?counters():saves.profile
+    demo=undefined;effects.cancelReveal();selectCharacter(id);resetRun();combat.run.mastery=saves.masteryFor(id);lastResult=undefined;gates.reset();relocate(valley,SPAWN.z)
+    round=new Round();round.endless=endless
     combat.run.interval=campaignBlessingInterval
     combat.attunement.excluded=excluded
     combat.style=style
@@ -376,27 +406,43 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
         if(round.phase==='gate')gates.unlock(true)
       }
     }
+    if(survival){
+      round.encounterIn=survival.encounterIn
+      const restored=survival.roamers.map(b=>{
+        const enemy=new Boss(b.kind,{x:b.x,y:world.floor(b.x,b.z),z:b.z},b.maxHp)
+        enemy.restorePhase(b.phase,b.hp)
+        enemy.roamingClear=(x,z,y)=>!!swarm?.free(x,z,(b.kind==='sentinel'?2.3:3.8)*.6,y)
+        enemy.chargeReachable=(a,b)=>!!swarm?.chargeReachable(a,b)
+        return enemy
+      })
+      ;[boss,companion]=restored
+      if(companion)drawCompanion??=bossView(scene,shadow)
+    }
     if(saved?.boss&&boss){
       const priorMax=saved.boss.maxHp??(boss.kind==='sentinel'?500:1000)
       boss.restorePhase(saved.boss.phase,saved.boss.hp*boss.maxHp/priorMax)
     }
-    if(showIntro&&!saved&&!sandbox&&!reducedFX)cinematic.start('intro',{...SPAWN},false)
+    if(showIntro&&!round.endless&&!saved&&!sandbox&&!reducedFX)cinematic.start('intro',{...SPAWN},false)
     else if(round.phase==='first'||round.phase==='second')populate()
     checkpoint(true)
   }
   function suspend(){
     checkpoint(true);round=undefined;lastResult=undefined
-    progress=saves.profile
     resetRun();combat.run.mastery=saves.masteryFor(combat.character);gates.reset();relocate(valley,SPAWN.z)
   }
 
+  let demo:Combat|undefined
   if(lab)goTo(station);else snap();
   return {
     campaign,suspend,checkpoint,saves,
+    demoCombo(omit:number){
+      demo=new Combat();demo.selectCharacter(combat.character);demo.run.mastery=combat.run.mastery
+      demo.attunement.excluded=omit;demo.swingTime=0;demo.combo=1
+    },
     selectCharacter(id:CharacterId){
       if(round&&!sandbox||!sandbox&&!saves.unlocked(id))return false
       if(sandbox){clearSwarm();round=undefined}
-      const ok=selectCharacter(id)
+      demo=undefined;const ok=selectCharacter(id)
       if(ok){resetRun();combat.run.mastery=sandbox?0:saves.masteryFor(id);effects.reveal()}
       return ok
     },
@@ -460,6 +506,21 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
       else {round.phase='exit';round.ticks=36000;gates.stage='complete'}
       checkpoint(true);return true
     },
+    devLoad(n:number){
+      if(!sandbox||![5,25,50,100,180,relicIDs.length].includes(n))return
+      campaign(false,'balanced',false,combat.character,true)
+      combat.invincible=true;combat.run.mastery=110000;combat.run.level=25;combat.hp=combat.maxHP
+      const count=n===5?10:n===25?20:22
+      round!.ticks=900*(count===10?7:count===20?19:40)
+      clearSwarm();populate()
+      swarm!.seedNear(movement.position,count-swarm!.actors.length,5,13)
+      for(const a of swarm!.actors)a.hp=a.maxHp=1000000
+      for(const id of relicIDs.slice(0,n))combat.magic.owned.add(id)
+      for(const id of Object.keys(recipes))combat.magic.forge(id as ForgeKey)
+      if(n===relicIDs.length){
+        for(let i=0;i<2;i++){round!.encounterIn=0;encounter(0,movement.position)}
+      }
+    },
     devWave(wave:number){
       if(!sandbox||!Number.isInteger(wave)||wave<1||wave>40)return false
       campaign(false);round!.phase=wave<=20?'first':'second';round!.ticks=(wave-1)*900;clearSwarm();populate();checkpoint(true);return true
@@ -484,12 +545,13 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
       const p=movement.sample(alpha),markers=[{name:combat.character as string,x:p.x+offset(),y:p.y+2.48,z:p.z,hp:combat.hp,max:combat.maxHP,player:true,boss:false}]
       const heights={Hollowling:1.75,Duskfang:1.78,Barkbound:2.7,Thornstalker:2.15,Blightwisp:1.95,Ruinboar:1.6,Sporekeeper:2.55}
       if(boss&&!boss.finished)markers.push({name:boss.kind==='sentinel'?'Rootbound Sentinel':'Forest Beast',x:boss.p.x+offset(),y:boss.p.y+(boss.kind==='beast'?6.5:4.5),z:boss.p.z,hp:boss.hp,max:boss.maxHp,player:false,boss:true})
+      if(companion&&!companion.finished)markers.push({name:companion.kind==="sentinel"?"Rootbound Sentinel":"Forest Beast",x:companion.p.x,y:companion.p.y+5,z:companion.p.z,hp:companion.hp,max:companion.maxHp,player:false,boss:true})
       const nearby=(swarm?.actors??[]).filter(a=>a.hp>0&&Math.hypot(a.motion.x-p.x,a.motion.z-p.z)<27).sort((a,b)=>Math.hypot(a.motion.x-p.x,a.motion.z-p.z)-Math.hypot(b.motion.x-p.x,b.motion.z-p.z)).slice(0,36)
       for(const a of nearby)markers.push({name:a.motion.kind,x:a.previous.x+(a.motion.x-a.previous.x)*alpha+offset(),y:a.y+heights[a.motion.kind],z:a.previous.z+(a.motion.z-a.previous.z)*alpha,hp:a.hp,max:a.maxHp,player:false,boss:false})
       return markers
     },
     goTo,selectPreset(name:Preset){if(lab)valley.setKit(kitFor(name))},
-    scene,gates,combat,exploration,cinematic,skipCinematic(){cinematic.stop()},get boss(){return boss},get crystals(){return crystals},get miniWon(){return miniWon},get movement(){return movement;},toggleSwarm,
+    scene,gates,combat,exploration,cinematic,skipCinematic(){cinematic.stop()},get roamingPartner(){return companion},get boss(){return boss},get crystals(){return crystals},get miniWon(){return miniWon},get movement(){return movement;},toggleSwarm,
     startMini(hp=500){
       if(!bossTrial)return
       gates.reset();clearBoss();relocate(valley,-72);valley.position={x:48,y:world.floor(48,-72),z:-72};valley.previous={...valley.position};collisionX=Infinity;snap()
@@ -523,8 +585,8 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
     useStation(stationId:string,action:string){
       scanExploration();const ok=exploration.act(combat,stationId,action)
       if(ok&&round&&!sandbox){
-        if(stationId.startsWith('shrine:'))progress.shrines++
-        if(stationId.startsWith('forge:')&&!progress.forgedRecipes.includes(action))progress.forgedRecipes.push(action)
+        if(stationId.startsWith('shrine:'))saves.profile.shrines++
+        if(stationId.startsWith('forge:')&&!saves.profile.forgedRecipes.includes(action))saves.profile.forgedRecipes.push(action)
       }
       return ok
     },
@@ -602,7 +664,7 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
     toggleView(){this.setCameraMode(cameraModes[(cameraModes.indexOf(cameraMode)+1)%cameraModes.length]!)},
     orbitCamera(dx:number,dy:number){if(cinematic.active)return;orbitHeading=(orbitManual?orbitHeading:cameraMode==='Close'?yaw:0)+dx*.005;orbitManual=true;if(cameraMode==='Close')orbitPitch=cameraPitch(orbitPitch+dy*.004);instant=true},
     zoomCamera(delta:number){zoomFactor=cameraZoom(zoomFactor*Math.exp(delta*.001));instant=true},
-    cameraInput(input:Intent):Intent{return orbitManual?{...input,...cameraRelative(input.x,input.z,orbitHeading),dodgeAngle:Math.atan2(input.x,input.z)}:input},
+    cameraInput(input:Intent):Intent{return orbitManual?{...input,aimYaw:orbitHeading,...cameraRelative(input.x,input.z,orbitHeading),dodgeAngle:Math.atan2(input.x,input.z)}:{...input,aimYaw:0}},
     get cameraZoom(){return zoomFactor},
     resetCameraOrbit(){orbitManual=false;orbitPitch=.23;zoomFactor=1;instant=true},
 
@@ -633,7 +695,8 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
       if(gates.stage==='complete')return;
       const magic=combat.magic
       const intent=boss&&boss.stun>0?{...input,x:0,z:0,jump:false,dash:false,roll:false,slide:false,sprint:false,grapple:false,ability:combat.character==='Windstrider'?false:input.ability}:input
-      movement.update(dt,intent,(combat.character==='Ironclad'?1:combat.blocking?combat.spec.guardMove:combat.swinging?combat.spec.attackMove:1)*(1+.08*combat.run.ranks.speed+(magic.owned.has('universal.swift')?.15:0))*(gates.inside?1:wadingSpeed(submergedDepth(world.floor,movement.position.x,movement.position.y,movement.position.z))),magic.owned.has('universal.feather')?1.2:1);
+      if(intent.dash&&['Ironclad','Runesmith','Thornwalker','Bloodforged'].includes(combat.character))intent.roll=true
+      movement.update(dt,intent,(combat.smith?Math.min(1.1,.58+.42*combat.weapon.speed):1)*(combat.run.masteryLevel>=7?1.045:1)*(combat.character==='Ironclad'?1:combat.blocking?combat.spec.guardMove:combat.swinging?combat.spec.attackMove:1)*(1+.08*combat.run.ranks.speed+(magic.owned.has('universal.swift')?.15:0))*(gates.inside?1:wadingSpeed(submergedDepth(world.floor,movement.position.x,movement.position.y,movement.position.z))),magic.owned.has('universal.feather')?1.2:1);
       const pos=movement.position;
       if(gates.inside){
         const distance=Math.hypot(pos.x,pos.z);
@@ -641,12 +704,12 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
       }
         const inside=gates.inside,line=inside?exitZ:north;
       const active=gates.stage==='open'||gates.stage==='exit';
-      if(Math.abs(pos.x)<3.99 && Math.abs(pos.z-line)<1.25 && (!active||Math.abs(pos.x)>2.05)){
+      if(!round?.endless&&Math.abs(pos.x)<3.99 && Math.abs(pos.z-line)<1.25 && (!active||Math.abs(pos.x)>2.05)){
         if(Math.abs(movement.previous.x)>=3.99)pos.x=Math.sign(movement.previous.x)*4;
         else if(active&&Math.abs(movement.previous.x)<=2.05)pos.x=Math.sign(pos.x)*2.05;
         else pos.z=line+(movement.previous.z<=line?-1.25:1.25);
       }
-      if(round&&!sandbox&&!input.reset){const d=Math.hypot(pos.x-movement.previous.x,pos.z-movement.previous.z);if(d<=1)progress.travelMetres+=d;if(movement.didJump)progress.jumps++}
+      if(round&&!sandbox&&!input.reset){const d=Math.hypot(pos.x-movement.previous.x,pos.z-movement.previous.z);if(d<=1)saves.profile.travelMetres+=d;if(movement.didJump)saves.profile.jumps++}
       gates.step(dt,pos.x,movement.previous.z,pos.z);
       if((gates.stage as string)==='complete'){
         cinematic.start('completion',{x:arenaX,y:0,z:exitZ},reducedFX);rig.update(movement,dt,false,combat);return
@@ -669,13 +732,24 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
         const b=boss,ground=gates.inside?()=>0:world.floor
         if(!round?.endless&&b.kind==='sentinel'&&swarm){miniSpawnWait-=dt;if(miniSpawnWait<=0&&swarm.actors.length<2){swarm.seedNear(pos,1,8,12);miniSpawnWait=10}}
         swarm?.step(dt,movement.position,false,true,combat.elapsed,false)
-        b.step(dt,movement.position,ground,(n,src,root)=>{if(combat.bossStrike(movement,n,src)&&root)b.stun=root})
+        b.step(dt,movement.position,ground,(n,src,root)=>{if(combat.bossStrike(movement,n,src,b.data?.shape==='front')&&root)b.stun=root})
         const targetSet=swarm??bossTargets
         if(b.hp>0)targetSet.actors.push(b.actor)
+        const extra=companion
+        if(extra){
+          extra.step(dt,movement.position,ground,(n,src)=>{combat.bossStrike(movement,n,src,extra.data?.shape==='front')})
+          if(extra.hp>0)targetSet.actors.push(extra.actor)
+        }
         combat.step(dt,movement,intent,targetSet)
+        if(extra){
+          const slot=targetSet.actors.indexOf(extra.actor)
+          if(slot>=0)targetSet.actors.splice(slot,1)
+          if(extra.finished){combat.run.bossReward(250);companion=undefined;combat.run.earnCoins(45);combat.run.ranks.power++;combat.magic.endlessReward()}
+        }
         filmTransformation()
         const i=targetSet.actors.indexOf(b.actor);if(i>=0)targetSet.actors.splice(i,1)
         if(b.finished){
+          if(round)combat.run.bossReward(b.kind==='beast'?600:300)
           if(round?.endless){
             combat.magic.endlessReward();combat.run.earnCoins(b.kind==='beast'?50:25)
             combat.hp=Math.min(combat.maxHP,combat.hp+40)
@@ -692,9 +766,9 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
         if(gates.inside&&combat.hp<combat.maxHP)crystalSites.forEach((c,i)=>{if(!crystals.has(i)&&Math.hypot(c.x-movement.position.x,c.z-movement.position.z)<1.5&&movement.position.y<1.8){crystals.add(i);combat.hp=Math.min(combat.maxHP,combat.hp+25)}})
       }else{
         if(!labHold)swarm?.step(dt,pos,!round,true,combat.elapsed,stress);
-        combat.step(dt,movement,intent,swarm??(round?(gates.inside?bossTargets:peaceTargets):undefined));
+        combat.step(dt,movement,intent,swarm??(round||sandbox?(gates.inside?bossTargets:peaceTargets):undefined));
       }
-      if(round&&!sandbox)progress.enemyDefeats+=Math.max(0,combat.kills-killsBefore)
+      if(round&&!sandbox)saves.profile.enemyDefeats+=Math.max(0,combat.kills-killsBefore)
       scanInteractions()
       if((swarm||round)&&!combat.defeated){
         const targets=swarm??(gates.inside?bossTargets:peaceTargets)
@@ -704,7 +778,7 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
         const before=round.phase,completed=round.completed
         round.step(fighting?combat.kills-killsBefore:0)
         if(round.completed>completed){
-          if(round.endless&&Math.floor(round.completed/4)>Math.floor(completed/4))combat.magic.endlessReward()
+          if(round.endless)for(let i=Math.floor(completed/4);i<Math.floor(round.completed/4);i++)combat.magic.endlessReward()
           combat.hp=Math.min(combat.maxHP,combat.hp+(round.endless?4*(round.completed-completed):10))
           if(!round.endless)combat.projectiles.length=combat.hazards.length=0
         }
@@ -718,22 +792,26 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
       if(input.reset) snap();
     },
     render(alpha:number,dt:number,fixtureCrowd=0,previewTurn?:number){
+      dress(rig.root,combat,previewTurn!==undefined)
       const p=movement.sample(alpha);
-      p.x+=offset();drawBoss?.(boss,offset(),movement.position,reducedFX);
+      drawCompanion?.(companion,offset(),movement.position,reducedFX);p.x+=offset();drawBoss?.(boss,offset(),movement.position,reducedFX);
       player.position.set(p.x,p.y,p.z);
       const blend=1-Math.exp(-13*Math.min(.1,Math.max(0,dt)));
       const delta=Math.atan2(Math.sin(movement.facing-yaw),Math.cos(movement.facing-yaw));
       yaw+=delta*(combat.swinging||combat.blocking?1-Math.exp(-22*Math.max(0,dt)):blend);
       const attackYaw=combat.swinging?combat.swingYaw:yaw;
       combatYaw+=Math.atan2(Math.sin(attackYaw-combatYaw),Math.cos(attackYaw-combatYaw))*blend;
-      player.rotation.y=combatYaw;
+      player.rotation.y=combatYaw
+      const empowered=combat.signature.alternate&&combat.signature.time>0
+      const growth=empowered?(combat.character==='Runegolem'?1.38:combat.character==='Scrapling'?1.62:combat.character==='Embermage'?1.12:1):1
+      player.scaling.setAll(player.scaling.x+(growth-player.scaling.x)*blend)
       // Frame both participants without losing player readability at long range.
-      configureSilhouettes(scene,visualMode,previewTurn===undefined?cameraMode:'Close')
+      configureSilhouettes(scene,visualMode,previewTurn!==undefined?'Portrait':cameraMode)
       const b=boss&&!boss.finished?boss:undefined,closeView=cameraMode==='Close',wideView=cameraMode==='Tactical';
       const dx=b?b.p.x+offset()-p.x:0,dz=b?b.p.z-p.z:0,span=Math.hypot(dx,dz),share=b&&!closeView?Math.min(.29,9/Math.max(1,span)):0;
       follow.x+=(p.x+dx*share-follow.x)*blend;follow.y+=(p.y+(b&&!closeView?(b.kind==='beast'?2.6:1.8):.8)-follow.y)*blend;follow.z+=(p.z+dz*share-follow.z)*blend;
       const gateDistance=Math.hypot(p.x-offset(),p.z-(gates.inside?exitZ:north));
-      const zoom=1+.29*Math.min(1,Math.max(0,(18-gateDistance)/10));
+      const zoom=round?.endless?1:1+.29*Math.min(1,Math.max(0,(18-gateDistance)/10));
       const bossScale=b?(wideView?1.12:closeView?1.23:b.kind==='beast'?2.05+Math.min(.3,span*.009):1.55):1;
       placeCamera(bossScale*zoom*(lab?1+Math.min(.12,Math.hypot(movement.velocity.x,movement.velocity.z)*.007):1),dt);
       camera.maxZ=wideView?175:gates.inside?160:closeView?140:110;
@@ -748,16 +826,17 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
        hearth.intensity=.70+(reducedFX?0:.08*Math.sin(combat.elapsed*7.3)+.04*Math.cos(combat.elapsed*12.3))
       }
       const strength=shot?.blend??0,profile=graphicsProfiles[visualMode];
-      cinemaRim.setEnabled(strength>0);cinemaRim.intensity=strength*(gates.inside?.83:.58);
+      cinemaRim.setEnabled(previewTurn!==undefined||strength>0);cinemaRim.intensity=previewTurn!==undefined?.76:strength*(gates.inside?.83:.58);
       cinemaRim.diffuse=gates.inside?new Color3(.48,.82,.73):new Color3(.78,.88,1);
       const desiredShadow=strength>.01?Math.max(profile.shadowSize,1024):profile.shadowSize;
       if(shadow.getShadowMap()?.getSize().width!==desiredShadow)shadow.getShadowMap()?.resize(desiredShadow)
 
       const baseFov=closeView?1.12:.88;camera.fov=shot?.blend ? baseFov+(shot.fov-baseFov)*shot.blend : baseFov
+      if(!reducedFX&&combat.impactTime>0&&!shot)camera.position.y+=.065*Math.sin(combat.impactTime*80)*combat.impactTime/.16
       if(shot){camera.maxZ=Math.max(camera.maxZ,150);const shotPosition=new Vector3(shot.position.x,shot.position.y,shot.position.z);
         if(!gates.inside)shotPosition.y=Math.max(shotPosition.y,world.floor(shotPosition.x,shotPosition.z)+.62)
         camera.position.copyFrom(Vector3.Lerp(camera.position,shotPosition,shot.blend));camera.setTarget(Vector3.Lerp(camera.getTarget(),new Vector3(shot.target.x,shot.target.y,shot.target.z),shot.blend))}
-      drawGates(gates,boss?.phase??1,crystals,reducedFX,boss?.time??0)
+      drawGates(gates,boss?.phase??1,crystals,reducedFX,boss?.time??0,!!round?.endless)
       sun.intensity=profile.sun*(1+strength*.16);ambient.intensity=profile.ambient*(gates.inside?1.09:1)*(1-strength*.12)
       if(!gates.inside){sun.diffuse.set(1,.92,.80);ambient.diffuse.set(.83,.91,1)}
       if(wideView){scene.fogStart=66;scene.fogEnd=112}
@@ -803,13 +882,22 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
       const gpu=gpuAtmosphere.render(focus.x,focus.y,focus.z,visualMode,count,reducedFX,gates.inside,(intro?focus:shotOrigin)??nearTorch,!intro&&depth>.05&&speed>.65,!!shot)
       scattering.render(gates.inside,shot?.blend??0,boss?.phase??1)
       living.render(p,depth,speed,dt,reducedFX,gates.inside,gpu);
-      if(swarm)swarmView?.render(swarm,alpha,dt,p.x,p.z);
+      if(swarm)swarmView?.render(swarm,alpha,dt,p.x,p.z,combat.signature.converts);
       atmosphere.render(focus.x,focus.z,dt,count,gates.inside,gpu,intro?focus:shotOrigin);
+      drawSummons(combat.signature,offset())
       drawMagic(combat.magic,combat.elapsed,!lab&&(!gates.inside||bossTrial||!!round),p,reducedFX,offset())
       drawDrops(combat.run,!!swarm||!!round,reducedFX?0:combat.elapsed);
       effects.render(combat,gates.inside?()=>0:world.floor,offset(),movement.position,dt,sockets.get(combat.character));
       if(previewTurn!==undefined){
-        rig.update(movement,reducedFX?0:dt)
+        ambient.intensity=1.38;sun.intensity=1.46
+        if(demo){
+          demo.swingTime+=dt*demo.attackRate
+          if(demo.swingTime>=demo.spec.attackEnd){
+           if(demo.combo===0)demo=undefined
+           else{demo.combo=(demo.combo+1)%demo.comboCount;demo.swingDirection*=-1;demo.swingTime=0}
+          }
+        }
+        rig.update(movement,reducedFX?0:dt,false,demo)
         player.rotation.y=Math.PI+.52+previewTurn+(reducedFX?0:.13*Math.sin(performance.now()/1800))
         const aspect=engine.getRenderWidth()/engine.getRenderHeight()
         const portrait=aspect<1.1,shift=portrait?0:Math.min(2.25,1.08*aspect)

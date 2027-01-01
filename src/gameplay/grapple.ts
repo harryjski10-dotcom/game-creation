@@ -5,6 +5,7 @@ import type {Box} from './course.ts'
 // the standard capsule sweeps still resolve terrain, roofs and world bounds.
 export class Grapple {
  target?:Position
+ enemyTip?:Position
  tip?:Position
  attached=false
  length=0

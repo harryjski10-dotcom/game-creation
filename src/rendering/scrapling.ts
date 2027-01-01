@@ -71,7 +71,7 @@ export function scrapling({mesh,spine,head,arms,legs,cable}:Bones){
  line.setEnabled(false)
  const tip=Vector3.Zero()
  cable.update=m=>{
-  const end=m.traversal?.grapple?.tip
+  const end=m.traversal?.grapple?.enemyTip??m.traversal?.grapple?.tip
   line.setEnabled(!!end)
   if(!end){hook.position.setAll(0);hook.rotation.setAll(0);return}
   // Resolve the moving wrist after camera-facing combat yaw and interpolation.

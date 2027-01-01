@@ -1,3 +1,5 @@
+import {arsenal} from '../ui/arsenal'
+import {xpAt} from '../gameplay/expansion'
 import {playable,playableCharacters} from '../gameplay/characters'
 import {realmAudio} from '../ui/realm-audio'
 import {showEnemyMarker} from '../ui/hud-state'
@@ -163,6 +165,7 @@ export class GameRuntime {
     this.lastFrame = now;
     try {
       this.pollControls(Math.min(.1,dt));
+      if(document.getElementById("forge-wheel"))return
       this.audio.update(dt,!!this.campaign?.preview,!!this.campaign?.paused||this.content.combat.paused||!!this.workshop?.active||!!this.exploration?.active);
       if(this.campaign?.preview){
         this.content.render(1,Math.min(dt,.05),0,this.campaign.turn)
@@ -180,10 +183,10 @@ export class GameRuntime {
       this.campaign?.update()
       const m=this.content.movement;
       const stage=this.content.gates.stage;
-      const name=stage==='sealed'?(Math.hypot(m.position.x,m.position.z-123)<14?'North Gate · Sealed':placeName(m.position.x,m.position.z)):
+      const name=stage==='sealed'?(!this.content.round?.endless&&Math.hypot(m.position.x,m.position.z-123)<14?'North Gate · Sealed':placeName(m.position.x,m.position.z)):
         stage==='rising'?'The North Gate rises…':stage==='open'?'Walk north through the amber gate':
         stage==='arena'?(this.bossTrial||this.campaign?'Ancient Forest Beast · Collect healing crystals':'Hollow King arena · G to simulate victory'):stage==='leaving'?'The return gate rises…':
-        stage==='exit'?'Walk north through the turquoise gate':'Realm complete · R to reset';
+        stage==='exit'?'Walk north through the turquoise gate':'Realm complete · P to reset';
       if(this.place && this.place.textContent!==name)this.place.textContent=name;
       if(this.speed) this.speed.textContent = Math.hypot(m.velocity.x,m.velocity.z).toFixed(1)+' m/s';
       if(this.crowd)this.crowd.textContent=this.content.swarmActive?String(this.content.swarmCount):'Off';
@@ -227,10 +230,13 @@ export class GameRuntime {
   }
   private createVisualPanel(){
     const panel=document.createElement('aside');panel.id='visual-workshop'
-    panel.innerHTML='<h2>Character &amp; visual lab</h2><label>Character <select data-character>'+playableCharacters.map(id=>'<option>'+id+'</option>').join('')+'</select></label><label>Movement <select data-preset><option value="">Character default</option>'+Object.keys(presets).map(id=>'<option>'+id+'</option>').join('')+'</select></label><output data-character-stats></output><label>Area <select data-fixture><option value="bank">South Bank</option><option value="hamlet">Blackwater Hamlet</option><option value="court">Verdant Court</option><option value="eastwatch">Eastwatch Ruins</option><option value="chapel">Chapel</option><option value="meadow">Stag Meadow</option><option value="encounter">Seven enemy lineup</option><option value="lodge">Lodge</option><option value="interior">Lodge interior</option><option value="river">River centre</option><option value="riverbank">Wading bank</option></select></label><label>Graphics <select data-graphics><option>Retro</option><option>Smooth</option></select></label><label>Camera <select data-camera><option value="Normal">Tactical near</option><option value="Close">Third-person</option><option value="Tactical">Tactical wide</option></select></label><button data-reset>Reset framing</button><button data-horde>200-enemy stress test</button><details><summary>Enemy &amp; animation testing</summary><label>Enemy <select data-enemy>'+kinds.map(k=>'<option>'+k+'</option>').join('')+'</select></label><label>Number <input data-count type="number" min="1" max="200" value="1"></label><label>Single-target distance (m) <input data-distance type="number" min="1" max="26" step="0.5" value="3.2"></label><label><input data-hold type="checkbox"> Stationary target</label><button data-spawn>Spawn selected</button><label>Animation <select data-animation><option value="idle">Idle</option><option value="seal">Ashen Seal reveal</option><option value="walk">Walk</option><option value="run">Run</option><option value="turn">Turning run</option><option value="sprint">Sprint</option><option value="jump">Jump and land</option><option value="dodge">Dash</option><option value="roll">Roll</option><option value="slide">Slide</option><option value="attack">Full weapon combo</option><option value="block">Defensive stance</option><option value="blockImpact">Guard impact</option><option value="ability">Innate ability</option><option value="hit">Hit reaction</option><option value="defeat">Defeat</option></select></label><button data-preview>Play selected animation</button><label><input data-auto type="checkbox"> Auto attack</label><label><input data-guard type="checkbox"> Hold block preview</label><output data-pose></output></details><button data-capture>Save screenshot</button><output data-metrics>Measuring…</output><small>WASD · C switch · right drag orbit · wheel zoom</small>'
+    panel.innerHTML='<h2>Character &amp; visual lab</h2><label>Character <select data-character>'+playableCharacters.map(id=>'<option>'+id+'</option>').join('')+'</select></label><label>Mastery level <select data-mastery><option>1</option><option>5</option><option>10</option><option>15</option><option>20</option><option>25</option><option>30</option><option>35</option><option>40</option><option>45</option><option>50</option></select></label><label>Movement <select data-preset><option value="">Character default</option>'+Object.keys(presets).map(id=>'<option>'+id+'</option>').join('')+'</select></label><output data-character-stats></output><label>Area <select data-fixture><option value="bank">South Bank</option><option value="hamlet">Blackwater Hamlet</option><option value="court">Verdant Court</option><option value="eastwatch">Eastwatch Ruins</option><option value="chapel">Chapel</option><option value="meadow">Stag Meadow</option><option value="encounter">Seven enemy lineup</option><option value="lodge">Lodge</option><option value="interior">Lodge interior</option><option value="river">River centre</option><option value="riverbank">Wading bank</option></select></label><label>Graphics <select data-graphics><option>Retro</option><option>Smooth</option></select></label><label>Camera <select data-camera><option value="Normal">Tactical near</option><option value="Close">Third-person</option><option value="Tactical">Tactical wide</option></select></label><button data-reset>Reset framing</button><button data-horde>200-enemy stress test</button><details><summary>Enemy &amp; animation testing</summary><label>Enemy <select data-enemy>'+kinds.map(k=>'<option>'+k+'</option>').join('')+'</select></label><label>Number <input data-count type="number" min="1" max="200" value="1"></label><label>Single-target distance (m) <input data-distance type="number" min="1" max="26" step="0.5" value="3.2"></label><label><input data-hold type="checkbox"> Stationary target</label><button data-spawn>Spawn selected</button><label>Animation <select data-animation><option value="idle">Idle</option><option value="seal">Ashen Seal reveal</option><option value="walk">Walk</option><option value="run">Run</option><option value="turn">Turning run</option><option value="sprint">Sprint</option><option value="jump">Jump and land</option><option value="dodge">Dash</option><option value="roll">Roll</option><option value="slide">Slide</option><option value="attack">Full weapon combo</option><option value="block">Defensive stance</option><option value="blockImpact">Guard impact</option><option value="ability">Innate ability</option><option value="hit">Hit reaction</option><option value="defeat">Defeat</option></select></label><button data-preview>Play selected animation</button><label><input data-auto type="checkbox"> Auto attack</label><label><input data-guard type="checkbox"> Hold block preview</label><output data-pose></output></details><button data-capture>Save screenshot</button><output data-metrics>Measuring…</output><small>WASD · C switch · right drag orbit · wheel zoom</small>'
     this.visualPanel=panel;this.app?.append(panel);this.app?.classList.add('visual-trial')
     const box=panel.querySelector<HTMLSelectElement>('[data-fixture]')!,graphics=panel.querySelector<HTMLSelectElement>('[data-graphics]')!,camera=panel.querySelector<HTMLSelectElement>('[data-camera]')!
-    const reset=()=>{this.animationPreview=undefined;this.content.visualFixture(box.value);this.content.resetCameraOrbit();this.content.setCameraMode(camera.value as 'Normal'|'Close'|'Tactical');this.content.combat.invincible=true;this.visualFrames=[];this.focusGame()}
+    const mastery=panel.querySelector<HTMLSelectElement>('[data-mastery]')!
+    const setLevel=()=>{const level=Number(mastery.value);const c=this.content.combat;c.run.mastery=xpAt(level);c.attunement.excluded=0;c.signature.reset();c.hp=c.maxHP}
+    mastery.onchange=()=>{setLevel();this.focusGame()}
+    const reset=()=>{this.animationPreview=undefined;this.content.visualFixture(box.value);setLevel();this.content.resetCameraOrbit();this.content.setCameraMode(camera.value as 'Normal'|'Close'|'Tactical');this.content.combat.invincible=true;this.visualFrames=[];this.focusGame()}
     const character=panel.querySelector<HTMLSelectElement>('[data-character]')!,preset=panel.querySelector<HTMLSelectElement>('[data-preset]')!
     character.onchange=()=>{if(playable(character.value)){this.content.selectCharacter(character.value);preset.value='';showWindMoves();reset()}}
     preset.onchange=()=>{if(preset.value&&Object.hasOwn(presets,preset.value))this.content.devPreset(preset.value as Preset);else if(playable(character.value))this.content.selectCharacter(character.value);reset()}
@@ -251,7 +257,7 @@ export class GameRuntime {
       else {if(wind.contains(animation.selectedOptions[0]??null))animation.value='idle';wind.remove()}
     }
     showWindMoves()
-    panel.querySelector<HTMLButtonElement>('[data-spawn]')!.onclick=()=>{this.animationPreview=undefined;this.content.devEncounter(enemy.value as typeof kinds[number],Number(count.value)||1,Number(panel.querySelector<HTMLInputElement>('[data-distance]')!.value),panel.querySelector<HTMLInputElement>('[data-hold]')!.checked);this.focusGame()}
+    panel.querySelector<HTMLButtonElement>('[data-spawn]')!.onclick=()=>{this.animationPreview=undefined;this.content.devEncounter(enemy.value as typeof kinds[number],Number(count.value)||1,Number(panel.querySelector<HTMLInputElement>('[data-distance]')!.value),panel.querySelector<HTMLInputElement>('[data-hold]')!.checked);setLevel();this.focusGame()}
     panel.querySelector<HTMLButtonElement>('[data-preview]')!.onclick=()=>{
       const kind=animation.value
       if(kind==='wall')this.content.resetCameraOrbit()
@@ -294,11 +300,14 @@ export class GameRuntime {
     try{pad=Array.from(navigator.getGamepads?.()??[]).find(p=>p?.connected&&p.mapping==='standard')??null}catch{/* unsupported browser */}
     this.input.poll(pad)
     const modal=[...document.querySelectorAll<HTMLDialogElement>('dialog[open]')].at(-1)??null
+    if(modal?.id==="forge-wheel"&&pad){const x=pad.axes[2]??0,y=pad.axes[3]??0;if(Math.hypot(x,y)>.55){const i=(8+Math.round(Math.atan2(x,-y)*4/Math.PI))%8;modal.querySelector<HTMLButtonElement>("[data-slot=\""+i+"\"]")?.focus()}}
     this.menuNavigation.update(pad,dt,modal)
     if(modal){this.app?.setAttribute('data-input-device',this.input.device);this.input.clear();return}
     const action=(a:Action)=>this.input.consume(a)
     if(action('pause')){if(this.content.cinematic.active)this.content.skipCinematic();else this.campaign?.pauseRun()}
     if(this.content.cinematic.active||this.campaign?.paused||this.content.combat.paused||this.workshop?.active||this.exploration?.active)return
+    const c=this.content.combat
+    if(action("arsenal")&&c.smith&&!c.forgeTime&&!c.defeated&&!this.campaign?.preview){this.input.clear();document.exitPointerLock?.();arsenal(c,()=>{this.input.clear();this.clock.reset();this.focusGame()});return}
     if(action('map'))this.campaign?.showMap()
     if(action('camera'))this.switchCamera()
     if(action('interact'))this.interact()
@@ -311,7 +320,7 @@ export class GameRuntime {
       this.lastPrompt=signature;if(changed&&device==='controller')this.audio.interaction(new Event('gamepad'))
       this.app?.setAttribute('data-input-device',device);
       const labels:Record<string,string>={}
-      for(const a of ['attack','block','ability','interact','camera','map','pause','jump','dodge','sprint'] as const){
+      for(const a of ['attack','block','ability','special','interact','camera','map','pause','jump','dodge','sprint'] as const){
         labels[a]=device==='controller'?buttonLabel(padButton(a as PadAction,controls)):keyLabel(keysFor(a,controls)[0]??'Unbound')
       }
       for(const el of document.querySelectorAll<HTMLElement>('[data-input-action]')){const a=el.dataset.inputAction!;if(labels[a])el.textContent=labels[a]!}
@@ -399,7 +408,7 @@ export class GameRuntime {
         this.projectPoint.set(e.x+this.content.worldOffset,e.y+((this.reduced.matches||this.prefs.values.reducedMotion)?0:(1-e.life/e.total)*.72),e.z);
         const point=Vector3.Project(this.projectPoint,Matrix.IdentityReadOnly,matrix,viewport);
         if(point.z<0||point.z>1||point.x<8||point.x>canvas.clientWidth-8||point.y<8||point.y>canvas.clientHeight-8)continue;
-        const el=this.numbers[n++]!;el.hidden=false;el.dataset.kind=e.kind;el.textContent=e.kind==='block'?'Guard −'+e.amount:e.kind==='hurt'?'−'+e.amount:String(e.amount);
+        const el=this.numbers[n++]!;el.hidden=false;el.dataset.kind=e.kind;const crit=e.yaw===1&&(e.kind==='hit'||e.kind==='defeat');el.dataset.critical=String(crit);el.textContent=crit?'✦ '+e.amount:e.kind==='block'?'Guard −'+e.amount:e.kind==='hurt'?'−'+e.amount:String(e.amount);
         el.style.transform='translate3d('+Math.round(point.x)+'px,'+Math.round(point.y)+'px,0) translate(-50%,-50%)';
         el.style.opacity=String(Math.min(1,e.life*5));
       }

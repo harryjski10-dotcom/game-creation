@@ -85,7 +85,8 @@ test('combat capacities, full horde attack reservations, defeat and reset',()=>{
  c.hp=0;assert.ok(c.defeated);c.reset();assert.equal(c.hp,MAX_HP);assert.equal(c.kills,0);assert.equal(c.projectiles.length,0);assert.equal(c.hazards.length,0)
 })
 
-test('charged swing only consumes a full guard meter on contact',()=>{
+test('charged swing only consumes a full guard meter on contact',t=>{
+ t.mock.method(Math,'random',()=>.5) // Assert non-critical damage.
  const {s,m,c}=setup();c.guard=3;tick(c,m,s,42,{...idle,attack:true});assert.equal(c.guard,3)
  c.swingTime=-1;const a=add(s,'Barkbound',0,2)
  tick(c,m,s,18);assert.equal(c.guard,0);assert.equal(a.hp,55)
@@ -101,15 +102,22 @@ test('air Q strikes once on landing, leaves Shieldquake ready and respects range
  const {kitFor}=await host.ssrLoadModule('/src/gameplay/movement-lab.ts')
  const {s,m,c}=setup(),a=add(s,'Barkbound',0,2),far=add(s,'Barkbound',0,7)
  m.setKit(kitFor('Juggernaut'));m.grounded=false;m.position.y=1
- for(let j=0;j<7;j++){
+ // The shared dive now suspends the player briefly before accelerating down.
+ c.autoAttack=false
+ for(let j=0;j<60&&!m.grounded;j++){
   const i={...idle,ability:j===0}
   m.update(1/60,i);c.step(1/60,m,i,s)
-  if(!j)assert.equal(a.hp,100)
+  if(!m.grounded)assert.equal(a.hp,100)
  }
- assert.equal(a.hp,35);assert.equal(far.hp,100);assert.equal(c.cooldown,0)
- assert.ok(m.traversal.recharge>2)
+ assert.ok(m.grounded&&m.traversal.blast)
+ assert.equal(m.traversal.recharge,1.5)
+ // Base mastery landing damage is 1.6 times the 32-point blade.
+ assert.equal(a.hp,49);assert.equal(far.hp,100);assert.equal(c.cooldown,0)
+ m.update(1/60,idle);c.step(1/60,m,idle,s)
+ assert.equal(a.hp,49);assert.ok(!m.traversal.blast)
 })
-test('Ironclad earns drops on lethal strikes, stacks attributes and loses bonuses on restart',()=>{
+test('Ironclad earns drops on lethal strikes, stacks attributes and loses bonuses on restart',t=>{
+ t.mock.method(Math,'random',()=>.5) // Assert non-critical damage.
  const {s,m,c}=setup()
  add(s,'Hollowling',0,2)
  tick(c,m,s,12)
@@ -121,7 +129,8 @@ test('Ironclad earns drops on lethal strikes, stacks attributes and loses bonuse
  c.run.choices=['life','power','speed'];c.choose(1)
  const target=add(s,'Barkbound',0,2)
  tick(c,m,s,34)
- assert.equal(target.hp,63)
+ // Phase 16.5 Ironclad starts with a two-hit chain, ending at 145% damage.
+ assert.equal(c.combo,0);assert.equal(target.hp,100-Math.round(32*1.45*1.15))
  c.reset();assert.equal(c.maxHP,160);assert.equal(c.run.ranks.power,0);assert.equal(c.run.mastery,5)
 })
 test('individual spell hits, slows, roots, freeze, gravity, companion, trail and orbit',()=>{
@@ -168,7 +177,8 @@ test('all ability trials can be toggled without removing chest rewards or stacki
  c.reset();c.preview(ids);c.preview([]);assert.equal(c.hp,160);assert.equal(c.magic.owned.size,0)
 })
 
-test('campaign goblin takes exactly two normal sword hits; Warborn updates real damage',()=>{
+test('campaign goblin takes exactly two normal sword hits; Warborn updates real damage',t=>{
+ t.mock.method(Math,'random',()=>.5) // Assert non-critical damage.
  const {s,m,c}=setup();s.wave=1
  const a=add(s,'Hollowling',0,2)
  assert.equal(a.maxHp,50);assert.equal(c.swordDamage,32)

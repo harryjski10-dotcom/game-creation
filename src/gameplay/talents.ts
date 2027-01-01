@@ -16,22 +16,22 @@ const seals:Record<CharacterId,readonly [string,string]>={
  Windstrider:['Gale','Recharge skill by 1.5s'],
  Frostweaver:['Winter','Freeze for 1.5s']
 }
-const aspects=['Ambush','Reprisal','Last stand','Pursuit','Rhythm']
+import {arts} from './mastery-arts'
 const conditions=['against healthy enemies (+6 damage)','after taking damage (+3 HP)','below half health (+12 damage)','against wounded enemies (slow)','every fifth hit (skill recharge)']
 export function talents(id:CharacterId){
  const [seal,action]=seals[id]
- return aspects.map((name,i)=>({name:seal+' · '+name,description:action+' '+conditions[i]+'. Shared 2s recovery.'}))
+ return arts[id].slice(0,5).map((name,i)=>({name:String(name),description:['Opening strike','Second technique','Jump attack','Finisher','Faster chain'][i]+' · '+seal+' · '+action+' '+conditions[i]+'. Shared 2s recovery.'}))
 }
 export class Attunement{
  excluded=-1
  hits=0
  ready=0
- trigger(c:{character:CharacterId,hp:number,maxHP:number,elapsed:number,guard:number,hurt:number,cooldown:number,run:{earnCoins:(n:number)=>void},magic:{forged:Set<unknown>}},a:Actor){
+ trigger(c:{has:(i:number)=>boolean,character:CharacterId,hp:number,maxHP:number,elapsed:number,guard:number,hurt:number,cooldown:number,run:{earnCoins:(n:number)=>void},magic:{forged:Set<unknown>}},a:Actor){
   if(this.excluded<0)return 0
   this.hits++
   if(c.elapsed<this.ready)return 0
   const tests=[a.hp>=a.maxHp*.85,c.hurt>0,c.hp<c.maxHP*.5,a.hp<a.maxHp*.4,this.hits%5===0]
-  const index=[4,3,2,1,0].find(i=>i!==this.excluded&&tests[i])??-1
+  const index=[4,3,2,1,0].find(i=>c.has(i)&&tests[i])??-1
   if(index<0)return 0
   if(index===1)c.hp=Math.min(c.maxHP,c.hp+3)
   if(index===3&&!a.bossDamage)a.slow=Math.max(a.slow,.85)
@@ -44,7 +44,7 @@ export class Attunement{
    case 'Thornwalker':if(!a.bossDamage)a.root=Math.max(a.root,2);else return bonus+14;break
    case 'Rift Rider':if(!a.bossDamage)a.slow=Math.max(a.slow,1);else return bonus+12;break
    case 'Runegolem':if(!a.bossDamage){a.motion.interrupt();a.root=Math.max(.6,a.root)}else return bonus+16;break
-   case 'Gravecaller':c.hp=Math.min(c.maxHP,c.hp+4);return bonus+4
+   case 'Gravecaller':return bonus+4
    case 'Bloodforged':return bonus+Math.ceil((c.maxHP-c.hp)*.35)
    case 'Scrapling':c.run.earnCoins(1);break
    case 'Rootkeeper':c.hp=Math.min(c.maxHP,c.hp+7);break

@@ -1,3 +1,4 @@
+import {savePrefix,maxPlaytest} from './playtest'
 import type {Combat} from './combat'
 import {recipes,type RuneId} from './runes'
 
@@ -92,9 +93,9 @@ export class Exploration{
  }
 }
 
-const codexKey='ashwrought.v1.rune-codex'
+const codexKey=savePrefix+'ashwrought.v1.rune-codex'
 export function runeCodex(storage:()=>Pick<Storage,'getItem'|'setItem'>){
- const entries=new Set<RuneId>()
+ const entries=new Set<RuneId>(maxPlaytest?Object.keys(recipes) as RuneId[]:[])
  let failed=false
  function read(){
   const raw=storage().getItem(codexKey)

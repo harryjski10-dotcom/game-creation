@@ -9,8 +9,9 @@
   "scripts": {
     "dev": "vite",
     "typecheck": "tsc --noEmit",
-    "test": "node --test tests/*.test.mjs",
+    "test": "node --test tests/*.test.mjs && node tests/run.mjs",
     "build": "tsc --noEmit && vite build",
+    "build:max": "VITE_MAX_PLAYTEST=1 npm run build",
     "preview": "vite preview"
   },
   "dependencies": {

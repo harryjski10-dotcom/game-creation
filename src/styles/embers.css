@@ -1,0 +1,107 @@
+/* Common interface treatment. Layered important rules precede older
+   screen-specific overrides, including dynamically loaded styles. */
+@layer embers {
+ :root {
+  --ivory:#f1e6cb;
+  --lit:#fff1c9;
+  --shade:0 1px 3px #000,0 2px 8px #000;
+  --aura:radial-gradient(ellipse 50% 49% at 50% 51%,#eeb35647, #bd762a25 49%,transparent 100%),
+    radial-gradient(ellipse 45% 9% at 50% 52%,#f5cd7940,transparent);
+  --light-text:0 0 9px #ffbd579c,0 0 19px #d0863c8a,0 2px 4px #000;
+ }
+ /* Keep geometry and tap areas even when the chrome disappears. */
+ :where(button,summary,kbd,dialog,.menu-panel,.menu-header,.menu-footer,.roster-panel,.portrait,
+ .kit-option,.character-info,.questline,.progress-line,.codex-card,.menu-stat,
+ .pause-stat,.pause-ability,.result-stat,.station-card,.replace-confirm,.gear-tabs,
+ .settings-sheet details,.sigil,.tools,.ability-row,.notice,.graphics,.combat-actions,
+ .lab-panel,.ability-card,.metrics,.metrics span,.guard-meter,.hud,.vital-actions,.defeat>div,.dev-shell section,
+ #hud-shortcuts>span,#app a,#title-screen a,#level-up button i,#ability-lab section i,
+ #mastery-ability,#mastery-unlock,#objective,#chest-prompt,#vitals,#rank,#purse,#ability-build,#encounter-hud,#boss-health,#station-prompt,
+ #explore-toast,#loot-gain,#demo-complete,#hud-dev-controls,#visual-workshop,#boss-workshop,#explore-trial) {
+  border-color:transparent!important;
+  border-radius:0!important;
+  outline:none!important;
+  box-shadow:none!important;
+  background:transparent!important;
+  text-shadow:var(--shade)!important;
+ }
+ :is(dialog,#app) :is(button,a,summary) {
+  color:var(--ivory)!important;
+  transition:color .16s,text-shadow .16s!important;
+ }
+ button:disabled,button[aria-disabled=true]{color:#b9b4a9!important;opacity:.72!important}
+ button:is(.selected,.active,[aria-pressed=true],[aria-current=page]),.kit-option.active {
+  color:#ffda90!important;
+  background:radial-gradient(ellipse closest-side,#ad732d35,transparent)!important;
+  text-shadow:var(--light-text)!important;
+ }
+ /* One soft band follows the pointer or keyboard/controller focus. */
+ :is(button:enabled,summary,a):is(:hover,:focus-visible),dialog:has(:focus) button:focus:not(:disabled),
+ :is(input,select):focus-visible {
+  color:var(--lit)!important;
+  background:var(--aura)!important;
+  text-shadow:var(--light-text)!important;
+  outline:none!important;
+ }
+ :is(button:enabled,a,summary):focus-visible {text-decoration:underline!important;text-decoration-color:#ebc58599!important;text-underline-offset:.28em!important}
+ #title-screen button::before,#objective::before,#objective::after{content:none!important}
+ dialog:not(#title-screen)::backdrop{background:radial-gradient(ellipse,#080706ea,#030405d9)!important;backdrop-filter:blur(5px)!important}
+ :is(input:not([type=range],[type=checkbox],[type=radio]),select){
+  color:var(--ivory)!important;background:transparent!important;border:0!important;
+  border-bottom:1px solid #d5b47370!important;box-shadow:none!important;border-radius:0!important;
+ }
+ option{background:#12110f!important;color:var(--ivory)!important}
+ kbd{font-family:var(--ash-serif)!important;color:#f6d290!important}
+ /* Readable text over Eldergrove without individual backing panels. */
+ #title-screen{
+  background:linear-gradient(90deg,#040506f5 0%,#060809df 40%,#05060655 66%,#04050730),
+   linear-gradient(0deg,#030305eb,transparent 43%,#06060878)!important;
+ }
+ #title-screen[data-page=home]{
+  background:radial-gradient(ellipse 30% 69% at 50% 54%,#040303e8,#05040395 53%,transparent 100%),
+   linear-gradient(90deg,#060708be,transparent 38%,#08070522 75%,#01030561),
+   linear-gradient(0deg,#030403f5,transparent 40%,#060608ae)!important;
+ }
+ #title-screen .haven h1{font-weight:400!important;color:#f8e9c7!important;letter-spacing:.05em!important}
+ #title-screen .mode-stack{width:clamp(290px,38vw,620px)!important;gap:0!important}
+ #title-screen .mode-stack button,#title-screen .utilities button,.preview-actions button,
+ .hud-dialog footer button,#title-screen .menu-secondary,#title-screen .menu-primary{
+  font:400 clamp(19px,min(2.05vw,3.8vh),38px)/1.18 var(--ash-serif)!important;
+  text-transform:uppercase!important;letter-spacing:.046em!important;
+  padding:clamp(8px,1.45vh,19px) 6px!important;
+ }
+ #title-screen .mode-stack button:focus-visible{ text-decoration:none!important }
+ #title-screen .mode-stack button:is(:focus,:hover){background:var(--aura)!important;color:var(--lit)!important;text-shadow:var(--light-text)!important}
+ #title-screen .mode-stack:has(button:hover) button:focus:not(:hover){background:none!important;color:var(--ivory)!important;text-shadow:var(--shade)!important}
+ #title-screen .mode-stack::after{content:'';width:16px;height:16px;border:solid #c8a465;border-width:0 2px 2px 0;transform:rotate(45deg);margin:5px auto 0;filter:drop-shadow(0 0 6px #b87832)}
+ #title-screen .utilities{gap:0!important;width:clamp(155px,17vw,250px)!important}
+ #title-screen .utilities button,.preview-actions button,.hud-dialog footer button,#title-screen .menu-secondary{font-size:clamp(14px,1.2vw,20px)!important}
+ #title-screen .hero-link strong,#title-screen .menu-wordmark,#title-screen nav button,#title-screen h2,#title-screen .questline strong{font-weight:400!important}
+ #title-screen .hero-link strong{letter-spacing:.055em;text-transform:uppercase}
+ #title-screen .questline{margin:0!important;padding:clamp(5px,1vh,12px) 0!important}
+ #title-screen .questline progress{height:3px!important}
+ #title-screen .questline progress::-webkit-progress-value{background:#e7c17d!important}
+ #title-screen .questline progress::-webkit-progress-bar{background:#bba98b43!important}
+ #title-screen .questline b{color:#f6dfb5!important}
+ #title-screen .gear-tabs{position:static!important}
+ #title-screen .gear-tabs button,#title-screen .equipped-line,#title-screen .pick,.hud-dialog button{
+  font-family:var(--ash-serif)!important;font-weight:400!important;font-size:clamp(14px,1.15vw,19px)!important;
+ }
+ #title-screen .gear-tabs button{letter-spacing:.045em;text-transform:uppercase!important}
+ #title-screen .pick b,#title-screen .equipped-line b{font:400 13px var(--ash-sans)!important;letter-spacing:0!important}
+ #title-screen .character-info{position:relative;isolation:isolate}
+ #title-screen .character-info::before{position:absolute;inset:-30% -14%;z-index:-1;pointer-events:none;content:'';background:radial-gradient(ellipse,#070604e0 20%,transparent 73%)}
+ #title-screen .character-info .preview-actions button{font-size:clamp(18px,1.7vw,26px)!important}
+ #title-screen .roster-card[aria-pressed=true] .roster-name{color:#ffdb8f!important;text-shadow:var(--light-text)!important}
+ #app.campaign-ui::before{content:'';position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(#0305048f,transparent 16%,transparent 75%,#02040580),radial-gradient(ellipse 30% 26% at bottom left,#01030299,transparent)}
+ body:has(#title-screen[open]) #app::before{display:none}
+ #app :is(#hud-shortcuts,#ability-build,#objective,#vitals,.metrics,#rank,#encounter-hud,#station-prompt,.guard-meter) *{text-shadow:var(--shade)!important}
+ #app :is(.lab-panel,#visual-workshop,#boss-workshop,#hud-dev-controls,#explore-trial){background:radial-gradient(ellipse,#050507f7 40%,#070709a8 78%,transparent)!important}
+ @media(max-width:700px){
+  #title-screen .mode-stack{width:100%!important}
+  #title-screen .utilities{width:100%!important}
+  #title-screen .gear-tabs button{font-size:12px!important}
+  #title-screen{background:linear-gradient(#030304ce,#030304ab)!important}
+ }
+ @media(max-height:550px){#title-screen .mode-stack button{padding:5px!important;font-size:16px!important}#title-screen .questline{padding:3px 0!important}}
+}

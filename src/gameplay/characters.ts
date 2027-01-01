@@ -50,9 +50,13 @@ export function characterUnlocked(id:CharacterId,progress:UnlockProgress){
  }
 }
 export function characterKit(id:CharacterId){
- if(id==='Ironclad')return kitFor('Ironclad') // Preserve the approved live kit exactly.
+ if(id==='Ironclad'){const kit=kitFor('Ironclad');kit.profile.sprintSpeed=9.6;return kit}
  const c=characters[id],base=c.family==='heavy'?HEAVY:c.family==='light'||c.family==='agile'||c.family==='wall'?LIGHT:BALANCED
  const kit:Kit=c.family==='board'?kitFor('Rune board'):c.family==='wall'?kitFor('Wall runner'):makeKit(base)
+ if(['Thornwalker','Embermage','Scrapling'].includes(id))kit.features.double=true
+ if(['Embermage','Gravecaller'].includes(id))kit.features.float=true
+ if(id==='Gravecaller')kit.features.lift=true
+ if(id==='Runegolem'||id==='Rootkeeper')kit.features.impact=true
  const ratio=c.move/100
  Object.assign(kit.profile,{speed:BALANCED.speed*ratio,sprintSpeed:BALANCED.sprintSpeed*ratio,knockbackResistance:c.resist/100})
  // Tune response independently of the approved top-speed ratios. These are
@@ -62,12 +66,15 @@ export function characterKit(id:CharacterId){
    kit.acrobatics=true;kit.features.double=true
    Object.assign(kit.profile,{acceleration:64,braking:67,turnRate:22,airControl:.72,jumpSpeed:9.7,dashSpeed:26,dashDuration:.16,dashCooldown:.68})
    break
-  case 'Gravecaller':Object.assign(kit.profile,{acceleration:34,braking:38,turnRate:14,dashSpeed:18,dashDuration:.21});break
-  case 'Bloodforged':Object.assign(kit.profile,{acceleration:50,braking:56,turnRate:17,jumpSpeed:9.6,dashSpeed:21});break
+  case 'Embermage':kit.profile.airControl=.94;break
+  case 'Gravecaller':kit.profile.airControl=.86;Object.assign(kit.profile,{acceleration:34,braking:38,turnRate:14,dashSpeed:18,dashDuration:.21});break
+  case 'Bloodforged':Object.assign(kit.profile,{acceleration:24,braking:12,sprintSpeed:14,turnRate:17,jumpSpeed:9.6,dashSpeed:21});break
   case 'Rootkeeper':Object.assign(kit.profile,{acceleration:32,braking:47,dashDuration:.145,dashSpeed:16});break
   case 'Runesmith':Object.assign(kit.profile,{acceleration:42,braking:59,jumpSpeed:8.6,dashSpeed:18});break
-  case 'Frostweaver':Object.assign(kit.profile,{acceleration:49,braking:48,turnRate:18,dashSpeed:22});break
-  case 'Scrapling':kit.grapple=true;Object.assign(kit.profile,{acceleration:68,braking:74,turnRate:23,jumpSpeed:10.6,dashSpeed:24,dashDuration:.15});break
+  case 'Frostweaver':kit.features.ice=true;Object.assign(kit.profile,{acceleration:49,braking:48,turnRate:18,dashSpeed:22});break
+  case 'Scrapling':kit.profile.dashCooldown=.55;kit.grapple=true;Object.assign(kit.profile,{acceleration:68,braking:74,turnRate:23,jumpSpeed:10.6,dashSpeed:24,dashDuration:.15});break
  }
+ kit.features.sprint=true
+ kit.profile.sprintSpeed=Math.max(kit.profile.sprintSpeed,kit.profile.speed*1.65)
  return kit
 }

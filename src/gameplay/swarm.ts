@@ -6,7 +6,7 @@ export const roster=Object.keys(profiles) as Kind[]
 const radii:Record<Kind,number>={Hollowling:.31,Barkbound:.82,Thornstalker:.35,Ruinboar:.70,Blightwisp:.29,Sporekeeper:.53,Duskfang:.36}
 export const SWARM_LIMIT=200
 type Point={x:number,z:number}
-export type Actor={bossDamage?:(n:number)=>number,freeze:number,slow:number,root:number,fall:number,hp:number,maxHp:number,flash:number,buff:number,knockX:number,knockZ:number,ramHit:boolean,id:number,motion:EnemyMotion,previous:Point,previousYaw:number,y:number,radius:number,blocked:boolean}
+export type Actor={friendly?:number,elite?:boolean,bossDamage?:(n:number)=>number,freeze:number,slow:number,root:number,fall:number,hp:number,maxHp:number,flash:number,buff:number,knockX:number,knockZ:number,ramHit:boolean,id:number,motion:EnemyMotion,previous:Point,previousYaw:number,y:number,radius:number,blocked:boolean}
 export type AttackEvent={actor:Actor,action:string}
 const crowdMix:Kind[]=[...roster,'Hollowling','Hollowling','Hollowling','Hollowling','Hollowling','Hollowling','Duskfang','Hollowling','Thornstalker','Ruinboar','Hollowling','Duskfang','Sporekeeper','Hollowling']
 export const waveRoster:Kind[]=['Hollowling','Duskfang','Barkbound','Thornstalker','Blightwisp','Ruinboar','Sporekeeper']
@@ -174,15 +174,17 @@ export class Swarm {
   if(this.actors.some(a=>Math.hypot(a.motion.x-x,a.motion.z-z)<a.radius+radius+.2))return false
   const id=this.serial++,base=this.wave&&kind==='Hollowling'?50:ENEMY_STATS[kind].hp
   this.lastSpawnWave=this.wave
-  const elite=this.endless&&this.wave>=4&&id%6===0
+  const elite=this.endless&&this.wave>=4&&id%Math.max(3,7-Math.floor(this.wave/10))===0
   const hp=this.endless?Math.ceil((base+survivalBonus(this.wave))*(elite?2:1)):base
-  this.actors.push({freeze:0,slow:0,root:0,fall:0,hp,maxHp:hp,flash:0,buff:elite?10:0,knockX:0,knockZ:0,ramHit:false,id,motion:new EnemyMotion(kind,x,z,id%2?1:-1),previous:{x,z},previousYaw:0,radius,y:this.floor(x,z),blocked:false})
+  this.actors.push({elite,freeze:0,slow:0,root:0,fall:0,hp,maxHp:hp,flash:0,buff:elite?10:0,knockX:0,knockZ:0,ramHit:false,id,motion:new EnemyMotion(kind,x,z,id%2?1:-1),previous:{x,z},previousYaw:0,radius,y:this.floor(x,z),blocked:false})
   return true
  }
  /** Spawn into the connected land near the player; return actual accepted count. */
  seedNear(target:Point,count:number,minRadius=7,maxRadius=18){
   this.rebuild(target);this.flowWait=.6
-  return this.fillNear(target,count,minRadius,maxRadius)
+  const added=this.fillNear(target,count,minRadius,maxRadius)
+  // Retry on a wider ring if the normal spawn band has no accessible land.
+  return this.endless&&!added?this.fillNear(target,count,5,22):added
  }
  private fillNear(target:Point,count:number,minRadius:number,maxRadius:number){
   const start=this.actors.length,limit=Math.min(this.max,SWARM_LIMIT)
@@ -191,11 +193,10 @@ export class Swarm {
    const x=target.x+r*Math.sin(angle),z=target.z+r*Math.cos(angle)
    if(!this.distances.has(key(x,z)))continue
    const available=Math.min(this.wave,waveRoster.length)
-   const preferred=this.wave?(this.lastSpawnWave!==this.wave?waveRoster[available-1]!:this.serial%3===0?waveRoster[Math.floor(this.serial/3)%available]!:'Hollowling'):crowdMix[this.serial%crowdMix.length]!
-   // A wide role can block the entire queue on a narrow path. Keep trying
-   // it first when connected, then reserve the last eight samples for relief.
+   const preferred=this.wave?(this.lastSpawnWave!==this.wave?waveRoster[available-1]!:this.endless&&this.wave>8&&this.serial%2===0?waveRoster[2+Math.floor(this.serial/2)%5]!:this.serial%3===0?waveRoster[Math.floor(this.serial/3)%available]!:'Hollowling'):crowdMix[this.serial%crowdMix.length]!
+   // Preserve access to narrow spawn bands with a lightweight fallback.
    const wide=radii[preferred]>.5
-   const fallback=this.wave>0&&wide&&(!this.wideDistances.size||n>=28)
+   const fallback=this.wave>0&&wide&&(!this.wideDistances.size||n>=(this.endless?18:28))
    const kind=fallback?'Hollowling':preferred
    if(wide&&!fallback&&!this.wideDistances.has(key(x,z)))continue
    if(this.spawn(kind,x,z)){

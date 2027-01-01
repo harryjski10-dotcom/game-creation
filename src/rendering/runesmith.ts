@@ -44,6 +44,7 @@ export function runesmith({mesh,spine,head,arms,legs}:Bones){
  }
  const tool=joint('forge hammer',arms[1]!.wrist,0,-.022,.019)
  shell('handle',tool,leather,[[-.249,0,0],[-.192,.058,.058],[0,.033,.033],[.433,.045,.045],[.553,.045,.045]],12)
+ joint('impact tip',tool,0,.64)
  const anvil=joint('forged head',tool,0,.492)
  anvil.rotation.z=Math.PI/2
  for(const s of [-1,1]){
@@ -52,11 +53,60 @@ export function runesmith({mesh,spine,head,arms,legs}:Bones){
   shell('binding',anvil,bronze,rows([[.068,.144],[.104,.158],[.141,.14]]),8)
   tube('rune',anvil,light,[[0,.059,s*.133],[.069,.003,s*.143],[0,-.061,s*.133],[-.068,0,s*.146],[0,.059,s*.133]],[.009,.009,.009,.009,.009],6)
  }
+ const blade=joint('longsword',tool)
+ shell('blade',blade,iron,[[.11,.072,.025],[.89,.052,.023],[1.12,0,0]],6)
+ tube('guard',blade,bronze,[[-.2,.1,0],[0,.13,0],[.2,.1,0]],[.03,.04,.03],8)
+ tube('fuller',blade,light,[[0,.16,.026],[0,.87,.024]],[.011,.004],6)
+ const axe=joint('axe edge',tool)
+ shell('cleaver',axe,iron,[[.27,.02,.24,.15],[.5,.057,.2,.13],[.73,.01,.29,.16]],8)
+ const spear=joint('spear',tool)
+ tube('shaft',spear,bronze,[[0,-.54,0],[0,1.21,0]],[.03,.032],8)
+ shell('spearhead',spear,iron,[[1.15,0,0],[1.29,.083,.05],[1.58,0,0]],6)
+ const twin=joint('left hammer',arms[0]!.wrist)
+ tube('handle',twin,leather,[[0,-.12,0],[0,.4,0]],[.035,.03],8)
+ tube('hammer',twin,bronze,[[-.18,.39,0],[.18,.39,0]],[.119,.119],8)
+ const crown=joint('ancient seal',anvil)
+ for(const side of [-1,1])for(const y of [-.18,0,.18])
+  tube('etched lightning',crown,light,[[0,y-.05,.15*side],[.068,y,.15*side],[0,y+.05,.15*side],[-.068,y,.15*side],[0,y-.05,.15*side]],[.012,.012,.012,.012,.012],6)
+ const echo=joint('spectral predecessor',spine)
+ tube('spectral haft',echo,light,[[0,-.36,0],[0,.48,0]],[.022,.022])
+ const oldBlade=joint('spectral point',echo)
+ shell('spectral blade',oldBlade,light,[[.18,.06,.02],[.86,.04,.02],[1,0,0]],5)
+ const oldHead=joint('spectral face',echo)
+ tube('spectral head',oldHead,light,[[-.24,.4,0],[.24,.4,0]],[.12,.11],8)
+ const fragments=Array.from({length:10},()=>{
+  const shard=joint('spark',arms[1]!.wrist)
+  shell('forge shard',shard,light,[[-.07,0,0],[0,.028,.024],[.06,0,0]],4)
+  return shard
+ })
  const shield=joint('forge barrier',spine,0,.262,.566)
  for(const s of [-1,1])tube('rune barrier',shield,light,[[0,.381,0],[s*.288,.143,0],[s*.254,-.103,0],[0,-.363,0],[0,.381,0]],[.008,.019,.016,.007,.006],6)
  return (p:Pose)=>{
   const {combo,hit,wind,follow,ward,impact,pulse}=p
-  const sweep=[-.47,.35,.08,.68,-.29][combo]!
+  const c=p.combat,t=(c?.forgeTime??0)/.75,w=t>.5?c?.previousWeapon??0:c?.weaponIndex??0
+  echo.setEnabled(!!c&&c.echoTime>0)
+  if(c&&c.echoTime>0){
+   const pointed=[1,3,5].includes(c.previousWeapon)
+   oldBlade.setEnabled(pointed);oldHead.setEnabled(!pointed)
+   echo.position.set(Math.sin(p.time*3)*1.14,.71+.11*Math.sin(p.time*6),Math.cos(p.time*3)*1.14)
+   echo.rotation.set(hit*1.9,p.time*3,.34+wind)
+   echo.scaling.setAll(Math.min(1,c.echoTime*3)*[1,.9,1,1.23,.74,1.18,1.52,1.45][c.previousWeapon]!)
+  }
+  const flash=Math.sin(t*Math.PI)
+  for(const [i,shard] of fragments.entries()){
+   shard.setEnabled(t>0)
+   if(t)shard.position.set(.32*flash*Math.sin(i*4+t*7),i*.07,.32*flash*Math.cos(i*4+t*7))
+  }
+  anvil.setEnabled([0,4,6,7].includes(w));crown.setEnabled(w===7)
+  blade.setEnabled(w===1||w===5);axe.setEnabled(w===2);spear.setEnabled(w===3);twin.setEnabled(w===4)
+  tool.scaling.setAll([1,.89,1.22,1,.78,1.32,1.68,1.52][w]!*(1-flash*.97))
+  if(w===4)twin.rotation.x=.5+(combo%2?-1:1)*hit*1.8
+  arms[1]!.arm.rotation.x-=flash*1.6
+  if(w===3)arms[1]!.arm.rotation.x-=.65+hit*.55
+  if(w===5)arms[1]!.arm.rotation.z+=.56*(1-hit)
+  if(w>=6)spine.rotation.x+=hit*.46-wind*.29
+  if(w===4)arms[0]!.arm.rotation.x-=combo%2?wind:hit
+  const sweep=[1,.65,1.45,.12,.8,1.65,.25,.96][w]!*[-.47,.35,.08,.68,-.29][combo]!
   spine.rotation.y+=(wind-hit)*sweep
   spine.rotation.x+=.29*hit+.15*follow-.20*wind
   beard.rotation.x=-.18+.06*p.breath-.21*hit-.17*p.stride

@@ -33,6 +33,7 @@ function skeleton(scene:Scene,id:Form){
  const arms=([-1,1] as const).map(side=>{
   const arm=joint('shoulder',spine,side*(robot?.362:tree?.346:smith?.29:lich||id==='Frostweaver'?.22:.273),robot?.49:tree?.55:smith?.397:.47)
   const elbow=joint('elbow',arm,0,robot?-.24:tree?-.398:smith?-.247:-.302),wrist=joint('wrist',elbow,0,robot?-.23:tree?-.386:smith?-.241:-.286)
+  if(tree&&side===1)joint('impact tip',wrist,0,-.125)
   return {side,arm,elbow,wrist}
  })
  const scale=robot?.61:smith?.78:1
@@ -44,6 +45,7 @@ function skeleton(scene:Scene,id:Form){
  const cable={update:(_m:Movement)=>{}}
  return {mesh,root,hip,spine,head,arms,legs,scale,cable}
 }
+import {grip} from './grip'
 export function createSealRig(scene:Scene,id:Form){
  const bones=skeleton(scene,id),{root,hip,spine,head,arms,legs,scale}=bones
  const animate=models[id](bones)
@@ -104,17 +106,59 @@ export function createSealRig(scene:Scene,id:Form){
   head.rotation.set(-spine.rotation.x*.64+.021*breath+.34*death,turning*1.6-spine.rotation.y*.7,turning*.4)
   for(const {leg,knee,ankle,side} of legs){
    const step=gaitStep(gait+(side>0?.5:0),sprint)
-   const pose=legPose((hip.position.y-.092)/scale-step.lift*stride+.11*death,step.z*stride-side*.042/scale)
+   const pose=legPose((hip.position.y-.092)/scale-step.lift*stride+.11*death,step.z*m.forward*stride-side*.042/scale)
    leg.rotation.x=pose.hip-air*(.46+side*.24)-side*tuck*.44
    knee.rotation.x=pose.knee+.68*air+.24*tuck
    ankle.rotation.x=pose.ankle+.18*air
-   kneeSlide(leg,knee,ankle,side,slide)
+   leg.rotation.z=m.lateral*step.z*stride*1.28;kneeSlide(leg,knee,ankle,side,slide)
   }
   for(const {side,arm,elbow,wrist} of arms){
    arm.rotation.set(-.12+1.36*gaitStep(gait+(side>0?.5:0),sprint).z*stride-.34*air+.32*hurt+.18*death,0,side*(.17+.14*air+.025*breath))
    elbow.rotation.set(-.46-.35*stride-.32*tuck,0,0)
    wrist.rotation.set(0,0,0)
   }
+  if(id==='Frostweaver'){
+   const speed=m.speedRatio*(1-air),brake=m.stopping?speed:0,bank=m.traversal?.bank??0
+   hip.position.y+=.075-.055*speed
+   hip.rotation.z-=.32*bank;spine.rotation.x+=.19*speed
+   for(const {leg,knee,ankle,side} of legs){
+    const phase=gait*turn+side*Math.PI/2,push=Math.max(0,Math.sin(phase))*speed
+    leg.rotation.x=-.22-.33*speed+.46*push*m.forward-.46*air
+    leg.rotation.z=side*(.09+.42*push)-bank*.24+speed*m.lateral*.34*Math.cos(phase)
+    knee.rotation.x=.39+.51*speed-.44*push+.77*air+.28*brake
+    ankle.rotation.x=-leg.rotation.x-knee.rotation.x
+    ankle.rotation.y=side*(.15+.38*push)+brake*1.12+bank*.42+m.lateral*speed*.65
+    ankle.rotation.z=-leg.rotation.z*.54
+   }
+  }
   animate({movement:m,combat:c,dt,reset,gait,slide,time,breath,pace,stride,sprint,air,landing:settle,tuck,turning,death,hurt,ward,impact,pulse,combo,wind,hit,follow,recoil,swing})
+  if(c?.spinning){
+   hip.rotation.y+=turn*ease(c.swingProgress)*(id==='Bloodforged'?c.run.masteryLevel>=40?3:2:1)
+   if(id==='Rootkeeper'||id==='Frostweaver')for(const a of arms)a.arm.rotation.z+=a.side*1.15*Math.sin(Math.PI*c.swingProgress)
+   if(id==='Windstrider'&&combo===0)legs[0]!.leg.rotation.x-=1.45*Math.sin(Math.PI*c.swingProgress)
+  }
+  if(c?.signature.time&&id==='Windstrider')hip.rotation.y+=turn*c.signature.age*2
+  if(c?.signature.time&&id==='Gravecaller')arms[1]!.arm.rotation.x-=1.7*Math.sin(Math.PI*c.signature.age)
+  const tr=m.traversal
+  if(tr?.plunge){
+   const u=clamp(tr.diveTime*3)
+   if(id==='Windstrider'){hip.rotation.y+=turn*ease(u);legs[1]!.leg.rotation.x=-1.45*(1-u)}
+   else{spine.rotation.x+=.56*u;for(const limb of arms)limb.arm.rotation.x-=2.25*(1-u)}
+  }
+  if(c&&(id==='Rootkeeper'||id==='Runesmith'||id==='Bloodforged')&&(tr?.blast||c.heavy&&c.swinging||c.impactTime>.04)){
+   const u=c.impactTime||tr?.blast?1:clamp(c.swingTime/c.spec.attackHit)**2
+   spine.rotation.set(u*.65,0,0);hip.rotation.y=0
+   for(const limb of arms){
+    limb.arm.rotation.set(-2.8+2*u,0,.08*limb.side);limb.elbow.rotation.set(-.13,0,0)
+    if(limb.side===1){
+     const tool=limb.wrist.getChildTransformNodes(true).find(n=>n.name.endsWith('axe')||n.name.endsWith('forge hammer'))
+     if(tool)grip(tool,limb.arm,limb.elbow,-.64+2.65*u,0,0)
+    }
+   }
+   if(u===1&&m.grounded){
+    const tip=root.getChildTransformNodes().find(n=>n.name.endsWith('impact tip'))
+    if(tip)hip.position.y-=tip.computeWorldMatrix(true).getTranslation().y-root.computeWorldMatrix(true).getTranslation().y
+   }
+  }
  }}
 }

@@ -33,6 +33,8 @@ export function frostweaver({mesh,spine,head,hip,arms,legs}:Bones){
   shell('legging',leg,velvet,[[-.485,.074,.072],[-.296,.091,.106],[-.074,.101,.134],[.048,.094,.109]],16)
   shell('boot',knee,velvet,[[-.429,.066,.076],[-.303,.055,.063],[-.167,.084,.098],[-.032,.077,.094],[.067,.083,.086]],16)
   shell('silver cuff',knee,silver,[[-.073,.084,.103],[.027,.093,.106]],18)
+  tube('polished skate runner',ankle,silver,[[0,-.113,-.119],[0,-.15,-.08],[0,-.15,.166],[0,-.13,.236],[0,-.081,.25]],[.012,.018,.018,.016,.009],8)
+  for(const z of [-.047,.14])tube('runner bracket',ankle,ice,[[0,-.066,z],[0,-.144,z]],[.032,.019],8)
   shell('shoe',ankle,velvet,[[-.087,.003,.003],[-.082,.076,.16,.061],[-.029,.078,.171,.058],[.03,.071,.123,.032],[.061,.062,.072]],16)
  }
  for(const {arm,elbow,wrist} of arms){

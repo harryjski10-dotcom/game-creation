@@ -35,4 +35,7 @@ These are design references, not implementation authorisation. Preserve existing
 
 ## Active V5 improvement programme
 - [V5 final full directive — authoritative, all 89 sections](V5-Final-Full-Directive.md). Complete text extracted from the final owner-approved Word document, including proportionate quality control. Read in full on activation; subsequently retrieve relevant sections only.
+- [Consolidated artistic production and gameplay supplement](V5-Artistic-Production-Supplement.md) — mandatory five artistic and six VFX principles, efficient production, owner-approved references, character-specific integration. Supplements all 89 sections; not separate checkpoints.
+- [89-section traceability and acceptance register](V5-Traceability.md) — progress by requirement; evidence and limitations, not completion by feature count.
+- [Recovered playtest notes](Phase-16.3.md) · [16.4](Phase-16.4.md) · [16.5](Phase-16.5.md).
 - [Earlier condensed V5 directive](V5-Master-Directive.md) — historical reference, superseded by the final full directive.

@@ -1,3 +1,4 @@
+import {levelAt} from './expansion.ts'
 export const blessingInterval=5
 export const campaignBlessingInterval=3
 export const rewards={Hollowling:5,Barkbound:15,Thornstalker:10,Ruinboar:15,Blightwisp:20,Sporekeeper:20,Duskfang:10}
@@ -36,7 +37,8 @@ export class Progression{
   this.coins-=amount;return true
  }
  get target(){return 25+15*(this.level-1)}
- get masteryLevel(){return Math.min(30,1+Math.floor((Math.sqrt(1+this.mastery*8/100)-1)/2))}
+ bossReward(value:number){this.mastery+=value;if(this.masteryEarned!==null)this.masteryEarned+=value}
+ get masteryLevel(){return levelAt(this.mastery)}
  get paused(){return this.choices.length>0}
  reset(){
   this.interval=blessingInterval;this.level=1;this.xp=this.coins=this.earned=0;this.coinsEarned=this.masteryEarned=0;this.ranks=empty();this.choices=[]

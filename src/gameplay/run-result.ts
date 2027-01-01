@@ -24,7 +24,7 @@ export function validRunResult(value:unknown):value is RunResult{
  if(!value||typeof value!=='object')return false
  const r=value as RunResult
  return (r.character===undefined||playable(r.character))&&['defeat','clear'].includes(r.outcome)&&[r.waves,r.elapsed,r.kills,r.damage,r.level,r.xp,r.coins,r.masteryLevel,r.chests,r.discoveries].every(count)&&
- (r.endless===true||r.waves<=40)&&r.level>=1&&r.masteryLevel>=1&&r.masteryLevel<=30&&
+ (r.endless===true||r.waves<=40)&&r.level>=1&&r.masteryLevel>=1&&r.masteryLevel<=50&&
  (r.coinsEarned===null||count(r.coinsEarned))&&(r.masteryEarned===null||count(r.masteryEarned))&&
  Array.isArray(r.owned)&&r.owned.every(id=>ids.includes(id))&&Array.isArray(r.forged)&&r.forged.every(id=>Object.hasOwn(recipes,id))&&
  !!r.ranks&&Object.keys(upgrades).every(id=>count(r.ranks[id as Upgrade]))&&typeof r.newFragment==='boolean'&&

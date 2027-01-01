@@ -87,15 +87,15 @@ export function levelMenu(c:Combat,clear:()=>void,resume:()=>void,open:()=>void,
   prompt.hidden=c.magic.nearby<0||c.paused||c.defeated
   prompt.disabled=c.magic.available===0
   if(prompt.dataset.full!==String(prompt.disabled)){prompt.dataset.full=String(prompt.disabled);prompt.innerHTML=icon('chest')+(prompt.disabled?'All abilities collected':'<kbd data-input-action="interact">E</kbd> Open chest · Free')}
-  const key=[...c.magic.owned,...c.magic.forged,c.swordDamage,c.shieldDamage,run.ranks.power,run.ranks.haste,run.ranks.shield].join(',')
+  const key=[c.magic.owned.size,c.magic.forged.size,c.weaponIndex,c.swordDamage,c.shieldDamage,run.ranks.power,run.ranks.haste,run.ranks.shield].join(',')
   if(count!==c.magic.owned.size||key!==signature){
    signature=key
    discovered?.remember([...c.magic.owned].filter(id=>!c.magic.borrowed.has(id)))
    count=c.magic.owned.size;build.hidden=practice&&!document.querySelector('#app.campaign-ui')&&!count&&!c.magic.forged.size
-   build.innerHTML='<summary>Abilities · '+(count+2)+(c.magic.forged.size?' · Runes '+c.magic.forged.size:'')+'</summary>'+
-    '<p class="ability-row">'+icon('power')+'<span>'+c.spec.weapon+' <small>Manual / Auto option · Rank '+(run.ranks.power+1)+'</small></span><b>'+c.swordDamage+' dmg</b></p>'+
+   build.innerHTML='<summary>Recent abilities · '+count+(c.magic.forged.size?' · Runes '+c.magic.forged.size:'')+'</summary>'+
+    '<p class="ability-row">'+icon('power')+'<span>'+(c.smith?c.weapon.name:c.spec.weapon)+' <small>Manual / Auto option · Rank '+(run.ranks.power+1)+'</small></span><b>'+c.swordDamage+' dmg</b></p>'+
     '<p class="ability-row">'+icon('shield')+'<span>'+c.spec.ability+' <small>Q · '+c.shieldDamage+' dmg</small></span><b id="ability-shield-status">Ready</b></p>'
-   for(const id of c.magic.owned){
+   for(const id of [...c.magic.owned].slice(-4).reverse()){
     const [name,tier,,desc]=catalogue[id],row=document.createElement('p')
     row.className='ability-row';row.style.color=colours[tier];row.innerHTML=icon(id)+'<span>'+name+'<small>Automatic</small></span><b data-ability="'+id+'"></b>'
     row.title=tiers[tier]+' · '+desc;build.append(row)
@@ -105,7 +105,7 @@ export function levelMenu(c:Combat,clear:()=>void,resume:()=>void,open:()=>void,
   if(build.hasAttribute('open')){
   const shield=build.querySelector('#ability-shield-status')
   if(shield)shield.textContent=c.cooldown>0?c.cooldown.toFixed(1)+'s':'Ready'
-  for(const id of c.magic.owned){
+  for(const id of [...c.magic.owned].slice(-4).reverse()){
    const state=build.querySelector('[data-ability="'+id+'"]')
    if(state){
     const wait=c.magic.remaining(id)

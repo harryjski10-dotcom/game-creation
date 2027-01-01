@@ -26,7 +26,7 @@ export class Boss {
  readonly origin:Point
  phase=1;move='emerge';elapsed=0;time=0;duration=3.5;walking=false;stun=0;ai=true;preview=false;finished=false
  target:Point; yaw=0
- private hitApplied=false;private cursor=0;private rotationPhase=1;private connected=false;private phasePending=false;private armour=0;private start:Point
+ private hitApplied=false;private cursor=0;private rangedCursor=0;private rotationPhase=1;private connected=false;private phasePending=false;private armour=0;private start:Point
  constructor(readonly kind:BossKind,position:Point,hp=kind==='sentinel'?500:1000,readonly campaign=false){
   this.maxHp=Math.max(1,Math.round(hp));this.origin={...position};this.target={...position};this.start={...position}
   const motion=new EnemyMotion('Barkbound',position.x,position.z)
@@ -39,7 +39,7 @@ export class Boss {
  restorePhase(phase:number,hp:number){
   this.phase=Math.max(1,Math.min(this.phases,phase))
   this.actor.hp=Math.max(1,Math.min(this.maxHp,Math.round(hp)))
-  this.rotationPhase=this.phase;this.cursor=0
+  this.rotationPhase=this.phase;this.rangedCursor=this.cursor=0
  }
  get p(){return {x:this.actor.motion.x,y:this.actor.y,z:this.actor.motion.z}}
  get progress(){return Math.min(1,this.elapsed/this.duration)}
@@ -52,7 +52,7 @@ export class Boss {
   const floor=Math.ceil(this.maxHp*threshold)
   this.actor.hp=Math.max(floor,before-Math.max(1,Math.round(n*(this.vulnerable?1.4:this.armour>0?.6:1))))
   if(this.hp<=0)this.begin('defeat',3.2)
-  else if(threshold&&this.hp===floor&&!this.phasePending){this.phase++;this.rotationPhase=this.phase;this.cursor=0;this.armour=0;this.phasePending=true;this.begin('transform',2.8)}
+  else if(threshold&&this.hp===floor&&!this.phasePending){this.phase++;this.rotationPhase=this.phase;this.rangedCursor=this.cursor=0;this.armour=0;this.phasePending=true;this.begin('transform',2.8)}
   return before-this.hp
  }
  private begin(move:string,duration:number){this.move=move;this.duration=duration;this.elapsed=0;this.walking=false;this.hitApplied=false;this.connected=false;this.start=this.p}
@@ -74,17 +74,21 @@ export class Boss {
    if(d>this.actor.radius+3.1){this.walking=true;const speed=(this.kind==='sentinel'?2.1:3.3)+(this.phase-1)*1.1+(this.campaign?.7:0)
     this.setPosition(p.x+Math.sin(angle)*speed*dt,p.z+Math.cos(angle)*speed*dt,ground)}
    if(this.elapsed>=this.duration){
-    if(this.rotationPhase!==this.phase){this.rotationPhase=this.phase;this.cursor=0}
+    if(this.rotationPhase!==this.phase){this.rotationPhase=this.phase;this.rangedCursor=this.cursor=0}
     const keys=rotations[this.kind][this.phase-1]!
     const map=moves[this.kind] as Record<string,Skill>
     let move=keys[this.cursor%keys.length]!,a=map[move]!
     // Do not spend close-range swings into empty space. Preserve the sequence,
     // pursuing until the current attack can actually threaten the player.
     const limit=a.shape==='front'?this.actor.radius+1.5+a.radius-.8:a.shape==='self'&&a.damage?a.radius+.5:a.shape==='charge'?22:a.shape==='target'?18:Infinity
-    if(this.campaign&&d>limit){
+    const unreachableLeap=move==='leap'&&Math.hypot(player.x-this.origin.x,player.z-this.origin.z)>(this.kind==='sentinel'?12:28)+a.radius
+    if(this.campaign&&(d>limit||unreachableLeap)){
      if(this.elapsed<this.duration+1.5||d>24)return
-     const ranged=keys.find(k=>map[k]!.shape==='target');if(!ranged)return
-     move=ranged;a=map[move]!
+     // Keep the pending melee move for the player's return, but vary ranged pressure
+     // without targeting a leap beyond the boss's movement boundary.
+     const spells=keys.filter(k=>k!=='leap'&&map[k]!.shape==='target')
+     if(!spells.length)return
+     move=spells[this.rangedCursor++%spells.length]!;a=map[move]!
     }else this.cursor++
     this.yaw=angle;this.begin(move,a.duration)
     const reach=this.actor.radius+1.5

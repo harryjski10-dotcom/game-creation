@@ -32,7 +32,6 @@ body #title-screen{
 #title-screen .roster-card.selected:focus-visible,#title-screen .roster-card.selected:hover{outline:1px solid #ffe0a2;outline-offset:2px}
 #title-screen .roster-card.unavailable{opacity:1;color:#a8a69d;background:linear-gradient(130deg,#1e262d,#141a21);border-color:#504d43}
 #title-screen .portrait{width:100%;height:clamp(35px,8.5vh,92px);display:block;overflow:hidden;position:relative}
-#title-screen .ironclad-portrait{background-image:url('../../AI_MEMORY/references/character-menu-concept.jpg');background-size:820% auto;background-position:4.25% 38.3%;background-repeat:no-repeat;border:1px solid #a68046;background-color:#20252b}
 #title-screen .locked-portrait{background:radial-gradient(ellipse,#4c53593b,transparent 70%);display:grid;place-items:center}
 #title-screen .roster-lock{display:block;width:16px;height:14px;background:#958567;border:2px solid #a79b80;border-radius:2px;position:relative;box-shadow:0 2px 3px #0008}
 #title-screen .roster-lock::before{content:'';position:absolute;left:2px;right:2px;height:9px;border:2px solid #958567;border-bottom:0;border-radius:8px 8px 0 0;bottom:10px}
@@ -123,3 +122,91 @@ body #level-up button{border-radius:0}
 #title-screen .menu-stat,#title-screen .settings-sheet label,#title-screen .settings-sheet select{font-size:14px}
 #title-screen .codex-card p{font-size:12px}
 #title-screen .roster-panel{overflow-y:auto;min-height:0;padding-bottom:18px}
+
+/* Realm landing and equipment selection */
+body #title-screen[data-page=home]{background:linear-gradient(0deg,#050c13de,transparent 38%,#09233327 68%,#04121b88),linear-gradient(90deg,#06141abc,transparent 73%)}
+#title-screen .haven{display:flex;position:relative;align-items:center;flex-direction:column;justify-content:flex-start;min-height:100%;width:100%;padding:7vh 0 4vh;isolation:isolate;text-align:center}
+#title-screen .haven h1{font:700 clamp(32px,5.2vw,100px)/1.1 var(--ash-serif);letter-spacing:.024em;color:#fff3d1;margin:0;text-shadow:0 4px 0 #29180e,0 6px 16px #000;-webkit-text-stroke:1px #38291f}
+#title-screen .realm{font:600 clamp(11px,1vw,18px) var(--ash-serif);letter-spacing:.3em;color:#ffda82;text-shadow:0 2px 4px black;margin-top:1vh}
+#title-screen .mode-stack,#title-screen .utilities{display:grid;gap:clamp(8px,1.7vh,18px)}
+#title-screen .mode-stack{width:clamp(208px,21vw,355px);margin:auto 0;position:relative}
+#title-screen .haven button{cursor:pointer;position:relative;font:600 clamp(16px,1.5vw,26px) var(--ash-serif);letter-spacing:.025em;color:#fff3da;text-shadow:0 2px 3px #000;padding:clamp(7px,1.22vh,18px) 14px;background:linear-gradient(#343c40f7,#151f26f7);border:1px solid #c6ad7d;box-shadow:inset 0 0 0 3px #141a20,0 3px 0 #060a0dc9,0 4px 13px #0006;border-radius:3px}
+#title-screen .haven button.brass{font-size:clamp(23px,2.2vw,40px);letter-spacing:.1em;text-transform:uppercase;background:linear-gradient(#885130,#562719);border-color:#ffdd91}
+#title-screen .haven button:is(:hover,:focus-visible){color:#ffe09a;border-color:#ffdc83;box-shadow:inset 0 0 0 3px #191715,0 0 16px #ffc96d70;outline:1px solid #ffda89;outline-offset:3px}
+#title-screen .haven button:before{display:none}
+#title-screen .objectives,#title-screen .utilities,#title-screen .best-time,#title-screen .haven .hero-link{position:absolute}
+#title-screen .objectives{left:2.5vw;top:5vh;width:24vw;text-align:left}
+#title-screen .questline{display:grid;grid-template-columns:clamp(25px,3vw,52px) 1fr auto;align-items:center;gap:10px;background:#0c171eed;border:1px solid #998665;padding:clamp(6px,1.1vh,14px);box-shadow:0 3px 9px #0005;margin:7px 0}
+#title-screen .questline .sigil{width:100%;height:auto;filter:drop-shadow(0 3px 1px #0009)}
+#title-screen .questline strong{display:block;font:600 clamp(12px,1.17vw,20px) var(--ash-serif);color:#ffdf91}
+#title-screen .questline span,#title-screen .questline b{font:500 clamp(11px,.93vw,16px) var(--ash-sans);color:#ece8da}
+#title-screen .questline b{color:#bbda97;align-self:end}
+#title-screen .questline progress{display:block;width:100%;height:6px;accent-color:#9cca6c;margin-top:5px;background:#364147;border:0}
+#title-screen .questline progress::-webkit-progress-bar{background:#344049}
+#title-screen .questline progress::-webkit-progress-value{background:#abcf7c}
+#title-screen .utilities{left:2.5vw;bottom:5vh;width:clamp(140px,13vw,235px)}
+#title-screen .utilities button{font-size:clamp(13px,1.17vw,18px)}
+#title-screen .utilities a{color:#d4c4aa;font:500 12px var(--ash-sans)}
+#title-screen .best-time{right:3vw;top:5vh;font:600 14px var(--ash-serif);text-shadow:0 2px 3px black}
+#title-screen .haven .hero-link{right:9vw;bottom:7vh;width:26vw;display:grid;gap:5px;background:linear-gradient(#10202dd9,#0c141a);padding:2vh 8px}
+#title-screen .hero-link strong{font:700 clamp(20px,2.15vw,42px) var(--ash-serif)}
+#title-screen .hero-link small,#title-screen .hero-link span{font:600 clamp(11px,1vw,17px) var(--ash-sans);color:#f1d494}
+#title-screen .hero-link small{letter-spacing:.16em}
+#title-screen .gear-tabs{display:flex;gap:6px;margin:0 0 15px}
+#title-screen .gear-tabs button,#title-screen .pick,#title-screen .equipped-line{background:#121c24;border:1px solid #76674e;color:#f6e7c7;cursor:pointer;padding:10px;font:600 14px var(--ash-sans);text-transform:none}
+#title-screen .gear-tabs button{flex:1}
+#title-screen .gear-tabs [aria-pressed=true],#title-screen .pick[aria-pressed=true]{background:#42331f;border-color:#eaca7c;color:#ffe4a2}
+#title-screen .pick,#title-screen .equipped-line,#title-screen .progress-line{display:flex;align-items:center;gap:10px;width:100%;margin:5px 0;text-align:left}
+#title-screen .pick small{display:block;font-size:11px;color:#cbc3b2;margin-top:3px}
+#title-screen .pick b,#title-screen .equipped-line b{margin-left:auto;color:#f3d08c;font-size:12px}
+#title-screen .pick:disabled{opacity:.72;cursor:default}
+#title-screen .pick[aria-pressed=true] b{color:#bfeb98}
+#title-screen .dyes{display:flex;width:38px;height:24px;gap:2px;transform:skew(-12deg)}
+#title-screen .dyes i{flex:1}
+#title-screen .loadout h3{margin-top:14px}
+#title-screen .equipped-line{justify-content:space-between;flex-wrap:wrap;font-size:13px}
+#title-screen .progress-line{justify-content:space-between;font:500 13px var(--ash-sans);padding:11px 0;border-bottom:1px solid #cab28a42}
+#title-screen .progress-line span{color:#ddd3bd;text-align:right}
+#title-screen .roster-card:not(.unavailable) .sigil{opacity:1;filter:none}
+#title-screen .character-info small:empty{display:none}
+#title-screen .character-info [data-preview-status]{display:block;margin-bottom:6px}
+#app.campaign-ui #hud-shortcuts [data-running=true] b{color:#bbef91}
+@media(max-width:900px){
+ #title-screen .objectives{width:28vw}
+ #title-screen .questline{grid-template-columns:1fr auto;gap:4px}
+ #title-screen .questline .sigil{display:none}
+ #title-screen .menu-header{grid-template-columns:1fr}
+ #title-screen .menu-header nav{justify-content:start}
+}
+@media(max-width:680px){
+ #title-screen .haven{padding:5vh 14px 30px;gap:16px}
+ #title-screen .haven h1{font-size:9vw}
+ #title-screen .haven :is(.objectives,.utilities,.best-time),#title-screen .haven .hero-link{position:static;width:100%}
+ #title-screen .haven .mode-stack{width:64%;margin:5vh 0 0;align-self:start}
+ #title-screen .utilities{grid-template-columns:repeat(2,1fr);align-items:center}
+ #title-screen .objectives{order:5;display:grid;grid-template-columns:1fr 1fr;gap:5px}
+ #title-screen .gear-tabs button{font-size:12px;padding:8px 4px}
+}
+#title-screen .haven button,#title-screen .gear-tabs button{text-align:center}
+#title-screen .haven h1{-webkit-text-stroke:0;text-shadow:0 3px 0 #302015,0 6px 13px #050b12}
+#title-screen .gear-tabs [aria-pressed=true],#title-screen .pick[aria-pressed=true]{box-shadow:inset 3px 0 #fada92}
+#title-screen .pick small{letter-spacing:.03em}
+#title-screen .pick[aria-pressed=true]:focus-visible{outline:1px solid #fff2ab;outline-offset:2px}
+#title-screen .character-info [data-preview-status]:empty{display:none}
+body #title-screen[data-page=characters] .character-info{background:linear-gradient(#0b181ddd,#081015f2)!important;border-top:1px solid #ceab73!important;padding:9px 12px}
+body #title-screen .character-preview-controls .rotate-controls{position:absolute;top:34%;width:95%;justify-content:space-between;pointer-events:none}
+body #title-screen .rotate-controls button{pointer-events:auto}
+body #title-screen .character-info .preview-actions{display:flex;gap:8px}
+body #title-screen .character-info .preview-actions button{flex:1;font-size:18px;background:#242f35!important;border:1px solid #967b51!important;padding:7px;text-align:center}
+body #title-screen .character-info .preview-actions button.menu-primary{background:linear-gradient(#79442b,#4a2317)!important;color:#ffe3a8!important}
+#title-screen .roster-panel .gear-tabs{position:sticky;top:0;background:#0b171c;z-index:3}
+#title-screen .character-info .equipped-line{font-size:clamp(11px,.95vw,15px);padding:7px;gap:5px}
+#title-screen .roster-panel .mastery-progress{margin-bottom:12px}
+#title-screen .character-info [data-preview-status]:not(:empty){font:13px/1.3 var(--ash-sans);letter-spacing:0}
+body #title-screen .roster-panel .roster-card.selected{background:#e1ba5626!important;box-shadow:inset 0 0 0 1px #c49850!important}
+/* Search and count remain usable when the Codex grows. */
+#title-screen .codex-search{display:grid;gap:4px;margin:0 0 6px}
+#title-screen .codex-search input{width:100%;padding:10px 8px;font:400 14px var(--ash-sans)}
+#title-screen [data-codex-count]{margin:0 0 12px;color:#d7c8aa}
+#title-screen .best-time small{display:block;font:400 12px/1.5 var(--ash-sans);color:#e1d5be;margin-top:3px}
+#title-screen .record-sheet h4{font:600 15px var(--ash-serif);color:#e1c897;margin:9px 0 2px}

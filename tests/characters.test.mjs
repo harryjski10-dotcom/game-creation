@@ -393,7 +393,7 @@ test('both default sprint keys accelerate every playable form and release back t
    }
    const run=steady()
    assert.ok(run>0,id)
-   for(const code of ['KeyZ','ShiftRight']){
+   for(const code of ['ShiftLeft','ShiftRight']){
     key(code)
     assert.ok(steady()>run*1.2,id+' '+code)
     key(code,'keyup')

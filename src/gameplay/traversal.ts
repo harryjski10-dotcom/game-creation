@@ -30,7 +30,7 @@ export class Acrobatics {
  get phase(){return Math.min(1,this.time/this.duration)}
 }
 export class Traversal {
- running=false;wallTime=0;side=0;plunge=false;blast=false;recharge=0
+ running=false;wallTime=0;side=0;plunge=false;diveTime=0;blast=false;recharge=0
  private slideDelay=0; private boost=0; private charge=0; private held=false
  extra=true; wallLock=0; lifting=0; slide=false; drifting=false; glide=false; floating=false; landing=0; bank=0
  readonly kit:Kit; readonly grapple?:Grapple;readonly wind?:Acrobatics
@@ -44,6 +44,11 @@ export class Traversal {
    if(dx>.38&&dx<.52&&dz<.43)return {x:Math.sign(x),z:0}
    if(dz>.38&&dz<.52&&dx<.43)return {x:0,z:Math.sign(z)}
   }
+ }
+ dive(m:Movement){
+  this.plunge=true;this.diveTime=0;m.dashRemaining=0
+  m.velocity.y=Math.max(1,m.velocity.y*.55);m.velocity.x*=.5;m.velocity.z*=.5
+  this.grapple?.release()
  }
  prepare(m:Movement,i:Intent,dt:number){
   this.grapple?.step(m,i,dt)
@@ -61,8 +66,8 @@ export class Traversal {
    m.didJump=true;v.x=wall.x*8;v.z=wall.z*8;v.y=m.profile.jumpSpeed;this.wallLock=.24;m.dashRemaining=0
    this.wind?.start('dismount',.68)
   }else if(i.jump&&!m.grounded&&f.double&&this.extra){m.didJump=true;v.y=m.profile.jumpSpeed;this.extra=false;this.wind?.start('tuck',.63)}
-  if(f.smash&&i.ability&&!m.grounded&&!this.recharge&&!this.plunge){
-   this.plunge=true;m.dashRemaining=0;v.y=-18;v.x*=.5;v.z*=.5
+  if(((i.attackPressed??i.attack)||f.smash&&i.ability)&&!m.grounded&&!this.recharge&&!this.plunge&&!i.block){
+   this.dive(m)
   }
   const along=wall?i.x*wall.z-i.z*wall.x:0
   this.running=!!wall&&f.wallRun&&!this.wallLock&&!this.plunge&&!m.dashRemaining&&Math.abs(along)>.25&&this.wallTime<1.2&&i.x*wall.x+i.z*wall.z<=0
@@ -80,7 +85,7 @@ export class Traversal {
   this.floating=!this.plunge&&!this.running&&!!i.heldJump&&!m.grounded&&(f.float||f.lift)
   this.drifting=!!i.slide&&f.drift&&m.grounded&&!m.dashRemaining&&Math.hypot(v.x,v.z)>4
   this.slide=!!i.slide&&f.slide&&m.grounded&&!this.drifting&&!m.dashRemaining
-  if(this.slide&&!this.held&&!this.slideDelay){
+  if(this.slide&&!f.ice&&!this.held&&!this.slideDelay){
    const speed=Math.hypot(v.x,v.z),heading=speed>1?Math.atan2(v.x,v.z):i.x||i.z?Math.atan2(i.x,i.z):m.facing
    const start=Math.max(speed,Math.min(13,m.profile.sprintSpeed+2))
    v.x=Math.sin(heading)*start;v.z=Math.cos(heading)*start;this.slideDelay=.8
@@ -108,13 +113,14 @@ export class Traversal {
    v.x+=grade(.3,0)*24*dt;v.z+=grade(0,.3)*24*dt
    const scale=Math.min(1,22/Math.max(1,Math.hypot(v.x,v.z)));v.x*=scale;v.z*=scale
   }
+  if(f.ice)return m.stopping?(this.slide?.95:.13):.46
   if(this.slide||this.drifting)return moving?(this.drifting?.16:.10):.025
-  if(f.ice)return moving?.46:.022
+
   return 1
  }
  vertical(m:Movement,dt:number){
   const f=this.kit.features,v=m.velocity
-  if(this.plunge){v.y=-19;return}
+  if(this.plunge){this.diveTime+=dt;v.y=this.diveTime<.14?Math.max(.3,v.y):Math.max(-24,v.y-86*dt);return}
   if(this.running)return
   if(this.glide)v.y=Math.max(-2,v.y)
   if(this.floating&&f.lift&&this.lifting<1.2){this.lifting+=dt;v.y+=(3.4-v.y)*(1-Math.exp(-7*dt))+23*dt}
@@ -122,7 +128,7 @@ export class Traversal {
  }
  land(m:Movement,impact:number,i:Intent){
   if(this.wind)this.wind.kind=undefined
-  if(this.plunge){this.plunge=false;this.blast=true;this.recharge=3;this.landing=1;return}
+  if(this.plunge){this.plunge=false;this.blast=true;this.recharge=1.5;this.landing=1;return}
   if(this.kit.features.impact&&impact>4)this.landing=Math.min(1,impact/9)
   if(this.kit.features.bounce&&impact>3&&!i.slide){
    m.velocity.y=Math.min(13,impact*.84+2);m.grounded=false;this.extra=true;this.lifting=0

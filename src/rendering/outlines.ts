@@ -3,10 +3,10 @@ import type {Scene} from '@babylonjs/core/scene'
 import type {Mesh} from '@babylonjs/core/Meshes/mesh'
 import {Color3} from '@babylonjs/core/Maths/math.color'
 import type {Mode} from './graphics'
-type Camera='Normal'|'Close'|'Tactical'
+type Camera='Portrait'|'Normal'|'Close'|'Tactical'
 type Role='hero'|'enemy'|'boss'
 export function silhouetteWidth(mode:Mode,camera:Camera,role:Role){
- const base=camera==='Close'?.012:camera==='Tactical'?.041:.030
+ const base=camera==='Portrait'?.004:camera==='Close'?.012:camera==='Tactical'?.041:.030
  return base*(mode==='Retro'?1:mode==='Smooth'?.82:.64)*(role==='boss'?1.46:role==='hero'?1.06:1)
 }
 const scenes=new WeakMap<Scene,{mode:Mode,camera:Camera,meshes:Map<Mesh,Role>}>()
