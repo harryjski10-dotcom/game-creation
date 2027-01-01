@@ -143,3 +143,5 @@ Evidence covers `4e178f0` through the recovered integration `9e958b5` and latest
 - Combat logic on ±24% diagonal slopes hit stationary targets and missed sidesteps. Two mirrored 23 m Sentinel paths used three ranged spells in phase two. Frontal active guard took 7 of 28 damage. Rear and area controls took 28. Pooled projectile flags cleared across a form switch.
 
 Supplement applied: §16 Windstrider directional jumps, §42 Gravecaller formation and §12 native Smooth default have targeted technical evidence; §§21–36 representative ground-impact production remains partial (needs final visual/audio acceptance). All wider modelling, abilities, battle feel and quality gates remain active.
+
+Fifth increment: original Rift Rider equipment/board, Frostweaver skates and eight Runesmith weapon forms, corresponding movement and arsenal interfaces integrated under artistic supplement. Headless geometry/attachment checks passed; live artistic, controller and wider 8+ acceptance remain open. All 89 sections stay in scope.

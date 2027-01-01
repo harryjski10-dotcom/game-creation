@@ -42,32 +42,72 @@ export function runesmith({mesh,spine,head,arms,legs}:Bones){
   for(const y of [-.187,-.11])shell('straps',elbow,bronze,[[y,.123,.122],[y+.033,.124,.121]],16)
   shell('fist',wrist,leather,[[-.123,0,0,.023],[-.082,.081,.094,.022],[.02,.081,.078],[.044,.068,.069]],14)
  }
+ // All eight heads use the same wrist socket. Keep the grip at unit scale so
+ // switching from the short pair to a siege weapon never enlarges the fist.
  const tool=joint('forge hammer',arms[1]!.wrist,0,-.022,.019)
- shell('handle',tool,leather,[[-.249,0,0],[-.192,.058,.058],[0,.033,.033],[.433,.045,.045],[.553,.045,.045]],12)
- joint('impact tip',tool,0,.64)
- const anvil=joint('forged head',tool,0,.492)
- anvil.rotation.z=Math.PI/2
- for(const s of [-1,1]){
-  const rows=(values:number[][])=>values.map(([y=0,r=0])=>[s*y,r,r] as const)
-  shell('hammer face',anvil,iron,rows([[0,.132],[.112,.149],[.188,.105],[.239,.146],[.266,.139],[.267,0]]),8)
-  shell('binding',anvil,bronze,rows([[.068,.144],[.104,.158],[.141,.14]]),8)
-  tube('rune',anvil,light,[[0,.059,s*.133],[.069,.003,s*.143],[0,-.061,s*.133],[-.068,0,s*.146],[0,.059,s*.133]],[.009,.009,.009,.009,.009],6)
+ const tip=joint('impact tip',tool,0,.64)
+ const edge=material('honed edge','#b8ced8','steel')
+ const heads=['forged head','longsword','axe edge','spear','right hammer','greatsword','siege maul','worldbreaker'].map(name=>joint(name,tool))
+ const twin=joint('left hammer',arms[0]!.wrist,0,-.022,.019)
+ for(const shaft of [tool,twin]){
+  shell('bound grip',shaft,leather,[[-.17,.042,.042],[0,.034,.034],[.14,.04,.04]],10)
+  shell('counterweight',shaft,bronze,[[-.225,0,0],[-.19,.06,.06],[-.15,.046,.046]],8)
+  for(const y of [-.13,.1])shell('grip ferrule',shaft,trim,[[y,.044,.044],[y+.027,.045,.045]],10)
  }
- const blade=joint('longsword',tool)
- shell('blade',blade,iron,[[.11,.072,.025],[.89,.052,.023],[1.12,0,0]],6)
- tube('guard',blade,bronze,[[-.2,.1,0],[0,.13,0],[.2,.1,0]],[.03,.04,.03],8)
- tube('fuller',blade,light,[[0,.16,.026],[0,.87,.024]],[.011,.004],6)
- const axe=joint('axe edge',tool)
- shell('cleaver',axe,iron,[[.27,.02,.24,.15],[.5,.057,.2,.13],[.73,.01,.29,.16]],8)
- const spear=joint('spear',tool)
- tube('shaft',spear,bronze,[[0,-.54,0],[0,1.21,0]],[.03,.032],8)
- shell('spearhead',spear,iron,[[1.15,0,0],[1.29,.083,.05],[1.58,0,0]],6)
- const twin=joint('left hammer',arms[0]!.wrist)
- tube('handle',twin,leather,[[0,-.12,0],[0,.4,0]],[.035,.03],8)
- tube('hammer',twin,bronze,[[-.18,.39,0],[.18,.39,0]],[.119,.119],8)
- const crown=joint('ancient seal',anvil)
- for(const side of [-1,1])for(const y of [-.18,0,.18])
-  tube('etched lightning',crown,light,[[0,y-.05,.15*side],[.068,y,.15*side],[0,y+.05,.15*side],[-.068,y,.15*side],[0,y-.05,.15*side]],[.012,.012,.012,.012,.012],6)
+ const haft=(root:typeof tool,y:number)=>{
+  tube('haft',root,iron,[[0,.12,0],[0,y,0]],[.037,.044],10)
+  shell('collar',root,bronze,[[y-.16,.052,.052],[y-.09,.067,.067],[y,.054,.054]],10)
+ }
+ const hammer=(root:typeof tool,y:number,r:number,width:number)=>{
+  haft(root,y)
+  const cross=joint('crosshead',root,0,y)
+  cross.rotation.x=Math.PI/2
+  shell('hammer face',cross,iron,[[-width,0,0],[-width,r,r],[-width*.76,r*1.06,r*1.06],[-width*.52,r*.75,r*.75],[0,r,r],[width*.52,r*.75,r*.75],[width*.76,r*1.06,r*1.06],[width,r,r],[width,0,0]],8)
+  for(const s of [-1,1]){
+   const z=s*.83*width
+   shell('striking band',cross,bronze,[[z-.022,r*1.08,r*1.08],[z+.022,r*1.08,r*1.08]],8)
+   tube('brand',root,light,[[s*r,y+.072,0],[s*r,y,.061],[s*r,y-.072,0],[s*r,y,-.061],[s*r,y+.072,0]],[.011,.011,.011,.011,.011],6)
+  }
+ }
+ hammer(heads[0]!,.5,.14,.26)
+ for(const s of [-1,1]){
+  const sword=heads[1]!,great=heads[5]!,axe=heads[2]!,lance=heads[3]!
+  tube('swept quillon',sword,bronze,[[0,.16,0],[s*.14,.15,0],[s*.23,.21,0]],[.035,.025,.009],8)
+  tube('sunken fuller',sword,light,[[0,.2,s*.032],[0,.78,s*.025],[0,.93,s*.023]],[.009,.007,.001],6)
+  tube('hooked guard',great,bronze,[[0,.21,0],[s*.19,.24,0],[s*.29,.14,0],[s*.31,.19,0]],[.048,.03,.021,.005],8)
+  tube('inlaid chevron',great,light,[[-.089,.44,s*.043],[0,.32,s*.047],[.089,.44,s*.043]],[.008,.014,.008],6)
+  tube('wing',lance,bronze,[[0,.98,0],[s*.125,1.06,0],[s*.15,1.22,0]],[.034,.027,.003],8)
+  tube('axe engraving',axe,trim,[[s*.046,.49,.23],[s*.061,.62,.14],[s*.046,.77,.22]],[.01,.014,.008],6)
+ }
+ shell('leaf blade',heads[1]!,edge,[[.14,.061,.033],[.37,.078,.03],[.91,.041,.023],[1.14,0,0]],8)
+ const axe=heads[2]!
+ haft(axe,.7)
+ shell('bearded edge',axe,edge,[[.23,.003,0,.39],[.39,.034,.102,.306],[.56,.059,.24,.18],[.7,.068,.226,.16],[.83,.038,.158,.227],[.91,.002,0,.41]],10)
+ tube('rear pick',axe,iron,[[0,.63,0],[0,.65,-.127],[0,.55,-.265]],[.088,.066,.003],8)
+ const spear=heads[3]!
+ haft(spear,1.12)
+ tube('butt spike',spear,iron,[[0,-.14,0],[0,-.5,0],[0,-.63,0]],[.033,.043,.002],8)
+ shell('lance point',spear,edge,[[1.06,.035,.035],[1.22,.089,.055],[1.65,0,0]],8)
+ for(const hand of [heads[4]!,twin]){
+  hammer(hand,.36,.095,.158)
+  shell('punch spike',hand,edge,[[.436,.063,.063],[.575,0,0]],6)
+ }
+ const great=heads[5]!
+ shell('broad blade',great,edge,[[.2,.084,.052],[.39,.13,.047],[.6,.088,.04],[1.27,.106,.038],[1.55,0,0]],8)
+ shell('black fuller',great,iron,[[.24,.045,.055],[.55,.044,.046],[1.13,.018,.042],[1.32,0,0]],6)
+ const siege=heads[6]!
+ hammer(siege,.78,.226,.39)
+ for(const s of [-1,1]){
+  tube('gusset',siege,bronze,[[0,.4,0],[0,.55,s*.186],[0,.63,s*.265]],[.039,.044,.061],8)
+  for(const x of [-.1,.1])tube('breaker teeth',siege,edge,[[x,.78,s*.38],[x,.78,s*.49]],[.076,.005],6)
+ }
+ const world=heads[7]!
+ haft(world,.62)
+ shell('heart of the forge',world,light,[[.54,0,0],[.77,.121,.13],[1.03,0,0]],6)
+ for(const s of [-1,1]){
+  tube('split crown',world,bronze,[[0,.48,0],[0,.59,s*.23],[0,.84,s*.32],[0,1.09,s*.23]],[.066,.082,.098,.003],8)
+  tube('rune fluke',world,edge,[[0,.56,s*.23],[0,.73,s*.46],[0,.98,s*.58]],[.034,.102,.002],8)
+ }
  const echo=joint('spectral predecessor',spine)
  tube('spectral haft',echo,light,[[0,-.36,0],[0,.48,0]],[.022,.022])
  const oldBlade=joint('spectral point',echo)
@@ -97,10 +137,11 @@ export function runesmith({mesh,spine,head,arms,legs}:Bones){
    shard.setEnabled(t>0)
    if(t)shard.position.set(.32*flash*Math.sin(i*4+t*7),i*.07,.32*flash*Math.cos(i*4+t*7))
   }
-  anvil.setEnabled([0,4,6,7].includes(w));crown.setEnabled(w===7)
-  blade.setEnabled(w===1||w===5);axe.setEnabled(w===2);spear.setEnabled(w===3);twin.setEnabled(w===4)
-  tool.scaling.setAll([1,.89,1.22,1,.78,1.32,1.68,1.52][w]!*(1-flash*.97))
-  if(w===4)twin.rotation.x=.5+(combo%2?-1:1)*hit*1.8
+  for(let i=0;i<heads.length;i++)heads[i]!.setEnabled(i===w)
+  twin.setEnabled(w===4)
+  tip.position.y=[.64,1.14,.91,1.65,.575,1.55,1.006,1.09][w]!
+  tool.scaling.setAll(1-flash*.97)
+  twin.scaling.setAll(1-flash*.97)
   arms[1]!.arm.rotation.x-=flash*1.6
   if(w===3)arms[1]!.arm.rotation.x-=.65+hit*.55
   if(w===5)arms[1]!.arm.rotation.z+=.56*(1-hit)
@@ -114,7 +155,11 @@ export function runesmith({mesh,spine,head,arms,legs}:Bones){
    arm.rotation.x-=side>0?1.24*wind+.89*hit+.39*follow+.58*ward:1.02*ward+.45*wind+.85*pulse
    arm.rotation.z+=side*(.24+.22*wind-.27*ward)
    elbow.rotation.x-=.37+.37*wind-.56*hit+.31*ward
-   if(side>0)grip(tool,arm,elbow,.19-.82*wind+1.24*hit+.64*follow+1.01*pulse,sweep*(wind-hit),-.14+sweep*wind)
+   if(side>0){
+    const lift=[.82,.55,1.02,.26,.59,.94,1.22,1.09][w]!
+    const pitch=w===3?1.14-.31*wind+.42*hit:.19-lift*wind+1.24*hit+.64*follow+1.01*pulse
+    grip(tool,arm,elbow,pitch,sweep*(wind-hit),-.14+sweep*wind)
+   }else if(w===4)grip(twin,arm,elbow,.26+(combo%2?wind:hit)*1.19,-sweep*(wind-hit),.2)
   }
   shield.setEnabled(ward>.01);shield.scaling.setAll(ward*(1+.11*impact))
  }

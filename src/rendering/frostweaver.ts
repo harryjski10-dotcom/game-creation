@@ -1,9 +1,10 @@
 import type {Bones,Pose} from './seal-rig'
 
 export function frostweaver({mesh,spine,head,hip,arms,legs}:Bones){
- const {joint,shell,tube,material}=mesh
+ const {joint,shell,tube,material,geom}=mesh
  const velvet=material('midnight velvet','#233450','cloth'),silk=material('woven silk','#447eac','cloth')
  const silver=material('white gold','#c7d6dc','steel',false,true),ice=material('crystal','#90e8fc','brass',true)
+ const sole=material('skate midnight steel','#263544','steel'),edge=material('skate polished edge','#e0eff5','steel',false,true),hide=material('skate boot seams','#14263e','organic',false,true)
  const skin=material('skin','#b9846a','organic',false,true),hair=material('platinum braid','#d6d7e5','cloth'),eye=material('eyes','#212338','cloth',false,true)
  const train=joint('split train',hip)
  shell('gown',spine,velvet,[[-.099,.2,.16],[.047,.172,.142],[.172,.148,.124],[.268,.175,.149],[.394,.215,.17],[.472,.223,.138],[.542,.124,.109],[.614,.065,.065]],28,.021)
@@ -26,6 +27,8 @@ export function frostweaver({mesh,spine,head,hip,arms,legs}:Bones){
   tube('brow',head,velvet,[[s*.016,.161,.103],[s*.061,.172,.09],[s*.09,.17,.063]],[.003,.006,.001],6)
   tube('curl',head,hair,[[0,.275,.094],[s*.087,.219,.073],[s*.113,.139,.037],[s*.101,.027,.069],[s*.124,-.058,.057]],[.045,.036,.027,.021,.003],8)
   tube('coronet',head,silver,[[s*.048,.201,.109],[s*.124,.26,.059],[s*.155,.358,-.009]],[.014,.024,.001],6)
+  tube('skirt seam',train,velvet,[[s*.165,.035,.061],[s*.218,-.19,.071],[s*.268,-.38,.023],[s*.33,-.565,-.055]],[.008,.01,.013,.015],8)
+  tube('hem edging',train,silver,[[s*.188,-.548,.142],[s*.287,-.557,.083],[s*.35,-.574,-.088]],[.012,.012,.014],8)
   tube('embroidery',spine,silver,[[0,.132,.138],[s*.079,.339,.166],[s*.151,.438,.147],[s*.222,.488,.058]],[.011,.015,.013,.004],8)
   for(let i=0;i<4;i++)tube('mantle crystals',spine,i===1?ice:silver,[[s*.185,.464,.096-i*.059],[s*.254,.515,.108-i*.072],[s*(.288+i*.024),.586+i*.036,.11-i*.101]],[.047,.052,.001],5)
  }
@@ -33,9 +36,39 @@ export function frostweaver({mesh,spine,head,hip,arms,legs}:Bones){
   shell('legging',leg,velvet,[[-.485,.074,.072],[-.296,.091,.106],[-.074,.101,.134],[.048,.094,.109]],16)
   shell('boot',knee,velvet,[[-.429,.066,.076],[-.303,.055,.063],[-.167,.084,.098],[-.032,.077,.094],[.067,.083,.086]],16)
   shell('silver cuff',knee,silver,[[-.073,.084,.103],[.027,.093,.106]],18)
-  tube('polished skate runner',ankle,silver,[[0,-.113,-.119],[0,-.15,-.08],[0,-.15,.166],[0,-.13,.236],[0,-.081,.25]],[.012,.018,.018,.016,.009],8)
-  for(const z of [-.047,.14])tube('runner bracket',ankle,ice,[[0,-.066,z],[0,-.144,z]],[.032,.019],8)
-  shell('shoe',ankle,velvet,[[-.087,.003,.003],[-.082,.076,.16,.061],[-.029,.078,.171,.058],[.03,.071,.123,.032],[.061,.062,.072]],16)
+  // Blade is a shaped metal plate, not a round rod. The curved toe and
+  // heel, hollow-looking stanchions and fitted boot share the ankle socket.
+  const skate=joint('ice skate assembly',ankle)
+  shell('fitted skate boot',skate,velvet,[[-.09,.002,.004],[-.084,.083,.197,.069],[-.035,.085,.184,.063],[.028,.073,.13,.017],[.083,.071,.087,-.028],[.113,.065,.077,-.032]],24,.018)
+  shell('stitched sole',skate,sole,[[-.097,.079,.193,.068],[-.083,.085,.19,.064],[-.065,.084,.188,.066]],24,.015)
+  shell('silver toe cap',skate,silver,[[-.068,.079,.052,.203],[-.034,.073,.066,.208],[.011,.049,.046,.208],[.022,0,0,.208]],16,0,-1.57,1.57)
+  shell('heel support',skate,sole,[[-.066,.065,.045,-.09],[-.013,.072,.047,-.092],[.061,.059,.033,-.083]],18,0,1.57,4.71)
+  // Side-cut blade with a bright sharpened lower edge and engraved rib.
+  const plate=(name:string,f:typeof silver,profile:readonly (readonly [number,number])[],halfWidth:number)=>{
+   const pos:number[]=[],uv:number[]=[],ix:number[]=[],n=profile.length
+   for(const x of [-halfWidth,halfWidth])for(const [z,y] of profile){pos.push(x,y,z);uv.push((z+.18)/.49,(y+.18)/.12)}
+   for(const [i,j,k] of [[0,1,8],[1,7,8],[1,2,7],[2,6,7],[2,3,6],[3,5,6],[3,4,5]] as const)ix.push(i,j,k,n+i,n+k,n+j)
+   for(let i=0;i<n;i++){const j=(i+1)%n;ix.push(i,j+n,j,i,i+n,j+n)}
+   geom(name,skate,f,pos,ix,uv)
+  }
+  plate('sculpted swept runner',silver,[[-.154,-.107],[-.109,-.11],[.204,-.111],[.269,-.068],[.279,-.095],[.237,-.148],[.173,-.166],[-.077,-.166],[-.133,-.149]],.023)
+  plate('sharpened ice edge',edge,[[-.13,-.145],[-.077,-.16],[.173,-.16],[.237,-.142],[.279,-.095],[.237,-.154],[.173,-.173],[-.077,-.173],[-.137,-.156]],.027)
+  for(const z of [-.061,.143]){
+   shell('runner mounting plate',skate,sole,[[-.101,.041,.044,z],[-.082,.053,.05,z]],14)
+   tube('curved runner post',skate,silver,[[0,-.095,z],[0,-.121,z+.011],[0,-.145,z]],[.028,.018,.022],10)
+  }
+  for(const side of [-1,1]){
+   tube('boot contour seam',skate,hide,[[side*.058,.075,-.055],[side*.078,.015,.029],[side*.079,-.023,.11],[side*.063,-.042,.2]],[.004,.005,.005,.003],6)
+   tube('blade engraved rib',skate,sole,[[side*.024,-.13,-.105],[side*.024,-.125,.073],[side*.024,-.123,.207]],[.003,.004,.003],6)
+   for(let i=0;i<3;i++){
+    const z=.037+i*.037,y=.048-i*.023
+    tube('lace eyelet',skate,silver,[[side*.046,y,z],[side*.061,y-.007,z+.009]],[.008,.009],7)
+    tube('crossed lacing',skate,hide,[[side*.05,y,z],[-side*.05,y-.023,z+.037]],[.006,.006],7)
+   }
+  }
+  shell('ankle clasp',skate,silver,[[.054,.074,.08,-.011],[.075,.081,.092,-.011],[.09,.075,.085,-.011]],18)
+  shell('frost crystal heel emblem',skate,ice,[[-.035,0,0,-.139],[.003,.025,.015,-.14],[.047,0,0,-.136]],5)
+
  }
  for(const {arm,elbow,wrist} of arms){
   shell('sleeve',arm,silk,[[-.349,.066,.065],[-.211,.074,.078],[-.121,.078,.085],[-.042,.118,.121],[.079,.084,.092],[.097,0,0]],18,.036)

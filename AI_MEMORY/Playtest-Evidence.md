@@ -37,3 +37,6 @@
 - Two graphics default/mode tests passed; production build passed (large runtime chunk warning). Audio not listened to. No new numerical quality rating.
 
 - Independent review: 160/160 Windstrider directions across 20 camera angles passed. Gravecaller 2 kills/1 XP drop verified through actual Combat.step. Converted melee previously struck at 8m when target escaped; now target locked during windup, range/height/line of sight rechecked at release. New regression passed, three formation assertions passed (settling fixture permits up to 5 seconds to settle after conversion recovery). Ground-impact four overlapping events could consume 1024/1152 quads; now reduced detail at low budget, skip cosmetic impact when nearly saturated. Typecheck passed after these fixes.
+
+## Fifth increment
+- Independent headless inspection: finite geometry/indices/transforms and preserved sockets on all three characters; six Rift Rider sole points within 0.1 mm during 180-frame pose test; Frostweaver 510 settled idle/walk/sprint frames at 6 mm blade contact after correcting plate triangulation/normals and grounded pose; eight visible Runesmith weapon combinations. Targeted arsenal test covers grips, swaps and finisher classes. Not a live artistic/performance rating.

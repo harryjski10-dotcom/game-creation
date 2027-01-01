@@ -10,11 +10,24 @@ import type {Movement} from '../gameplay/movement'
 import type {Combat} from '../gameplay/combat'
 export function createExpansionRig(scene:Scene,id:'Embermage'|'Thornwalker'|'Rift Rider'){
  const mage=id==='Embermage',rider=id==='Rift Rider',root=new TransformNode(id+' prototype',scene)
- const {joint,material,shell,tube,geom}=rigMesh(scene,id,false)
+ const {joint,material,shell,tube,geom,flush}=rigMesh(scene,id,rider)
  const cloth=material('outer fabric',mage?'#842d39':rider?'#30495f':'#49644a','cloth'),inner=material('underlayer',mage?'#432947':rider?'#172a36':'#253e35','cloth'),
  trim=material('embroidery',mage?'#d8a454':rider?'#87baca':'#adba78','brass'),leather=material('leather','#564334','organic'),
  skin=material('skin',mage?'#d5a38c':'#b9906f','organic'),hair=material('hair',mage?'#4b2328':'#564534','cloth'),
  wood=material('weapon',mage?'#6d3b32':rider?'#445b70':'#8b673c','organic'),light=material('focus',mage?'#ffb45c':rider?'#5ac9ff':'#a7d97a','brass',true),dark=material('eyes','#27282b','cloth'),eyeWhite=material('eye white','#c7bfad','organic'),iris=material('iris',mage?'#976347':'#778c56','organic'),lip=material('lip',mage?'#94514d':'#926b56','organic'),edge=material('leather edge','#2d2c29','organic')
+ // Forged profiles swept tail to tip. Each station defines z, offset,
+ // rise, half-width and half-depth. Chamfers catch a narrow edge highlight.
+ function forge(name:string,parent:TransformNode,finish:typeof wood,rows:[number,number,number,number,number][]){
+  const p:number[]=[],ix:number[]=[],uv:number[]=[]
+  const section=[[-.72,1],[.72,1],[1,.35],[1,-.4],[.65,-1],[-.65,-1],[-1,-.4],[-1,.35],[-.72,1]] as const
+  rows.forEach(([z,x,y,w,h],j)=>section.forEach(([u,v],k)=>{
+   const i=p.length/3
+   p.push(x+u*w,y+v*h,z);uv.push(k/8,j/(rows.length-1))
+   if(j&&k)ix.push(i-10,i-9,i,i-10,i,i-1)
+  }))
+  for(let k=1,end=(rows.length-1)*9;k<7;k++)ix.push(0,k+1,k,end,end+k,end+k+1)
+  geom(name,parent,finish,p,ix,uv)
+ }
  const hips=joint('hips',root,0,.91),body=joint('spine',hips),head=joint('head',body,0,.59)
  shell('tailored torso',body,inner,[[0,.16,.13],[.1,.18,.145],[.24,.20,.14],[.38,.245,.155],[.49,.21,.14],[.57,.105,.09]])
  shell('fitted vest',body,cloth,[[.025,.185,.15],[.09,.178,.158],[.19,.173,.151],[.29,.209,.17],[.39,.237,.167],[.46,.237,.151],[.52,.18,.12],[.566,.101,.087]],32,.025)
@@ -45,10 +58,15 @@ export function createExpansionRig(scene:Scene,id:'Embermage'|'Thornwalker'|'Rif
   for(const s of [-1,1])tube('swept hair lock',head,hair,[[s*.105,.28,-.03],[s*.14,.15,-.045],[s*.14,.03,-.07],[s*.11,-.08,-.10]],[.049,.04,.029,.004],10)
  }else if(rider){
   shell('short asymmetrical coat',coat,cloth,[[-.19,.235,.185,-.04],[-.075,.218,.172,-.03],[.012,.195,.16]],28,.055,1.2,Math.PI*2-1.2)
-  shell('leather skullcap',head,inner,[[.13,.118,.105,-.025],[.22,.128,.116,-.01],[.305,.109,.095,-.014],[.355,.039,.04,-.02],[.37,0,0]],32,0,.93,Math.PI*2-.93)
-  const visor=joint('rune visor',head,0,.184,.025)
-  shell('visor',visor,wood,[[-.045,.118,.095],[-.028,.127,.105],[.033,.123,.101],[.052,.116,.09]],28,0,-1.52,1.52)
-  shell('blue lens',visor,light,[[-.017,.122,.111],[.019,.126,.113]],24,0,-1.25,1.25)
+  forge('kestrel helm',head,wood,[[-.196,0,.235,.019,.021],[-.116,0,.236,.118,.109],[-.025,0,.257,.145,.119],[.064,0,.262,.128,.084],[.145,0,.235,.064,.023],[.167,0,.216,.007,.01]])
+  forge('raised crown',head,trim,[[-.216,0,.26,.006,.005],[-.1,0,.351,.026,.012],[-.024,0,.379,.021,.011],[.08,0,.338,.017,.012],[.165,0,.225,.006,.01]])
+  for(const s of [-1,1]){
+   forge('winged cheek guard',head,wood,[[-.223,s*.17,.276,.004,.009],[-.087,s*.127,.195,.031,.089],[.013,s*.119,.155,.03,.088],[.077,s*.085,.106,.018,.043],[.111,s*.066,.087,.006,.009]])
+   forge('temple inlay',head,light,[[-.216,s*.169,.276,.004,.004],[-.085,s*.156,.213,.007,.012],[.021,s*.146,.176,.005,.005]])
+   tube('silver brow',head,trim,[[0,.205,.139],[s*.063,.231,.123],[s*.122,.219,.061]],[.009,.015,.009],7)
+   tube('visor lens',head,light,[[s*.012,.178,.121],[s*.052,.184,.12],[s*.1,.201,.078]],[.004,.008,.002],6)
+   tube('flight harness',body,leather,[[s*.155,.468,-.105],[s*.126,.329,-.151],[s*.052,.188,-.146],[0,.127,-.158]],[.029,.024,.018,.016],7)
+  }
   shell('asymmetric protective mantle',body,wood,[[.36,.277,.18,-.01],[.43,.294,.187,-.01],[.49,.255,.152],[.52,.18,.11]],28,0,-1.35,.9)
   for(const sign of [-1,1])tube('rune piping',body,light,[[sign*.14,.09,.14],[sign*.18,.25,.155],[sign*.20,.40,.145]],[.007,.007,.005],8)
  }else{
@@ -81,6 +99,11 @@ export function createExpansionRig(scene:Scene,id:'Embermage'|'Thornwalker'|'Rif
   shell('glove thumb',thumb,leather,[[-.048,.018,.018],[-.02,.023,.025],[.025,.021,.019],[.042,0,0]],12)
   if(rider){
    shell('articulated energy gauntlet',elbow,wood,[[-.28,.068,.078],[-.19,.085,.093],[-.07,.091,.09],[-.03,.075,.084]],24)
+   const channel=joint('gauntlet rail',elbow,s*.063,-.17,.018)
+   channel.rotation.x=Math.PI/2
+   forge('bracer housing',channel,trim,[[-.144,0,0,.008,.009],[-.064,s*.014,0,.035,.061],[.045,s*.011,0,.031,.053],[.157,-s*.013,0,.009,.012]])
+   forge('flux crystal',channel,light,[[-.094,s*.026,0,.003,.004],[-.029,s*.047,0,.018,.034],[.112,s*.019,0,.003,.005]])
+   for(let i=-1;i<=1;i++)tube('knuckle guard',hand,wood,[[s*.021,-.081,i*.027+.014],[s*.053,-.036,i*.027+.012],[s*.05,.011,i*.027]],[.009,.016,.012],6)
    shell('charged gauntlet band',elbow,light,[[-.21,.086,.095],[-.185,.09,.097]],24)
    shell('shin racing plate',knee,wood,[[-.30,.077,.088],[-.18,.089,.100],[-.07,.088,.088]],18,0,-1.62,1.62)
   }
@@ -112,16 +135,22 @@ export function createExpansionRig(scene:Scene,id:'Embermage'|'Thornwalker'|'Rif
  }
  const board=rider?joint('hoverboard',root,0,.16,0):undefined
  if(board){
-  shell('tapered racing hull',board,wood,[[-.078,.04,.36],[-.057,.22,.91],[-.018,.32,1.05],[.027,.34,1.07],[.052,.32,1.04]],48,.02)
-  const deckP=[0,.055,0],deckUV=[.5,.5],deckIX:number[]=[]
-  for(let i=0;i<=48;i++){const a=i*Math.PI/24;deckP.push(Math.sin(a)*.321,.055+.012*Math.cos(a*2),Math.cos(a)*1.045);deckUV.push(.5+Math.sin(a)*.5,.5+Math.cos(a)*.5);if(i)deckIX.push(0,i,i+1)}
-  geom('solid grip deck',board,inner,deckP,deckIX,deckUV)
-  shell('inlaid glowing perimeter',board,light,[[-.027,.305,1.005],[-.01,.319,1.028]],48)
-  for(const sign of [-1,1])tube('stabilizer wing',board,wood,[[sign*.14,-.005,-.37],[sign*.31,-.03,-.49],[sign*.35,-.06,-.66],[sign*.17,-.025,-.81]],[.052,.043,.027,.003],10)
+  forge('rift keel',board,wood,[[-.91,0,.094,.061,.022],[-.66,0,.019,.228,.078],[-.48,0,0,.258,.062],[0,0,0,.21,.066],[.49,0,0,.259,.062],[.77,0,.041,.166,.045],[1.16,0,.228,.008,.008]])
+  forge('grip deck',board,inner,[[-.67,0,.09,.134,.009],[-.49,0,.065,.232,.012],[0,0,.065,.19,.012],[.49,0,.065,.232,.012],[.73,0,.094,.116,.009]])
+  for(const s of [-1,1]){
+   forge('boot binding',board,leather,[[s*.31-.118,0,.078,.146,.009],[s*.31-.072,0,.078,.211,.009],[s*.31+.076,0,.078,.211,.009],[s*.31+.118,0,.078,.148,.009]])
+   forge('swept outrigger',board,trim,[[-1.14,s*.428,.235,.007,.009],[-.774,s*.306,.079,.065,.054],[-.484,s*.231,.02,.055,.058],[0,s*.205,.019,.017,.04],[.53,s*.237,.022,.049,.047],[.98,s*.195,.156,.004,.006]])
+   forge('ley channel',board,light,[[-1.1,s*.42,.232,.004,.004],[-.752,s*.303,.13,.019,.013],[-.46,s*.234,.078,.02,.009],[0,s*.203,.06,.011,.006],[.55,s*.233,.073,.018,.008],[.955,s*.197,.155,.003,.005]])
+   forge('thruster shroud',board,wood,[[-.908,s*.225,.017,.081,.074],[-.836,s*.226,.017,.083,.077],[-.569,s*.191,0,.061,.051]])
+   forge('rift exhaust',board,light,[[-1.19,s*.238,.052,.004,.004],[-.966,s*.226,.021,.044,.045],[-.902,s*.225,.017,.061,.058]])
+  }
+  forge('prow gem',board,light,[[.59,0,.085,.004,.004],[.73,0,.111,.065,.033],[1.076,0,.207,.004,.005]])
  }
+ flush()
+ let rush=0,brake=0
  let clock=0,gait=0,slide=0,pace=0,air=0,tuck=0,death=0,land=0,ground=true,priorFacing=0,lean=0
  return {root,trails(_m:Movement,_reduced:boolean){},update(m:Movement,dt:number,reset=false,c?:Combat){
-  if(reset){clock=gait=slide=pace=air=tuck=death=land=lean=0;ground=true;priorFacing=m.facing}
+  if(reset){rush=brake=clock=gait=slide=pace=air=tuck=death=land=lean=0;ground=true;priorFacing=m.facing}
   clock+=dt;const speed=c?.defeated?0:Math.hypot(m.velocity.x,m.velocity.z),smooth=1-Math.exp(-15*dt),sprint=Math.min(1,Math.max(0,(speed-6)/4))
   pace+=(Math.min(1,speed/2.1)-pace)*smooth;air+=(Number(!m.grounded)-air)*smooth
   tuck+=(Number(!!m.traversal?.slide||m.dashRemaining>0)-tuck)*smooth
@@ -152,7 +181,25 @@ export function createExpansionRig(scene:Scene,id:'Embermage'|'Thornwalker'|'Rif
   }
   if(arrow){body.rotation.y+=.52*hold;head.rotation.y=-.5*hold}
   head.rotation.x=-body.rotation.x*.5;coat.rotation.x=-.15*pace+.08*Math.sin(clock*5)+.18*air
-  if(riding&&board){const bank=m.traversal?.bank??0;board.position.y=.16+.028*Math.sin(clock*5);board.rotation.z=-bank*.25;board.rotation.x=.15*air;hips.position.y+=.08-.1*tuck;hips.rotation.z=-bank*.27+death*1.44;body.rotation.x+=.22+.15*tuck;body.rotation.y-=.82}
+  if(board){
+   const parent=riding?board:root
+   if(hips.parent!==parent)hips.parent=parent
+   head.rotation.y=0
+   if(riding){
+    const bank=m.traversal?.bank??0
+    rush+=(Math.min(1,speed/m.profile.sprintSpeed)-rush)*smooth
+    brake+=((m.stopping?rush:0)-brake)*smooth
+    board.position.y=.215+.025*Math.sin(clock*4)+.026*rush-.047*land
+    board.rotation.z=-bank*.285
+    board.rotation.x=-.112*air-.065*brake+.035*rush
+    hips.position.y=.904-.073*rush-.084*tuck-.078*land-.042*air-.041*charge+.009*breath-.37*death
+    hips.rotation.z=death*1.44
+    body.rotation.x+=.086+.105*rush-.17*brake
+    body.rotation.y-=1.07
+    body.rotation.z+=.20*rush-.22*brake+.19*bank
+    head.rotation.y=-.49
+   }
+  }
   const kneel=riding?0:slide
   hips.position.y=slideHeight(hips.position.y,kneel)
   body.rotation.x-=.54*kneel;coat.rotation.x+=((mage?1.31:1.04)-coat.rotation.x)*kneel
@@ -177,7 +224,25 @@ export function createExpansionRig(scene:Scene,id:'Embermage'|'Thornwalker'|'Rif
     arm.rotationQuaternion=null;elbow.rotationQuaternion=null
     arm.rotation.x-=ward*.72+pulse*.9;arm.rotation.z+=s*ward*.65
    }
-   if(riding){leg.rotation.x-=.10;knee.rotation.x+=.38+tuck*.4;leg.rotation.z=s*.68;ankle.rotation.x=-.18;arm.rotation.z+=s*.18}else leg.rotation.z=m.lateral*step.z*stride*1.28
+   if(riding){
+    // Solve in board space. The stance fans out from the hips, then
+    // counter-rotate the ankle so the whole sole tracks the binding plane.
+    const down=hips.position.y-.087-.082,spread=s*.194
+    const stance=legPose(Math.hypot(down,spread),-.054)
+    const tilt=Math.atan2(spread,down)
+    const thigh=leg.rotationQuaternion??=Quaternion.Identity()
+    Quaternion.FromEulerAnglesToRef(0,0,tilt,thigh)
+    thigh.multiplyInPlace(Quaternion.FromEulerAngles(stance.hip,0,0))
+    knee.rotation.x=stance.knee
+    const boot=ankle.rotationQuaternion??=Quaternion.Identity()
+    Quaternion.FromEulerAnglesToRef(stance.ankle,0,0,boot)
+    boot.multiplyInPlace(Quaternion.FromEulerAngles(0,0,-tilt))
+    boot.multiplyInPlace(Quaternion.FromEulerAngles(0,s*.13,0))
+    arm.rotation.z+=s*(.21+.22*air+.15*rush)
+   }else{
+    if(rider){leg.rotationQuaternion=null;ankle.rotationQuaternion=null}
+    leg.rotation.z=m.lateral*step.z*stride*1.28
+   }
    kneeSlide(leg,knee,ankle,s,kneel)
    arm.rotation.x+=(c?.hurtPose??0)*2.2-.23*kneel*(1-cast)
   }
@@ -222,7 +287,8 @@ export function createExpansionRig(scene:Scene,id:'Embermage'|'Thornwalker'|'Rif
   const tr=m.traversal
   if(board){
    const spin=tr?.plunge?ease(tr.diveTime*3):c?.swinging&&beat===0&&c.has(3)?ease(c.swingProgress):0
-   hips.rotation.y+=spin*Math.PI*2;board.rotation.y=spin*Math.PI*2
+   if(!riding)hips.rotation.y+=spin*Math.PI*2
+   board.rotation.y=spin*Math.PI*2
   }
   if(mage&&(tr?.plunge||tr?.blast||tr&&tr.recharge>1.39)){
    const u=tr.plunge?ease(tr.diveTime*3):1

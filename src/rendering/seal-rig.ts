@@ -1,6 +1,7 @@
 // Original development skeletons. Separate mesh construction from the shared
 // distance, contact and recovery clocks so haste never detaches a pose from a hit.
 import type {Scene} from '@babylonjs/core/scene'
+import {Vector3} from '@babylonjs/core/Maths/math.vector'
 import {TransformNode} from '@babylonjs/core/Meshes/transformNode'
 import type {Movement} from '../gameplay/movement'
 import type {Combat} from '../gameplay/combat'
@@ -159,6 +160,18 @@ export function createSealRig(scene:Scene,id:Form){
     const tip=root.getChildTransformNodes().find(n=>n.name.endsWith('impact tip'))
     if(tip)hip.position.y-=tip.computeWorldMatrix(true).getTranslation().y-root.computeWorldMatrix(true).getTranslation().y
    }
+  }
+  // Keep the lower runner in contact with the ground after the final skating pose.
+  // Train the blade contact, not a generic boot sole; leave jumps and rolls free.
+  if(id==='Frostweaver'&&m.grounded&&!c?.defeated&&!m.rolling&&!tr?.plunge){
+   const base=root.computeWorldMatrix(true).getTranslation().y
+   let low=Infinity
+   for(const {ankle} of legs){
+    const world=ankle.computeWorldMatrix(true)
+    for(const x of [-.027,.027])for(const z of [-.077,.173])
+     low=Math.min(low,Vector3.TransformCoordinates(new Vector3(x,-.173,z),world).y-base)
+   }
+   hip.position.y+=Math.max(-.15,Math.min(.25,.006-low))
   }
  }}
 }

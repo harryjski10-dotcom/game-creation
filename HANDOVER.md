@@ -1,6 +1,6 @@
 # ASHWROUGHT handover
 
-**V5 active · [Phase 17](AI_MEMORY/Phase-17.md)** · review branch `ashwrought/v5-continuous-improvement`. Rollback `4e178f0`. Owner activated 1 January 2027. The [89-section directive](AI_MEMORY/V5-Final-Full-Directive.md) supersedes earlier drafts. No V5 deployment. Preserve previous private versions. See [evidence](AI_MEMORY/Playtest-Evidence.md), [issues](AI_MEMORY/Known-Issues.md) and [assessment](AI_MEMORY/Quality-Scorecard.md).
+**V5 active · [Phase 17](AI_MEMORY/Phase-17.md)** · review branch `ashwrought/v5-continuous-improvement`. Rollback `4e178f0`. Owner activated 1 January 2027. The [89-section directive](AI_MEMORY/V5-Final-Full-Directive.md) supersedes earlier drafts. Intermediate private max playtest requested; preserve previous private versions. See [evidence](AI_MEMORY/Playtest-Evidence.md), [issues](AI_MEMORY/Known-Issues.md) and [assessment](AI_MEMORY/Quality-Scorecard.md).
 
 **Current increment · recovered Phase 16.5 baseline** — The hosted private Phase 16 playtest version 11 (source commit `5314c46da2626e32dc2fc9f787c80bd8412f6fd7`) had newer owner-approved changes absent from GitHub. Integrated that source with V5 continuity, collision, mesh and reward repairs. No deployment. [All 89 requirements](AI_MEMORY/V5-Traceability.md), [16.5 notes](AI_MEMORY/Phase-16.5.md) and [Phase 17 evidence](AI_MEMORY/Playtest-Evidence.md#third-increment) are current. Supersedes old abandonment/sprint policies: separate resumable survival checkpoint, Shift sprint and Ctrl dodge; max playtest isolated from normal saves. UI restores centered menu; 12 forms, level 50 max, 241 abilities and 15 recipes.
 
@@ -8,7 +8,9 @@
 
 **Latest increment** — Original fracture/rubble Shieldquake (MAT and visual foundations only), directional Windstrider flips, Gravecaller companion formation/targeting, Smooth default, restrained basic attack feedback. [Evidence](AI_MEMORY/Playtest-Evidence.md#fourth-increment). ParticleFX download account requirement recorded; no external asset downloaded or cost. Prior full legacy regression not yet green; focused checks passed. No deployment.
 
-**Next action** — Produce a cohesive, purpose-built Rift Rider hoverboard and remodel the helmet/energy gauntlets using the five artistic principles; review in close and Normal camera, ride pose and attachment, preserve identity. Then Frostweaver skates and individually modelled Runesmith weapons; parallel independent improvements to early-run encounter/reward rhythm and VFX identities. Reuse existing research, examine actual rendered assets, reject inadequate implementations. Continue 89-section track; no repeated Endless testing. No ratings or mandatory owner playtest yet.
+**Fifth increment** — Rift Rider hoverboard/equipment, Frostweaver boots, blade geometry and ground contact, eight Runesmith weapon forms and arsenal clarity. Independent rig checks passed; live appearance, audio/controller and hardware verification pending. Owner requested a playable private checkpoint; deployment evidence is separate from final acceptance.
+
+**Next action** — Improve early-run encounter/reward rhythm, enemy and boss difficulty/counterplay, blocking responsiveness and varied moves/ability use; revisit remaining art and sound requirements under V5. Maintain 89-section traceability, use focused QA, no repeated Endless soak. No numeric quality rating or final acceptance yet.
 
 ## Previous Phase 15 handover
 

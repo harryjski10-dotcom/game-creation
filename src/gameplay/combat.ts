@@ -59,7 +59,7 @@ export class Combat {
  get evolved(){return this.run.masteryLevel>=30}
  has(i:number){return equippedAt(this.run.masteryLevel,i,this.attunement.excluded)}
  get attackRate(){return (this.smith?this.weapon.speed:1)*(this.raging?1.45:1)*(this.character==='Ironclad'?1:this.spec.rate/100)*(1+.035*Math.floor(this.run.masteryLevel/5))*(this.character==="Thornwalker"&&this.has(0)?1.22:this.run.masteryLevel>=17?1.09:1)}
- get heavy(){return this.combo===0&&(this.has(1)&&['Runegolem','Runesmith'].includes(this.character)||this.has(4)&&['Bloodforged','Rootkeeper'].includes(this.character))}
+ get heavy(){return this.combo===0&&(this.has(1)&&(this.character==='Runegolem'||this.smith&&[0,6,7].includes(this.weaponIndex))||this.has(4)&&['Bloodforged','Rootkeeper'].includes(this.character))}
  socket?:(beat:number)=>Point|undefined
  contact?:()=>Point|undefined
  impactTime=0
