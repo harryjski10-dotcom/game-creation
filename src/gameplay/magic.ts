@@ -69,14 +69,14 @@ export class Magic extends Treasure{
   const near=(from:Point,r:number,skip?:Set<Actor>)=>{
    let best:Actor|undefined
    for(const a of s.actors){
-    if(a.hp<=0||skip?.has(a))continue
+    if(a.hp<=0||a.friendly||skip?.has(a))continue
     const d=Math.hypot(a.motion.x-from.x,a.motion.z-from.z)
     if(d<=r+a.radius&&Math.abs(a.y+.75-from.y)<4&&s.lineClear(from,point(a))){r=Math.max(0,d-a.radius);best=a}
    }
    return best
   }
   const area=(centre:Point,r:number,apply:(a:Actor)=>void)=>{
-   for(const a of s.actors)if(a.hp>0&&Math.hypot(a.motion.x-centre.x,a.motion.z-centre.z)<=r+a.radius&&
+   for(const a of s.actors)if(a.hp>0&&!a.friendly&&Math.hypot(a.motion.x-centre.x,a.motion.z-centre.z)<=r+a.radius&&
      Math.abs(a.y+.75-centre.y)<2.6&&s.lineClear(centre,point(a)))apply(a)
   }
   this.wardDelay=Math.max(0,this.wardDelay-dt)
@@ -89,7 +89,7 @@ export class Magic extends Treasure{
   if((this.poisonClock-=dt)<=0){
    this.poisonClock=.55
    for(const [a,n] of this.toxins){
-    if(a.hp<=0||!s.actors.includes(a)){this.toxins.delete(a);continue}
+    if(a.hp<=0||a.friendly||!s.actors.includes(a)){this.toxins.delete(a);continue}
     hit(a,6);this.mark(point(a),'ring','#87dc78',.5,.19)
     if(n<=1)this.toxins.delete(a);else this.toxins.set(a,n-1)
    }
@@ -213,7 +213,7 @@ export class Magic extends Treasure{
   }
   for(let i=this.shots.length-1;i>=0;i--){
    const b=this.shots[i]!,a=b.enemy
-   if((b.life-=dt)<=0||!s.actors.includes(a)||a.hp<=0){this.shots.splice(i,1);continue}
+   if((b.life-=dt)<=0||!s.actors.includes(a)||a.hp<=0||a.friendly){this.shots.splice(i,1);continue}
    const target=point(a),len=Math.hypot(target.x-b.x,target.y-b.y,target.z-b.z)
    const f=Math.min(1,dt*17/Math.max(.001,len))
    const next={x:b.x+(target.x-b.x)*f,y:b.y+(target.y-b.y)*f,z:b.z+(target.z-b.z)*f}

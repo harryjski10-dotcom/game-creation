@@ -48,3 +48,9 @@
 - 30 combined campaign pressure/rhythm/combat checks, four boss rotation/telegraph/cover tests, max production build passed. Full legacy regression not rerun.
 - Private v12 deployment succeeded, same URL: https://ashwrought-phase16.cutemerit1024.chatgpt.site . v12 includes fifth increment only; no live interaction acceptance.
 - Independent post-change isolated L50 repeat (same 4m start, no input/adds/films or run upgrades, Movement.update and knockback enabled): Sentinel 14.5s and 2 hits, 151/212 HP remaining; Beast 25.5s and 3 hits, 101/212 HP remaining. Both still defeated by idle auto-attack, so improved pressure is **not** a final challenge approval. Prefer further attack-pattern/counterplay depth over health inflation.
+
+
+## Seventh increment
+- Before fixes the focused tests exposed an ally selected instead of a hostile by Fireball, an ally chilled by Ice Halo, a generated storm arc damaging its only target twice, and no synergy hint on reward cards. After fixes, these tests pass along with impact-centred cover/reach and target conversion checks.
+- `node --test --experimental-transform-types --test-concurrency=1 tests/ability-targeting.test.mjs tests/relics.test.mjs tests/runes.test.mjs tests/ui-finish.test.mjs tests/magic-art.test.mjs tests/gravecaller-formation.test.mjs`: 25/25 passed. Tested 1,500 stratified draft positions for earned vs borrowed synergy weighting. Updated a stale rune test (8 recipes) to the recovered approved 15 recipes and their exact union of sources. The Node native runner requires the transform-types flag for existing parameter properties.
+- `npm run build:max`: production TypeScript and Vite build passed; existing 2.47 MB runtime chunk warning. No new or replaced media assets, live browser verification, full-suite rerun, or new deployment. Prior private Site version 12 remains playable.

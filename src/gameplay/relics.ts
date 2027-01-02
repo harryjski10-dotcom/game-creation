@@ -59,11 +59,15 @@ export class Treasure{
   this.fromChest=chest
   const count=Math.min(3,pool.length)
   const partners=new Set<string>()
-  for(const id of this.owned){
+  const earned=new Set([...this.owned].filter(id=>!this.borrowed.has(id)))
+  for(const id of earned){
    const entry=inscriptions[id as keyof typeof inscriptions]
    if(entry)partners.add(entry[4])
   }
-  for(const recipe of Object.values(recipes))if(recipe.requires.some(id=>this.owned.has(id)))recipe.requires.forEach(id=>partners.add(id))
+  // Both directions matter: taking a partner can strengthen an earned spell,
+  // or a new spell can already have its partner in the player's build.
+  for(const id of pool){const entry=inscriptions[id as keyof typeof inscriptions];if(entry&&earned.has(entry[4] as Relic))partners.add(id)}
+  for(const recipe of Object.values(recipes))if(recipe.requires.some(id=>earned.has(id)))recipe.requires.forEach(id=>partners.add(id))
   const weight=(id:Relic)=>weights[catalogue[id][1]]!*(partners.has(id)?12:1)
   while(this.offers.length<count){
    let draw=random()*pool.reduce((sum,id)=>sum+weight(id),0)

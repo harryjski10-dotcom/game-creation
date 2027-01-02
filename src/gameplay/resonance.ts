@@ -43,7 +43,7 @@ export class TargetBatch{
    const cell=this.cells.get(this.key(p.x+x*8,p.z+z*8))
    if(!cell)continue
    for(const a of cell){
-    if(a.hp<=0||Math.abs(a.y+.75-p.y)>=3||Math.hypot(a.motion.x-p.x,a.motion.z-p.z)>r+a.radius)continue
+    if(a.hp<=0||a.friendly||Math.abs(a.y+.75-p.y)>=3||Math.hypot(a.motion.x-p.x,a.motion.z-p.z)>r+a.radius)continue
     if(!this.visibility.has(a))this.visibility.set(a,this.s.lineClear(p,{x:a.motion.x,y:a.y+.75,z:a.motion.z}))
     if(this.visibility.get(a))found.push(a)
    }
@@ -61,12 +61,18 @@ export function cast(id:Key,time:number,p:Point,s:Swarm,hit:(a:Actor,n:number)=>
  const point=(a:Actor)=>({x:a.motion.x,y:a.y+.75,z:a.motion.z})
  if(k===4&&!b.moving||k===9&&b.hp>b.maxHP*.65)return .25
  const range=[11,10,4,1.65,3,16,9,2.6,7,6][k]!
- const targets=batch.query(k===3?range+2.4:range).filter(a=>a.hp>0&&dist(a,origin)<=range+a.radius&&(k!==8||dist(a)>3)).sort((a,c)=>(dist(a)-dist(c))*(f===12||k===5?-1:1))
+ const targets=batch.query(k===3?range+2.4:range).filter(a=>a.hp>0&&!a.friendly&&dist(a,origin)<=range+a.radius&&(k!==8||dist(a)>3)).sort((a,c)=>(dist(a)-dist(c))*(f===12||k===5?-1:1))
  const first=targets[0]
  if(!first)return .2
  const centre=k===1?point(first):origin
  const burst=f===24&&runes.has('banana-split')||id==='universal.U201'&&runes.has('meteor-shower')
- const victims=burst?targets.filter(a=>dist(a,point(first))<3).slice(0,6):k===1?targets.filter(a=>dist(a,centre)<2.8):targets.slice(0,[0,5,6].includes(k)?k===6?3:1:7)
+ // Acquisition range selects an impact, not the blast boundary. Resolve splash
+ // from the impact itself so the displayed radius and terrain cover agree.
+ const impact=point(first)
+ const local=(at:Point,r:number)=>s.actors.filter(a=>a.hp>0&&!a.friendly&&
+  dist(a,at)<=r+a.radius&&Math.abs(point(a).y-at.y)<2.6&&s.lineClear(at,point(a)))
+ const victims=burst?local(impact,3).sort((a,b)=>dist(a,impact)-dist(b,impact)).slice(0,6):
+  k===1?local(impact,2.8):targets.slice(0,[0,5,6].includes(k)?k===6?3:1:7)
  const mark=(o:Point,shape:Spark['shape'],r:number,end?:Point)=>emit({...o,shape,r,end,colour,life:.24})
  if(burst)mark(point(first),'ring',3)
  if(f===24)emit({...p,end:point(first),colour,shape:'blade',r:.55,life:.68})
@@ -76,6 +82,7 @@ export function cast(id:Key,time:number,p:Point,s:Swarm,hit:(a:Actor,n:number)=>
 
  const base=[17,20,16,8,16,27,12,26,18,37][k]!*(1+tier*.12)*(owned.has(pair)?1.35:1)*(1+Math.min(40,b.level)*.018)
  for(const a of victims){
+  if(a.hp<=0||a.friendly)continue
   let damage=base
   const ratio=a.hp/a.maxHp,d=dist(a)
   if(f===0&&ratio>.7||f===5&&ratio<.35||f===10&&b.moving||f===13&&d>=2&&d<=4||f===15&&ratio<.7||f===19&&(a.root||a.freeze))damage*=2
@@ -95,7 +102,11 @@ export function cast(id:Key,time:number,p:Point,s:Swarm,hit:(a:Actor,n:number)=>
   if(a.hp<=0&&f===16)b.coins++
   if(a.hp<=0&&f===4)b.hp+=3
  }
- if(f===2){const next=targets.find(a=>!victims.includes(a))??first; if(next.hp>0){hit(next,8);mark(centre,'ray',.12,point(next))}}
+ if(f===2){
+  // A true secondary arc, never a second hit on the primary or a friendly unit.
+  const next=local(impact,5).filter(a=>!victims.includes(a)).sort((a,b)=>dist(a,impact)-dist(b,impact))[0]
+  if(next){hit(next,8);mark(impact,'ray',.12,point(next))}
+ }
  if(f===6)b.cooldown=Math.max(0,b.cooldown-.35)
  if(f===9||f===21&&b.hp<b.maxHP*.5)b.hp+=f===9?2:5
  return delays[k]!

@@ -96,3 +96,5 @@ body #level-up .reward-choice .reward-key{grid-column:3}
 #visual-workshop details[open]>*{margin-top:5px}
 #visual-workshop input[type=number]{width:100%;background:#252c35;color:#f4e4c3;border:1px solid #9b8255;padding:5px}
 :where(dialog,#visual-workshop) :is(button,a,select,input,summary):focus-visible{outline:2px solid #e8ca8b;outline-offset:3px}
+
+body #level-up .reward-copy .reward-synergy{color:#a5e1bb;font-weight:600;line-height:1.35}

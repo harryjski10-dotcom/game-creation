@@ -36,8 +36,8 @@ test('recipes require two earned sources, retain both, reject trial-only sources
  }
  for(const id of Object.keys(recipes))if(!m.forged.has(id))equip(id,m)
  m.preview(ids);m.preview([])
- assert.equal(m.forged.size,8)
- assert.equal(m.owned.size,12)
+ assert.equal(m.forged.size,15)
+ assert.deepEqual(m.owned,new Set(Object.values(recipes).flatMap(recipe=>recipe.requires)))
  assert.equal(m.forge('invalid'),false)
  m.reset();assert.equal(m.forged.size,0);assert.equal(m.owned.size,0)
 })
@@ -83,7 +83,7 @@ test('Blazing Velocity grants genuine speed-scaled damage and size only while mo
  for(let i=0;i<24;i++)m.step(dt,i*dt,{...here,x:i*dt*4},s,()=>{})
  assert.ok(m.fields.length>0&&m.fields.every(f=>f.r===1.25&&f.trailDamage===10))
 })
-test('all abilities plus five forged runes stay bounded in a crowded simulation',()=>{
+test('all abilities plus fifteen forged runes stay bounded in a crowded simulation',()=>{
  const m=new Magic(),s=makeSwarm()
  for(const id of ids)m.owned.add(id)
  for(const id of Object.keys(recipes))assert.ok(m.forge(id))

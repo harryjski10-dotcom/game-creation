@@ -14,7 +14,9 @@
 
 **Live checkpoint** — [Owner-only max playtest v12](https://ashwrought-phase16.cutemerit1024.chatgpt.site), Site source `6d9b69ec78c08513282aa88cadd7b5cbf2e8a6cd`, deployment `appgdep_6b38bd678ea88191bf7ccb948f6a77cb` succeeded January 2, 2027. Contains all fifth-increment character changes. Version 11 remains in history.
 
-**Next action** — Audit weak/unreliable/redundant abilities and strengthen meaningful upgrade choices, distinctive combat moves and audiovisual feedback; then continue enemy/boss art, environment, UI and audio under 89-section register. No repeated Endless soak. No numerical quality rating or final acceptance yet.
+**Seventh increment** — Confirmed the live V12 deployment at 09:03 UTC on 2 January and GitHub release base `c502ed3`; the then-current V5 branch `0576b0e` was one commit ahead, with all 17 sixth-increment blob hashes matching local `30814fd`. The uploaded 53-section supplement matches the stored version except for deliberate account-address redaction. Continue from the sixth increment, not the live fifth. Automatic spells ignore allied summons and stop pursuing converted targets; impact bursts use actual impact-centred cover and reach; generated storm arcs select a distinct secondary foe. Reward cards identify real damage partnerships and forge completions, and draft weighting recognises both partnership directions. 25 targeted checks and max build passed. [Evidence](AI_MEMORY/Playtest-Evidence.md#seventh-increment). No deployment.
+
+**Next action** — Continue ability-by-ability differentiation (starting with the generated Ember/Frost patterns and real cast motion/feedback rather than new content count), then distinctive character combat moves, enemy/boss art, environment, UI and audio under the existing 89-section register. Live visual and balance review remain open; no repeated Endless soak or numerical quality rating.
 
 ## Previous Phase 15 handover
 

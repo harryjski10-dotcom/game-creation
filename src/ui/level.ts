@@ -58,11 +58,12 @@ export function levelMenu(c:Combat,clear:()=>void,resume:()=>void,open:()=>void,
   dialog.querySelector('h2')!.textContent=chest?'Choose an ability':'Choose an upgrade'
   dialog.querySelector('#reward-description')!.textContent=chest?'Choose one for this run.':'Next upgrade at level '+run.nextBlessing
   cards.replaceChildren()
-  choices.forEach(({id,name,description,label,colour},i)=>{
+  choices.forEach(({id,name,description,label,colour,synergy},i)=>{
    const b=document.createElement('button');b.type='button';b.className='reward-choice';b.style.setProperty('--rarity',colour)
    b.dataset.tier=label
    b.style.setProperty('--delay',i*105+'ms')
    b.innerHTML='<em aria-hidden="true">'+icon(id)+'</em><span class="reward-copy"><strong>'+name+'</strong><span>'+description+'</span></span><span class="reward-key"><small>'+label+'</small><kbd>'+(i+1)+'</kbd></span>'
+   if(synergy){const hint=document.createElement('span');hint.className='reward-synergy';hint.textContent=synergy;b.querySelector('.reward-copy')!.append(hint)}
    b.onclick=()=>choose(i);cards.append(b)
   })
   const reduce=document.documentElement.classList.contains('ui-reduced-motion')||window.matchMedia('(prefers-reduced-motion: reduce)').matches

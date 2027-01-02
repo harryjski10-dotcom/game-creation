@@ -28,3 +28,17 @@ test('chests with fewer than three unowned powers offer all remaining powers and
  t.nearby=21;t.open(()=>.5);assert.equal(t.offers.length,1);t.choose(0)
  t.nearby=22;t.open(()=>.5);assert.equal(t.offers.length,0);assert.equal(t.available,0)
 })
+
+test('earned synergy partners are favoured in both directions, without trial-only forge bias',()=>{
+ const firsts=(owned,borrowed=[])=>{
+  const count=new Map()
+  for(let i=0;i<1500;i++){
+   const t=new Treasure();owned.forEach(id=>t.owned.add(id));borrowed.forEach(id=>t.borrowed.add(id))
+   t.draft(()=>(i+.5)/1500);const id=t.offers[0];count.set(id,(count.get(id)??0)+1)
+  }
+  return count
+ }
+ const earned=firsts(['universal.fireball','universal.U003'])
+ const trial=firsts(['universal.fireball','universal.U003'],['universal.fireball','universal.U003'])
+ for(const id of ['universal.blade','universal.U008','universal.U006'])assert.ok(earned.get(id)>3*(trial.get(id)??0),id)
+})

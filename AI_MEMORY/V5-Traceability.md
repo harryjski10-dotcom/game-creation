@@ -2,7 +2,7 @@
 
 [Authoritative directive](V5-Final-Full-Directive.md) · [Index](INDEX.md) · [Phase 17](Phase-17.md) · [Evidence](Playtest-Evidence.md) · [Issues](Known-Issues.md) · [Quality gates](Quality-Scorecard.md)
 
-Evidence covers `4e178f0` through the recovered integration `9e958b5` and latest [sixth increment](Playtest-Evidence.md#sixth-increment), including of [Phase 16.5](Phase-16.5.md). The recovered build restores separate resumable Endless saves and Shift sprint with Ctrl dodge. Earlier abandonment and key-binding results apply to their original builds. This register tracks scope and verification. The directive retains the full requirements. Update affected rows when accepting changes.
+Evidence covers `4e178f0` through the recovered integration `9e958b5` and latest [seventh increment](Playtest-Evidence.md#seventh-increment), including of [Phase 16.5](Phase-16.5.md). The recovered build restores separate resumable Endless saves and Shift sprint with Ctrl dodge. Earlier abandonment and key-binding results apply to their original builds. This register tracks scope and verification. The directive retains the full requirements. Update affected rows when accepting changes.
 
 **Activated** and **Recovered** record one-time actions. **Ongoing** duties recur throughout development. **Conditional** duties apply when creating the indicated content. **Partial** identifies specific evidence with work remaining. **Open** means acceptance evidence is outstanding.
 
@@ -44,11 +44,11 @@ Evidence covers `4e178f0` through the recovered integration `9e958b5` and latest
 | 22 | Movement and controls | Partial | Recovered Shift sprint, Ctrl dodge, reel and arsenal bindings. Verify slopes, remaps, camera, trackpad and physical devices. |
 | 23 | Graphics and rendering | Partial | Shield and plume readability improved. Evaluate broader lighting, materials, water, foliage and frame cost. |
 | 24 | Eldergrove environment | Open | Keep [Eldergrove](Art-Direction-Overhaul.md) intact. Review navigation, composition, landmarks and exploration in play. |
-| 25 | Abilities | Partial | [16.5](Phase-16.5.md) records 241 powers, 15 recipes and five earned slots per form. Review distinct effects, synergies and balance. |
+| 25 | Abilities | Partial | [16.5](Phase-16.5.md) records 241 powers, 15 recipes and five earned slots per form. Seventh increment fixes ally targeting, impact cover, secondary arcs and real reward synergy hints; 25 targeted checks. Review distinct effects and balance. |
 | 26 | Enemies and bosses | Partial | Campaign tactical packs and gradual reinforcement, mastery-aware boss HP, true swept charge, phase damage and real evade openings tested. Continue difficulty, navigation, art and live checks. |
 | 27 | Progression and economy | Partial | Recovered level 50 progression. Max and normal profiles use distinct save keys. Verify mastery pacing and crafting. |
 | 28 | Genuine Endless mode | Partial | [Finite stress runs](Playtest-Evidence.md#second-increment) predate restored save support. Accelerated dual-boss resume passed. Check sustained live play and pacing. |
-| 29 | UI and menus | Partial | Max home, Equipment, Records and Escape verified in Chromium. Review remaining pages, controller focus and accessibility. |
+| 29 | UI and menus | Partial | Max home, Equipment, Records and Escape verified in Chromium. Reward cards now show actual damage partnerships and forge completions. Review remaining pages, controller focus and accessibility. |
 | 30 | Audio, story and cinematics | Open | Preserve [lore](Story-Lore.md) and [audio direction](Audio-Design.md). Verify cues, licences, skips and cinematic clarity. |
 | 31 | Performance | Partial | Bounded actors and sampled JS heap recorded. Measure GPU costs, frame times, loading and runtime bundle impact. |
 | 32 | Development roadmap | Ongoing | Follow §32 and the [roadmap](Roadmap.md). Independent Eldergrove acceptance precedes scaled realm expansion. |
