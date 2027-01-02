@@ -9,9 +9,10 @@ export function musicFor(menu:boolean,boss?:{kind:'sentinel'|'beast';finished:bo
  if(shot==='sentinel'||shot==='beast')return shot
  return boss&&!boss.finished?boss.kind:'eldergrove'
 }
-type Cue='stoneImpact'|'stoneDebris'|'wind'|'axe'|'spectral'|'ratchet'|'soil'|'grass'|'stone'|'water'|'jump'|'land'|'blade'|'shield'|'hit'|'hurt'|'enemy'|'magic'|'xp'|'coin'|'level'|'chest'|'select'|'forge'|'boss'|'phase'|'victory'|'bird'
+type Cue='cinderRush'|'crystalGrow'|'crystalBreak'|'stoneImpact'|'stoneDebris'|'wind'|'axe'|'spectral'|'ratchet'|'soil'|'grass'|'stone'|'water'|'jump'|'land'|'blade'|'shield'|'hit'|'hurt'|'enemy'|'magic'|'xp'|'coin'|'level'|'chest'|'select'|'forge'|'boss'|'phase'|'victory'|'bird'
 type Tone=[frequency:number,duration:number,filter:number,volume:number,noise:number,end:number]
 const cues:Record<Cue,Tone>={
+ cinderRush:[118,.48,1300,.19,.89,52],crystalGrow:[410,.53,2300,.1,.13,980],crystalBreak:[1310,.22,4200,.18,.73,430],
  stoneImpact:[68,.42,380,.27,.72,27],stoneDebris:[174,.27,1800,.14,.95,53],
  soil:[98,.14,880,.16,.72,54],grass:[75,.14,1200,.15,.9,48],stone:[115,.11,2200,.16,.65,65],water:[265,.27,1700,.22,.9,100],
  jump:[130,.15,760,.15,.7,250],land:[70,.20,660,.25,.80,35],
@@ -120,7 +121,7 @@ export function realmAudio(game:Game,prefs:()=>UiPreferences){
     effect.kind==='slam'&&effect.amount===2?(c.character==='Runesmith'?'forge':c.character==='Bloodforged'?'axe':'land'):effect.kind==='release'?(c.character==='Scrapling'?'ratchet':c.character==='Frostweaver'?'magic':'spectral'):
     effect.kind==='slash'?(c.character==='Bloodforged'?'axe':c.character==='Rootkeeper'?'land':c.character==='Runesmith'?'forge':'blade'):effect.kind==='shield'||effect.kind==='block'?'shield':effect.kind==='hurt'?'hurt':effect.kind==='slam'||effect.kind==='ram'||effect.kind==='rally'?'enemy':'hit';cue(key,key==='hit'?.09:.18)
   }
-  for(const spark of c.magic.sparks)if(!magicSeen.has(spark)){magicSeen.add(spark);cue('magic',.25,spark.colour==='#ffdf49'?1.45:spark.shape==='ring'?.58:spark.shape==='blade'?.87:.7)}
+  for(const spark of c.magic.sparks)if(!magicSeen.has(spark)){magicSeen.add(spark);cue(spark.shape==='emberWave'?'cinderRush':spark.shape==='crystalSeed'?'crystalGrow':spark.shape==='crystalBurst'?'crystalBreak':'magic',.25,spark.colour==='#ffdf49'?1.45:spark.shape==='ring'?.58:spark.shape==='blade'?.87:.7)}
   const boss=b&&!b.finished?b.kind:''
   if(boss!==lastBoss){if(boss)cue('boss',.6);lastBoss=boss;lastPhase=b?.phase??0}
   else if(boss&&b&&b.phase!==lastPhase){cue('phase',.6);lastPhase=b.phase}

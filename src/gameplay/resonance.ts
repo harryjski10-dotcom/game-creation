@@ -16,7 +16,7 @@ const patterns=['seeking dart','impact burst','close pulse','orbiting blade','mo
 const delays=[1.9,4,3.6,.48,2.2,2.6,3,4.5,3.2,5]
 const glyphs='➶✷◉☽➤✦ϟ♢◎✚'
 export const details=Object.fromEntries(Object.entries(inscriptions).map(([id,[name,t,f,k]])=>[
- id,[name,t,glyphs[k]!,patterns[k]+' · '+families[f]![1]+' · '+delays[k]+'s. '+(k===9?'Below 65% HP. ':'')+'Paired +35%.']
+ id,[name,t,glyphs[k]!,id==='universal.U003'?'A spreading ground-level firefront scorches each foe once; double damage to healthy foes. 3.6s · Paired +35%.':id==='universal.U018'?'Plants a visible ice crystal that bursts after 0.78s, freezing nearby minor foes. 4.5s · Paired +35%.':patterns[k]+' · '+families[f]![1]+' · '+delays[k]+'s. '+(k===9?'Below 65% HP. ':'')+'Paired +35%.']
 ])) as unknown as Record<Key,readonly [string,0|1|2|3|4,string,string]>
 export type Benefits={hp:number,maxHP:number,cooldown:number,coins:number,moving:boolean,level:number}
 // A cast batch shares one spatial index and one visibility result per enemy.

@@ -29,11 +29,11 @@ Evidence covers `4e178f0` through the recovered integration `9e958b5` and latest
 | 12 | Asset sourcing | Partial | KayKit revision and licence recorded in Phase 17. Quaternius screened. Remaining source and licence checks open. |
 | 13 | Browser-based production tools | Partial | Babylon imports and Khronos validation exercised. Verify required authoring, export and optimisation tools per asset. |
 | 14 | Advanced technical experiments | Partial | Seven rig probes and a modified Warrior GLB passed targeted checks. Blending, retargeting and live cost remain open. |
-| 15 | Professional modelling standards | Partial | Corrected panel topology and overlapping outlines in V5-06. Measure budgets and review other silhouettes. |
-| 16 | Character improvement | Partial | Ironclad heraldry restored. All twelve forms still require final identity, motion and gameplay checks. |
+| 15 | Professional modelling standards | Partial | Corrected panel topology and overlapping outlines in V5-06. Measure budgets and review other silhouettes. Eighth increment adds continuous Blender hair and rounded crown, detail layering and flat shadow panels; measure runtime cost. |
+| 16 | Character improvement | Partial | Ironclad heraldry restored. All twelve forms still require final identity, motion and gameplay checks. Embermage craft pass in eighth increment (hair, staff and robe detailing); remaining forms need individual review. |
 | 17 | Character skins | Partial | Five palettes per form passed isolated restoration checks. Sovereign preview retains base geometry. Design equipment variations. |
 | 18 | Animation architecture | Partial | [Phase 16](Phase-16.md) preserves weapon and pose work. Test reusable state transitions, overrides and rig compatibility. |
-| 19 | Animation quality | Partial | Ironclad guard and forward strike probes passed; 11 defensive rigs have improved bracing and recoil with finite matrices. Verify transitions visually. |
+| 19 | Animation quality | Partial | Ironclad guard and forward strike probes passed; 11 defensive rigs have improved bracing and recoil with finite matrices. Verify transitions visually. Eighth increment adds cast-linked palm motion and mage combo weight transfer; live transitions still open. |
 | 20 | Development laboratories | Partial | Visual and HUD labs retained. [Evidence](Playtest-Evidence.md) covers isolated probes. Review lab usability and coverage. |
 
 ## Eldergrove and gameplay
@@ -44,7 +44,7 @@ Evidence covers `4e178f0` through the recovered integration `9e958b5` and latest
 | 22 | Movement and controls | Partial | Recovered Shift sprint, Ctrl dodge, reel and arsenal bindings. Verify slopes, remaps, camera, trackpad and physical devices. |
 | 23 | Graphics and rendering | Partial | Shield and plume readability improved. Evaluate broader lighting, materials, water, foliage and frame cost. |
 | 24 | Eldergrove environment | Open | Keep [Eldergrove](Art-Direction-Overhaul.md) intact. Review navigation, composition, landmarks and exploration in play. |
-| 25 | Abilities | Partial | [16.5](Phase-16.5.md) records 241 powers, 15 recipes and five earned slots per form. Seventh increment fixes ally targeting, impact cover, secondary arcs and real reward synergy hints; 25 targeted checks. Review distinct effects and balance. |
+| 25 | Abilities | Partial | [16.5](Phase-16.5.md) records 241 powers, 15 recipes and five earned slots per form. Seventh increment fixes ally targeting, impact cover, secondary arcs and real reward synergy hints; 25 targeted checks. Review distinct effects and balance. Eighth increment differentiates Cinder Ring and Crystal Seed with timed mechanics, pooled VFX and audio; 26 focused checks passed. |
 | 26 | Enemies and bosses | Partial | Campaign tactical packs and gradual reinforcement, mastery-aware boss HP, true swept charge, phase damage and real evade openings tested. Continue difficulty, navigation, art and live checks. |
 | 27 | Progression and economy | Partial | Recovered level 50 progression. Max and normal profiles use distinct save keys. Verify mastery pacing and crafting. |
 | 28 | Genuine Endless mode | Partial | [Finite stress runs](Playtest-Evidence.md#second-increment) predate restored save support. Accelerated dual-boss resume passed. Check sustained live play and pacing. |
@@ -98,10 +98,10 @@ Evidence covers `4e178f0` through the recovered integration `9e958b5` and latest
 | 61 | Professional animation production | Partial | Five Warrior clips sampled. Verify blending, layering, directional changes, weight transfer and timing in play. |
 | 62 | Equipment and accessory attachment | Partial | Blade tracked the hand socket. Running and chop views raise clearance concerns. Verify rotation and clipping. |
 | 63 | UV mapping and texture production | Partial | Ironclad UV stride corrected and Warrior atlas reused. Audit seams, texture scale and modified components. |
-| 64 | Material production | Open | Existing PBR assets retained. Establish material response across surfaces with measured render cost. |
-| 65 | Unified art direction | Ongoing | Use [Art Bible](Art-Bible.md) for proportions, visual language and readability. Compare imported and original art. |
-| 66 | Retro graphics mode | Partial | Matched Retro home and wave-one captures reviewed. Check wider distances, action and environmental clarity. |
-| 67 | Smooth graphics mode | Partial | Smooth Endless entry and abandonment verified. Matched visual and performance comparisons outstanding. |
+| 64 | Material production | Open | Existing PBR assets retained. Establish material response across surfaces with measured render cost. Eighth increment adds flat cloth/hair and intentionally painted shade shapes on Embermage; material performance still open. |
+| 65 | Unified art direction | Ongoing | Use [Art Bible](Art-Bible.md) for proportions, visual language and readability. Compare imported and original art. Eighth increment uses five-principle supplement for original Embermage craft; offline review only. |
+| 66 | Retro graphics mode | Partial | Matched Retro home and wave-one captures reviewed. Check wider distances, action and environmental clarity. Eighth increment exports Retro model front/rear; live pixelation/readability not verified. |
+| 67 | Smooth graphics mode | Partial | Smooth Endless entry and abandonment verified. Matched visual and performance comparisons outstanding. Eighth increment exports Smooth model front/rear and tests outlines; live comparison remains open. |
 | 68 | Meaningful skin production | Partial | Palette previews work. Verify a geometry-changing skin on its shared rig, both modes, all applicable moves and equipment. |
 | 69 | Environmental asset production | Open | Evaluate modular environmental assets against the existing map, collision and storytelling. |
 | 70 | Asset optimisation | Partial | Panel repair preserved geometry counts. Warrior statistics measured offline. Set gameplay budgets through profiling. |

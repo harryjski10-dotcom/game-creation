@@ -3,19 +3,21 @@ import {Treasure,type Relic} from './relics'
 import {recipes,type RuneId} from './runes'
 type Point={x:number,y:number,z:number}
 type Strike=(a:Actor,amount:number)=>void
-type Shape='ring'|'bolt'|'ray'|'blade'|'spirit'
-export type Spark=Point&{colour:string,shape:Shape,r:number,life:number,end?:Point}
+type Shape='ring'|'bolt'|'ray'|'blade'|'spirit'|'emberWave'|'crystalSeed'|'crystalBurst'
+export type Spark=Point&{colour:string,shape:Shape,r:number,life:number,total?:number,end?:Point}
 type Missile=Point&{enemy:Actor,id:Relic,life:number}
 type Field=Point&{id:Relic,r:number,life:number,tick:number,trailDamage?:number,collapseHits?:Set<number>}
 const distance=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.z-b.z)
 const point=(a:Actor)=>({x:a.motion.x,y:a.y+.75,z:a.motion.z})
 const colours={fire:'#ff702b',ice:'#78eaff',sun:'#ffca46',spirit:'#78ffc4',arc:'#adbbff',well:'#c47aff'}
 import {cast,TargetBatch,details,type Benefits} from './resonance'
+import {ElementalCasts,elementalId} from './elemental-casts'
 export class Magic extends Treasure{
  sparks:Spark[]=[]
  shots:Missile[]=[]
  fields:Field[]=[]
  private clock=0
+ private elemental=new ElementalCasts()
  private due=new Map<Relic,number>()
  private timers=new Map<Relic,number>()
  remaining(id:Relic){if(this.due.has(id))return Math.max(0,this.due.get(id)!-this.clock);return id==='universal.oath'?this.barrier:Math.max(0,this.timers.get(id)??0)}
@@ -50,7 +52,7 @@ export class Magic extends Treasure{
  }
  clearTransient(){this.clearCasts()}
  private clearCasts(){
-  this.toxins.clear();this.poisonClock=0;this.lastRime=undefined;this.wardDelay=this.thermalDelay=0;this.chillNext=false
+  this.elemental.clear();this.toxins.clear();this.poisonClock=0;this.lastRime=undefined;this.wardDelay=this.thermalDelay=0;this.chillNext=false
   this.sparks=[];this.shots=[];this.fields=[];this.timers.clear();this.clock=0;this.due.clear()
   this.casts=this.barrier=this.lastTrailTime=0;this.last=undefined
  }
@@ -100,6 +102,7 @@ export class Magic extends Treasure{
   let batch:TargetBatch|undefined,added=0
   const limit=this.owned.size>100?24:48
   const emit=(spark:Spark)=>{if(this.sparks.length<limit)this.sparks.push(spark)}
+  this.elemental.step(dt,s,hit,emit)
   for(const id of this.owned){
    if(Object.hasOwn(details,id)){
     const due=this.due.get(id)
@@ -108,7 +111,7 @@ export class Magic extends Treasure{
      this.due.set(id,this.clock+Math.floor((added-1)/12)/60);continue
     }
     batch??=new TargetBatch(s,p)
-    const delay=cast(id as keyof typeof details,time,p,s,hit,benefits,this.owned,this.forged,emit,batch)
+    const delay=elementalId(id)?this.elemental.start(id,p,s,benefits,this.owned,emit,batch):cast(id as keyof typeof details,time,p,s,hit,benefits,this.owned,this.forged,emit,batch)
     this.due.set(id,this.clock+delay)
     continue
    }

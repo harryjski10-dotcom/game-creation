@@ -4,15 +4,21 @@ import {TransformNode} from '@babylonjs/core/Meshes/transformNode'
 import {Mesh} from '@babylonjs/core/Meshes/mesh'
 import {VertexData} from '@babylonjs/core/Meshes/mesh.vertexData'
 import {Color3} from '@babylonjs/core/Maths/math.color'
+import {PBRMaterial} from '@babylonjs/core/Materials/PBR/pbrMaterial'
 import {craftedSurface,atlasUV,surfaceLightBias,type Surface} from './surfaces'
 import {taperedTube} from './procedural-mesh'
 type Pt=readonly [number,number,number]
 type Ring=readonly [number,number,number,number?]
 export function rigMesh(scene:Scene,id:string,batch=true){
  function joint(name:string,parent:TransformNode,x=0,y=0,z=0){const n=new TransformNode(id+' '+name,scene);n.parent=parent;n.position.set(x,y,z);return n}
- function material(name:string,hex:string,tile:Surface,glow=false,detail=glow){
-  const mat=craftedSurface(scene,id+' '+name,!glow,false)
-  mat.albedoColor=Color3.FromHexString(hex).toLinearSpace();surfaceLightBias(scene,mat,1.12,1.26,.9)
+ function material(name:string,hex:string,tile:Surface,glow=false,detail=glow,flat=false){
+  const mat=flat?new PBRMaterial(id+' '+name,scene):craftedSurface(scene,id+' '+name,!glow,false)
+  mat.albedoColor=Color3.FromHexString(hex).toLinearSpace()
+  if(flat){
+   // Intentional painted colour blocks, no atlas grain on hair or broad cloth.
+   mat.metallic=0;mat.roughness=.91;mat.directIntensity=1.25;mat.environmentIntensity=1.12
+   mat.specularIntensity=.28;mat.backFaceCulling=false;mat.twoSidedLighting=true
+  }else surfaceLightBias(scene,mat,1.12,1.26,.9)
   if(glow)mat.emissiveColor=Color3.FromHexString(hex).scale(.55)
   return {mat,tile,detail}
  }
@@ -20,7 +26,11 @@ export function rigMesh(scene:Scene,id:string,batch=true){
  // A set of details with one finish on the same rigid bone needs only one draw.
  const parts=new Map<TransformNode,Map<Finish,{name:string,p:number[],ix:number[],uv:number[]}>>()
  function geom(name:string,parent:TransformNode,finish:Finish,positions:number[],indices:number[],uv:number[]){
-  if(!batch)return build(name,parent,finish,positions,indices,uv)
+  if(!batch){
+   const m=build(name,parent,finish,positions,indices,uv)
+   if(finish.detail)m.metadata={heroDetail:true}
+   return m
+  }
   let group=parts.get(parent)
   if(!group){group=new Map();parts.set(parent,group)}
   let part=group.get(finish)

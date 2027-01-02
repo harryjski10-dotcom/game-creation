@@ -6,16 +6,17 @@ import {Quaternion,Vector3,Matrix} from '@babylonjs/core/Maths/math.vector'
 import type {Scene} from '@babylonjs/core/scene'
 import {TransformNode} from '@babylonjs/core/Meshes/transformNode'
 import {rigMesh} from './rig-mesh'
+import {emberHair,emberCrown} from './embermage-crafted'
 import {advanceGait,gaitStep,legPose,kneeSlide,slideHeight} from './ironclad-gait'
 import type {Movement} from '../gameplay/movement'
 import type {Combat} from '../gameplay/combat'
 export function createExpansionRig(scene:Scene,id:'Embermage'|'Thornwalker'|'Rift Rider'){
  const mage=id==='Embermage',rider=id==='Rift Rider',root=new TransformNode(id+' prototype',scene)
  const {joint,material,shell,tube,geom,flush}=rigMesh(scene,id,rider)
- const cloth=material('outer fabric',mage?'#842d39':rider?'#30495f':'#49644a','cloth'),inner=material('underlayer',mage?'#432947':rider?'#172a36':'#253e35','cloth'),
+ const cloth=material('outer fabric',mage?'#a33c48':rider?'#30495f':'#49644a','cloth',false,false,mage),inner=material('underlayer',mage?'#432947':rider?'#172a36':'#253e35','cloth',false,false,mage),
  trim=material('embroidery',mage?'#d8a454':rider?'#87baca':'#adba78','brass'),leather=material('leather','#564334','organic'),
- skin=material('skin',mage?'#d5a38c':'#b9906f','organic'),hair=material('hair',mage?'#4b2328':'#564534','cloth'),
- wood=material('weapon',mage?'#6d3b32':rider?'#445b70':'#8b673c','organic'),light=material('focus',mage?'#ffb45c':rider?'#5ac9ff':'#a7d97a','brass',true),dark=material('eyes','#27282b','cloth'),eyeWhite=material('eye white','#c7bfad','organic'),iris=material('iris',mage?'#976347':'#778c56','organic'),lip=material('lip',mage?'#94514d':'#926b56','organic'),edge=material('leather edge','#2d2c29','organic')
+ skin=material('skin',mage?'#d5a38c':'#b9906f','organic'),hair=material('hair',mage?'#68322f':'#564534','cloth',false,false,mage),
+ wood=material('weapon',mage?'#6d3b32':rider?'#445b70':'#8b673c','organic'),light=material('focus',mage?'#ffb45c':rider?'#5ac9ff':'#a7d97a','brass',true),dark=material('eyes','#27282b','cloth',false,true),eyeWhite=material('eye white','#c7bfad','organic',false,true),iris=material('iris',mage?'#976347':'#778c56','organic',false,true),lip=material('lip',mage?'#94514d':'#926b56','organic',false,true),edge=material('leather edge','#2d2c29','organic')
  // Forged profiles swept tail to tip. Each station defines z, offset,
  // rise, half-width and half-depth. Chamfers catch a narrow edge highlight.
  function forge(name:string,parent:TransformNode,finish:typeof wood,rows:[number,number,number,number,number][]){
@@ -53,10 +54,30 @@ export function createExpansionRig(scene:Scene,id:'Embermage'|'Thornwalker'|'Rif
  if(mage){
   shell('embroidered split robe',coat,cloth,[[-.76,.33,.25,-.035],[-.59,.28,.21,-.03],[-.34,.24,.19,-.025],[-.04,.194,.16]],36,.115,.44,Math.PI*2-.44)
   shell('gold hem',coat,trim,[[-.766,.333,.253,-.035],[-.73,.324,.245,-.035]],36,.115,.44,Math.PI*2-.44)
-  shell('sculpted auburn hair',head,hair,[[.10,.112,.105,-.033],[.19,.125,.115,-.014],[.26,.127,.117,-.015],[.31,.104,.096,-.015],[.354,.066,.061,-.018],[.37,0,0,-.021]],36,.045,1.0,Math.PI*2-1.0)
-  for(let i=0;i<6;i++){const k=i/5;const x=-.102+.204*k; tube('swept fringe',head,hair,[[x*.6,.33,.05],[x*.9,.30,.09],[x,.26+.024*Math.cos(k*4),.081]],[.029,.022,.005],10)}
+  geom('sculpted swept hair',head,hair,emberHair.positions,emberHair.indices,emberHair.uv)
   shell('high collar mantle',body,cloth,[[.33,.29,.18,-.04],[.46,.30,.198,-.03],[.55,.17,.13],[.62,.11,.11]],28,.08,.45,Math.PI*2-.45)
-  for(const s of [-1,1])tube('swept hair lock',head,hair,[[s*.105,.28,-.03],[s*.14,.15,-.045],[s*.14,.03,-.07],[s*.11,-.08,-.10]],[.049,.04,.029,.004],10)
+  // Deliberate broad shadow panels, inked fold valleys and tailored binding.
+  const lining=material('robe ink','#4b1c2e','cloth',false,true,true)
+  const shade=material('robe shadow tone','#732632','cloth',false,true,true)
+  // Authored shadow blocks conform to the original pleated robe profile.
+  const panels=[[-.76,.334,.254,-.035],[-.59,.284,.214,-.03],[-.34,.244,.194,-.025],[-.04,.198,.164]] as const
+  for(const [a,b] of [[1.02,1.46],[2.52,3.37],[4.82,5.29]])shell('painted fold shadow',coat,shade,panels,9,.115,a,b)
+  const vestPanels=[[.025,.187,.152],[.09,.180,.160],[.19,.175,.153],[.29,.211,.172],[.39,.239,.169],[.46,.239,.153],[.52,.182,.122],[.566,.103,.089]] as const
+  for(const [a,b] of [[.89,1.59],[4.69,5.39]])shell('painted vest shadow',body,shade,vestPanels,11,.025,a,b)
+  const stitch=material('silk stitching','#c4a16e','cloth',false,true)
+  for(const s of [-1,1]){
+   tube('robe bound front edge',coat,lining,[[s*.084,-.04,.145],[s*.096,-.34,.154],[s*.125,-.59,.169],[s*.15,-.75,.183]],[.008,.012,.013,.014],7)
+   tube('long robe ink fold',coat,lining,[[s*.17,-.07,.066],[s*.199,-.33,.091],[s*.228,-.54,.09],[s*.273,-.75,.096]],[.004,.008,.009,.006],7)
+   tube('shoulder fold',body,lining,[[s*.09,.51,.109],[s*.174,.47,.152],[s*.27,.37,.141]],[.003,.008,.003],7)
+   for(let j=0;j<8;j++){
+    const v=j/7,y=-.09-.62*v,x=s*(.087+.06*v),z=.155+.064*v
+    tube('hem stitch',coat,stitch,[[x-.009,y,z],[x+.009,y-.009,z]],[.003,.003],5)
+   }
+  }
+  // Broad metal buckle with dark recess and central fastening pin.
+  for(const y of [-.015,.045])tube('buckle frame',hips,trim,[[-.052,y,.173],[.052,y,.173]],[.009,.009],7)
+  for(const x of [-.052,.052])tube('buckle side',hips,trim,[[x,-.015,.173],[x,.045,.173]],[.009,.009],7)
+  tube('buckle prong',hips,trim,[[0,.042,.183],[.016,.009,.186],[.047,.009,.183]],[.006,.006,.004],7)
  }else if(rider){
   shell('short asymmetrical coat',coat,cloth,[[-.19,.235,.185,-.04],[-.075,.218,.172,-.03],[.012,.195,.16]],28,.055,1.2,Math.PI*2-1.2)
   forge('kestrel helm',head,wood,[[-.196,0,.235,.019,.021],[-.116,0,.236,.118,.109],[-.025,0,.257,.145,.119],[.064,0,.262,.128,.084],[.145,0,.235,.064,.023],[.167,0,.216,.007,.01]])
@@ -119,7 +140,12 @@ export function createExpansionRig(scene:Scene,id:'Embermage'|'Thornwalker'|'Rif
   joint('impact tip',weapon,0,1.05,0)
   joint('release point',weapon,0,.92,0)
   tube('carved staff shaft',weapon,wood,[[0,-.73,0],[0,-.3,.018],[0,.22,0],[.025,.65,0],[0,.79,0]],[.025,.032,.024,.035,.04],12)
-  for(const s of [-1,1])tube('ornate staff crown',weapon,trim,[[0,.63,0],[s*.13,.76,0],[s*.14,.93,0],[s*.05,1.01,0]],[.027,.023,.018,.006],10)
+  geom('forged flame crown',weapon,trim,emberCrown.positions,emberCrown.indices,emberCrown.uv)
+  shell('cast bronze socket',weapon,trim,[[.60,.039,.039],[.64,.052,.052],[.71,.060,.050],[.78,.043,.037]],20)
+  const engraved=material('engraved staff channels','#704531','brass',false,true)
+  for(const s of [-1,1])tube('engraved crown groove',weapon,engraved,[[s*.052,.72,.033],[s*.122,.786,.034],[s*.145,.86,.034],[s*.126,.928,.034],[s*.075,.991,.033]],[.004,.006,.006,.005,.002],7)
+  for(let i=0;i<6;i++){const y=.24+i*.033;shell('staff grip wrap',weapon,leather,[[y,.034,.034],[y+.024,.036,.036]],14)}
+  shell('staff foot ferrule',weapon,trim,[[-.745,.029,.029],[-.71,.036,.035],[-.62,.03,.03]],14)
   shell('ember crystal',weapon,light,[[.78,0,0],[.85,.073,.055],[.94,.053,.045],[1.05,0,0]],6)
  }else if(!rider){
   tube('curved longbow',weapon,wood,[[0,-.73,.12],[0,-.55,-.025],[0,-.26,-.12],[0,0,0],[0,.26,-.12],[0,.55,-.025],[0,.73,.12]],[.012,.023,.03,.035,.03,.023,.012],12)
@@ -192,7 +218,7 @@ export function createExpansionRig(scene:Scene,id:'Embermage'|'Thornwalker'|'Rif
   hips.rotation.x= m.rolling&&m.dashRemaining>0?Math.PI*2*(1-m.dashRemaining/m.dodgeDuration):0
   hips.rotation.z=death*1.44-lean;hips.rotation.y=riding?Math.PI/2:0;body.rotation.set(.06+.13*stride+.22*tuck,.10*Math.sin(gait*6.28)*stride+accent*cast,lean)
   if(mage||rider){
-   body.rotation.y+=side*(charge*.24-throwing*.32)
+   body.rotation.y+=side*(charge*(mage?[.35,.16,.27,.42,.22][beat]??.24:.24)-throwing*.32)
    body.rotation.x+=.13*throwing-.08*charge
    hips.position.y-=(beat===0?.095:.036)*charge
   }
@@ -348,6 +374,24 @@ export function createExpansionRig(scene:Scene,id:'Embermage'|'Thornwalker'|'Rif
    grip(weapon,arm,elbow,-.41+2.56*u,0,0)
    const tip=weapon.getChildTransformNodes().find(n=>n.name.endsWith('impact tip'))
    if(tip&&m.grounded)hips.position.y-=tip.computeWorldMatrix(true).getTranslation().y-root.computeWorldMatrix(true).getTranslation().y
+  }
+  if(mage&&!c?.swinging&&ward<.05&&!m.dashRemaining&&!tr?.plunge&&!c?.defeated){
+   const spell=c?.magic.sparks.find(v=>v.shape==='emberWave'||v.shape==='crystalSeed')
+   const progress=spell?1-spell.life/(spell.total??1):1
+   const gesture=spell?Math.sin(Math.PI*Math.min(1,progress*1.8))*(1-.5*stride):0
+   // Q is a decisive palm release; the automatic elemental cast is an additive
+   // wrist flourish so normal running and manual casting remain unblocked.
+   const releasePose=Math.max(0,pulse)*Math.min(1,1-pulse+.35)
+   const palm=limbs[0]!,staff=limbs[1]!
+   palm.arm.rotation.x-=1.12*releasePose+.74*gesture
+   palm.arm.rotation.z-=.34*gesture+.21*releasePose
+   palm.elbow.rotation.x-=.48*gesture-.38*releasePose
+   body.rotation.x+=.16*releasePose-.07*gesture
+   if(releasePose>.01||gesture>.01){
+    staff.arm.rotation.x-=.30*gesture+.45*releasePose
+    staff.elbow.rotation.x-=.27*gesture
+    grip(weapon,staff.arm,staff.elbow,.12+.3*releasePose,-.18*gesture,.13*gesture)
+   }
   }
   if(arrow&&tr?.plunge)body.rotation.x+=ease(tr.diveTime*3)*.7
  }}

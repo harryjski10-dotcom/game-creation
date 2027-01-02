@@ -132,6 +132,36 @@ function model(kind:string){
    m.arc(.48,.054,0,gold)
    for(let i=0;i<12;i++)m.rod(polar(i*tau/12,.4),polar(i*tau/12,i%2?.55:.72),.075,0,gold)
    break
+  case 'firefront':{
+   // A ribbon of rising, torn flame tongues. Dark ember feet, warm core and
+   // thin hot tips are built into the model rather than painted as a ring.
+   for(let i=0;i<26;i++){
+    const a=i*tau/26,b=a+tau/26*.9,h=.18+.17*(.5+.5*Math.sin(i*2.17))
+    const l=polar(a,.96),r=polar(b,.96),tip=polar((a+b)/2+.018,.90,h)
+    m.face(l,r,tip,0xd84b24)
+    m.face(l,tip,polar(a+.04,1,.07),0xf89536)
+    m.face(polar(a+.045,.962,.04),polar(b-.035,.962,.04),polar((a+b)/2,.92,h*.78),0xffd174)
+    m.face(polar(a,1.015,.008),polar(b,1.015,.008),polar((a+b)/2,.96,.016),0x8b301b)
+   }
+   break
+  }
+  case 'seedstone':{
+   // Different-sized prismatic crystals with planar, contrasting ice faces.
+   m.rod([0,0,0],[0,.34,0],.18,.135,0x3485aa,6)
+   m.rod([0,.34,0],[.027,.61,.023],.135,0,0xc1f4ff,6)
+   for(let i=0;i<5;i++){
+    const a=i*tau/5,base=polar(a,.13),tip=polar(a,.32,.22+(i%3)*.08)
+    m.rod(base,tip,.10,0,i%2?0x80d5ef:0x469ac7,5)
+    m.rod(base,polar(a,.255,.13),.045,0,0xc9f6ff,4)
+   }
+   break
+  }
+  case 'icefragment':{
+   // Asymmetric low-poly breakage; opaque blue facets and a pale fractured edge.
+   m.rod([-.035,0,-.075],[0,.03,0],.06,.095,0x459dc8,5)
+   m.rod([0,.03,0],[.025,.045,.28],.095,0,0xc5f4ff,5)
+   break
+  }
   case 'flame':case 'shard':case 'wisp':{
    const frost=kind==='shard',colour=frost?0x76deff:kind==='wisp'?mint:0xff6927
    m.rod([0,0,-.31],[0,0,0],0,.21,colour,7)
@@ -201,7 +231,28 @@ export function magicView(scene:Scene,chests:{x:number,y:number,z:number}[]){
     mark.rotation.set(.39,.34*Math.sin(time*2),0)
    })
    for(const v of magic.sparks){
-    if(v.end&&v.colour==='#ffdf49'){
+    if(v.shape==='emberWave'){
+     const progress=Math.max(0,Math.min(1,1-v.life/(v.total??.58))),radius=v.r*progress
+     const m=take('firefront',v.x,v.y,v.z)
+     // The visible leading edge exactly follows the damage front.
+     m.scaling.set(Math.max(.001,radius),.8*(1-.52*progress),Math.max(.001,radius))
+     m.rotation.y=reduced?0:progress*.22
+     if(!reduced)for(let j=0;j<7&&motes>0;j++,motes--){
+      const a=j*tau/7+progress*.7,fade=1-progress
+      const ember=take('flame',v.x+radius*Math.sin(a),v.y+.13+progress*.32,v.z+radius*Math.cos(a))
+      ember.rotation.x=-Math.PI/2;ember.rotation.y=a;ember.scaling.setAll(.11*fade)
+     }
+    }else if(v.shape==='crystalSeed'){
+     const u=Math.max(.03,1-v.life/(v.total??.78)),m=take('seedstone',v.x,v.y,v.z)
+     m.scaling.set(.25+.88*u,.19+1.38*u,.25+.88*u)
+    }else if(v.shape==='crystalBurst'){
+     const u=1-v.life/(v.total??.43),n=reduced?6:11
+     for(let j=0;j<n&&motes>0;j++,motes--){
+      const a=j*tau/n+Math.sin(j*4)*.15,dist=v.r*(.18+.82*u)
+      const shard=take('icefragment',v.x+dist*Math.sin(a),v.y+.12+Math.sin(u*Math.PI)*(.45+(j%3)*.13),v.z+dist*Math.cos(a))
+      shard.rotation.set(-.4+u*.9,a,u*2.2+j);shard.scaling.setAll(Math.max(.025,.9*(1-u)))
+     }
+    }else if(v.end&&v.colour==='#ffdf49'){
      const t=reduced?1:Math.sin(Math.PI*(1-v.life/.68))
      const m=take('banana',v.x+(v.end.x-v.x)*t,v.y+(v.end.y-v.y)*t+.6*t,v.z+(v.end.z-v.z)*t)
      m.rotation.set(.6,time*6,time*15)

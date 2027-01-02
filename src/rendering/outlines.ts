@@ -17,7 +17,7 @@ function state(scene:Scene){
 }
 function apply(m:Mesh,r:Role,mode:Mode,camera:Camera){
  m.renderOutline=true;m.outlineWidth=silhouetteWidth(mode,camera,r)
- m.outlineColor=new Color3(.095,.105,.10)
+ m.outlineColor=new Color3(.048,.043,.047)
 }
 /** Native depth-tested outline pass supports thin instances. No per-actor
  * duplicate shell, x-ray marker, or extra collision geometry. */
