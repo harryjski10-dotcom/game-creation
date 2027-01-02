@@ -3,6 +3,10 @@ import type {Actor} from './swarm'
 export const crystalSites=Array.from({length:6},(_,i)=>({x:24*Math.sin((i+.5)*Math.PI/3),z:24*Math.cos((i+.5)*Math.PI/3)}))
 export type BossKind='sentinel'|'beast'
 export const campaignBossHP={sentinel:950,beast:1800} as const
+// Permanent mastery raises the challenge gently without cancelling temporary build rewards.
+export function campaignHealth(kind:BossKind,mastery:number){
+ return Math.round(campaignBossHP[kind]*(1+1.8*Math.max(0,Math.min(1,(mastery-1)/49))))
+}
 export const phaseCount={sentinel:2,beast:3} as const
 export const moveTitles:Record<string,string>={emerge:'Awakening',idle:'Approaching',transform:'Phase transition',defeat:'Defeated',stuck:'Recovery opening',slam:'Heavy slam',vine:'Grasping vines',roots:'Root eruption',leap:'Leaping strike',sweep:'Branch sweep',forest:'Forest eruption',armour:'Bark armour',fury:'Sentinel fury',charge:'Antler charge',antlers:'Antler sweep',tremor:'Ground tremor',resonance:'Resonance',wisps:'Forest wisps',tempest:'Tempest',ascend:'Ancient ascension',wrath:'Final wrath'}
 const rotations={
@@ -45,7 +49,7 @@ export class Boss {
  get progress(){return Math.min(1,this.elapsed/this.duration)}
  get data():Skill|undefined{return (moves[this.kind] as Record<string,Skill>)[this.move]}
  get vulnerable(){return this.move==='stuck'}
- get warning(){const d=this.data;if(!d||!d.damage||this.hitApplied||this.preview)return undefined;return {x:this.target.x,y:this.target.y,z:this.target.z,radius:d.radius,progress:this.progress/.55,shape:d.shape,yaw:this.yaw}}
+ get warning(){const d=this.data;if(!d||!d.damage||(d.shape==='charge'?this.progress>=.55:this.hitApplied)||this.preview)return undefined;return {x:this.target.x,y:this.target.y,z:this.target.z,radius:d.radius,progress:this.progress/.55,shape:d.shape,yaw:this.yaw}}
  damage(n:number){
   if(this.preview||this.hp<=0||this.move==='emerge'||this.move==='transform')return 0
   const before=this.hp,threshold=this.kind==='sentinel'?(this.phase===1?.5:0):this.phase===1?.65:this.phase===2?.3:0
@@ -63,7 +67,7 @@ export class Boss {
   if(this.roamingClear&&!this.roamingClear(x,z,this.actor.y))return
   this.actor.motion.x=this.origin.x+dx*k;this.actor.motion.z=this.origin.z+dz*k;this.actor.y=ground(this.actor.motion.x,this.actor.motion.z)
  }
- step(dt:number,player:Point,ground:(x:number,z:number)=>number,damage:(n:number,src:Point,root:number)=>void){
+ step(dt:number,player:Point,ground:(x:number,z:number)=>number,damage:(n:number,src:Point,root:number)=>boolean|void){
   this.time+=dt;this.elapsed+=dt;this.stun=Math.max(0,this.stun-dt);this.armour=Math.max(0,this.armour-dt)
   if(this.finished)return
   const p=this.p,d=Math.hypot(player.x-p.x,player.z-p.z)
@@ -83,7 +87,7 @@ export class Boss {
     const limit=a.shape==='front'?this.actor.radius+1.5+a.radius-.8:a.shape==='self'&&a.damage?a.radius+.5:a.shape==='charge'?22:a.shape==='target'?18:Infinity
     const unreachableLeap=move==='leap'&&Math.hypot(player.x-this.origin.x,player.z-this.origin.z)>(this.kind==='sentinel'?12:28)+a.radius
     if(this.campaign&&(d>limit||unreachableLeap)){
-     if(this.elapsed<this.duration+1.5||d>24)return
+     if(this.elapsed<this.duration+.65||d>24)return
      // Keep the pending melee move for the player's return, but vary ranged pressure
      // without targeting a leap beyond the boss's movement boundary.
      const spells=keys.filter(k=>k!=='leap'&&map[k]!.shape==='target')
@@ -123,20 +127,26 @@ export class Boss {
     this.target.x+=(player.x-this.target.x)*follow;this.target.z+=(player.z-this.target.z)*follow
     this.target.y=ground(this.target.x,this.target.z)
    }
-   if((a.shape==='charge'||this.move==='leap')&&this.progress>=.28&&this.progress<=.56){
-    const f=Math.min(1,(this.progress-.28)/.27)
+   const moving=a.shape==='charge'||this.move==='leap'
+   const before=this.p
+   if(moving&&this.progress>=.28&&this.elapsed-dt<=this.duration*.55){
+    const f=Math.max(0,Math.min(1,(this.progress-.28)/.27))
     this.setPosition(this.start.x+(this.target.x-this.start.x)*f,this.start.z+(this.target.z-this.start.z)*f,ground)
    }
-   if(!this.hitApplied&&this.progress>=.55){
-    this.hitApplied=true;if(this.move==='armour')this.armour=5
-    let distance=Math.hypot(player.x-this.target.x,player.z-this.target.z)
-    if(a.shape==='charge'){
-     const x=this.target.x-this.start.x,z=this.target.z-this.start.z,f=Math.max(0,Math.min(1,((player.x-this.start.x)*x+(player.z-this.start.z)*z)/(x*x+z*z||1)))
-     const cx=this.start.x+x*f,cz=this.start.z+z*f
-     distance=Math.hypot(player.x-cx,player.z-cz)
-     if(distance<=a.radius&&this.chargeReachable&&!this.chargeReachable({x:cx,y:ground(cx,cz),z:cz},player))distance=Infinity
+   const phaseDamage=Math.round(a.damage*(this.campaign?1+.10*(this.phase-1):1))
+   const grounded=Math.abs(player.y-ground(player.x,player.z))<1.3
+   if(a.shape==='charge'&&!this.hitApplied&&this.progress>=.28&&this.elapsed-dt<=this.duration*.55){
+    // Contact belongs to the current swept segment, never the lane behind the boss.
+    const now=this.p,x=now.x-before.x,z=now.z-before.z
+    const f=Math.max(0,Math.min(1,((player.x-before.x)*x+(player.z-before.z)*z)/(x*x+z*z||1)))
+    const cx=before.x+x*f,cz=before.z+z*f
+    if(grounded&&Math.hypot(player.x-cx,player.z-cz)<=a.radius&&(!this.chargeReachable||this.chargeReachable({x:cx,y:ground(cx,cz),z:cz},player))){
+     this.hitApplied=true;this.connected=damage(phaseDamage,{x:cx,y:ground(cx,cz),z:cz},a.root??0)!==false
     }
-    if(a.damage&&distance<=a.radius&&Math.abs(player.y-ground(player.x,player.z))<1.3){this.connected=true;damage(a.damage,this.p,a.root??0)}
+   }else if(a.shape!=='charge'&&!this.hitApplied&&this.progress>=.55){
+    this.hitApplied=true;if(this.move==='armour')this.armour=5
+    const distance=Math.hypot(player.x-this.target.x,player.z-this.target.z)
+    if(a.damage&&distance<=a.radius&&grounded){this.connected=damage(phaseDamage,this.p,a.root??0)!==false}
    }
   }
   if(this.progress>=1){

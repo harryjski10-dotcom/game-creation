@@ -1,3 +1,4 @@
+import {guardWeight,guardKick} from './guard-pose'
 // Original development skeletons. Separate mesh construction from the shared
 // distance, contact and recovery clocks so haste never detaches a pose from a hit.
 import type {Scene} from '@babylonjs/core/scene'
@@ -73,7 +74,7 @@ export function createSealRig(scene:Scene,id:Form){
   if(m.grounded&&!m.dashRemaining)gait=advanceGait(gait,Math.hypot(m.position.x-m.previous.x,m.position.z-m.previous.z),dt,sprint,scale)
   const breath=Math.sin(time*(lich?2.18:robot?3.6:2.8)),stride=pace*(1-air)*(1-tuck)
   const swing=Math.cos(turn*gait)*stride
-  const ward=c?.blockBlend??0,impact=(c?.blockImpact??0)/.23,hurt=(c?.hurtPose??0)/.28,pulse=(c?.shieldPose??0)/.4
+  const ward=guardWeight(c),impact=guardKick(c),hurt=(c?.hurtPose??0)/.28,pulse=(c?.shieldPose??0)/.4
   const combo=c?.combo??0
   // Split the swing at the simulation's exact release. Wind up, contact and
   // follow-through are continuous and return to idle before the next variant.
@@ -94,6 +95,10 @@ export function createSealRig(scene:Scene,id:Form){
     .092+scale*(.796-.046*stride+.026*bounce-.18*settle-.26*tuck+.008*breath)
   hip.position.y=slideHeight(hip.position.y,slide,scale,pad)
   hip.position.y-=(lich?.72:robot?.28:.6)*death
+  // Brace into the lead leg before the ankle solve. Floating and skating
+  // forms retain their own support geometry and Windstrider his staff stance.
+  const brace=lich||robot||id==='Windstrider'||id==='Frostweaver'?0:ward*(1-air)*(1-tuck)*(1-death)
+  hip.position.y-=scale*brace*(.049+.031*impact)
   hip.rotation.set(roll,0,death*(robot?1.13:1.44)-turning*.44)
   spine.rotation.set(.045+.14*stride+.08*sprint+.3*tuck-.52*slide+.16*settle-.27*hurt+.09*ward-.07*impact,.14*swing,-.62*turning)
   if(id!=='Windstrider'&&c?.swinging){
@@ -107,14 +112,14 @@ export function createSealRig(scene:Scene,id:Form){
   head.rotation.set(-spine.rotation.x*.64+.021*breath+.34*death,turning*1.6-spine.rotation.y*.7,turning*.4)
   for(const {leg,knee,ankle,side} of legs){
    const step=gaitStep(gait+(side>0?.5:0),sprint)
-   const pose=legPose((hip.position.y-.092)/scale-step.lift*stride+.11*death,step.z*m.forward*stride-side*.042/scale)
+   const pose=legPose((hip.position.y-.092)/scale-step.lift*stride+.11*death,step.z*m.forward*stride-side*(.042/scale+.097*brace*(1-stride)))
    leg.rotation.x=pose.hip-air*(.46+side*.24)-side*tuck*.44
    knee.rotation.x=pose.knee+.68*air+.24*tuck
    ankle.rotation.x=pose.ankle+.18*air
    leg.rotation.z=m.lateral*step.z*stride*1.28;kneeSlide(leg,knee,ankle,side,slide)
   }
   for(const {side,arm,elbow,wrist} of arms){
-   arm.rotation.set(-.12+1.36*gaitStep(gait+(side>0?.5:0),sprint).z*stride-.34*air+.32*hurt+.18*death,0,side*(.17+.14*air+.025*breath))
+   arm.rotation.set(-.12+1.36*gaitStep(gait+(side>0?.5:0),sprint).z*stride*(1-ward)-.34*air+.32*hurt+.18*death,0,side*(.17+.14*air+.025*breath))
    elbow.rotation.set(-.46-.35*stride-.32*tuck,0,0)
    wrist.rotation.set(0,0,0)
   }

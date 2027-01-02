@@ -1,3 +1,4 @@
+import {guardWeight,guardKick} from './guard-pose'
 import {grip} from './grip'
 // Original development rigs, not the selected third-party production assets.
 // Articulated fitted mesh shells, original PBR atlas and weapon-specific poses.
@@ -146,6 +147,22 @@ export function createExpansionRig(scene:Scene,id:'Embermage'|'Thornwalker'|'Rif
   }
   forge('prow gem',board,light,[[.59,0,.085,.004,.004],[.73,0,.111,.065,.033],[1.076,0,.207,.004,.005]])
  }
+ // Paired raised elements leave the aiming lane clear. Each guard uses
+ // the character's own equipment material, including selected skin colours.
+ const barrier=joint(mage?'ember ward':rider?'energy barrier':'thorn ward',root)
+ for(const s of [-1,1]){
+  if(mage){
+   tube('rising ember',barrier,light,[[s*.04,-.38,0],[s*.35,-.12,-.08],[s*.31,.16,-.055],[s*.12,.44,0],[s*.17,.55,0]],[.004,.036,.021,.013,.001],7)
+   tube('inner flame',barrier,light,[[s*.04,-.29,0],[s*.17,-.06,0],[s*.065,.2,0]],[.002,.023,.001],6)
+  }else if(rider){
+   tube('rift vane',barrier,light,[[s*.055,-.41,0],[s*.405,-.21,-.09],[s*.48,.075,-.15],[s*.27,.35,-.06],[s*.04,.39,0]],[.005,.021,.034,.017,.002],6)
+   tube('rift chevron',barrier,light,[[s*.12,-.27,0],[s*.31,.03,-.07],[s*.19,.19,-.03]],[.002,.018,.003],6)
+  }else{
+   tube('bramble',barrier,wood,[[s*.07,-.48,0],[s*.21,-.21,-.02],[s*.36,.035,-.08],[s*.27,.28,-.05],[s*.07,.46,0]],[.006,.028,.035,.02,.002],7)
+   for(const h of [-.14,.07])tube('thorn',barrier,light,[[s*.32,h,-.05],[s*.43,h+.06,.015],[s*.47,h+.17,.052]],[.028,.016,.001],6)
+  }
+ }
+ barrier.setEnabled(false)
  flush()
  let rush=0,brake=0
  let clock=0,gait=0,slide=0,pace=0,air=0,tuck=0,death=0,land=0,ground=true,priorFacing=0,lean=0
@@ -169,7 +186,7 @@ export function createExpansionRig(scene:Scene,id:'Embermage'|'Thornwalker'|'Rif
   const after=ease((t-contact)/((c?.spec.attackEnd??.72)-contact))
   const charge=pre*(1-strike),throwing=strike*(1-after),finish=Math.sin(Math.PI*after)
   const beat=c?.combo??0,side=beat%2?1:-1
-  const accent=c?.swinging?(c.combo-2)*.09:0,ward=c?.blockBlend??0,pulse=(c?.shieldPose??0)/.4
+  const accent=c?.swinging?(c.combo-2)*.09:0,ward=guardWeight(c),pulse=(c?.shieldPose??0)/.4
   death+=(Number(!!c?.defeated)-death)*(1-Math.exp(-4*dt))
   hips.position.y=.91-.07*stride-.12*land-.27*tuck-.57*death+.018*breath
   hips.rotation.x= m.rolling&&m.dashRemaining>0?Math.PI*2*(1-m.dashRemaining/m.dodgeDuration):0
@@ -200,6 +217,20 @@ export function createExpansionRig(scene:Scene,id:'Embermage'|'Thornwalker'|'Rif
     head.rotation.y=-.49
    }
   }
+  const kick=guardKick(c)
+  const brace=ward*(1-air)*(1-tuck)*(1-death)*(riding?0:1)
+  hips.position.y-=brace*(.055+.026*kick)
+  body.rotation.x+=ward*(.096-.17*kick)
+  if(riding){
+   body.rotation.y-=ward*.48
+   head.rotation.y+=ward*.48
+  }
+  barrier.setEnabled(ward>.045&&!c?.defeated)
+  if(barrier.isEnabled()){
+   barrier.position.set(0,hips.position.y+.34+(riding&&board?board.position.y:0),.79-.13*kick)
+   barrier.scaling.setAll(ward*(1+.14*kick))
+   barrier.rotation.x=-.08+.18*kick
+  }
   const kneel=riding?0:slide
   hips.position.y=slideHeight(hips.position.y,kneel)
   body.rotation.x-=.54*kneel;coat.rotation.x+=((mage?1.31:1.04)-coat.rotation.x)*kneel
@@ -223,6 +254,26 @@ export function createExpansionRig(scene:Scene,id:'Embermage'|'Thornwalker'|'Rif
    else {
     arm.rotationQuaternion=null;elbow.rotationQuaternion=null
     arm.rotation.x-=ward*.72+pulse*.9;arm.rotation.z+=s*ward*.65
+   }
+   if(ward>0){
+    if(!riding){
+     const plant=legPose(hips.position.y-.082-step.lift*stride,step.z*m.forward*stride-s*.125*(1-stride))
+     leg.rotation.x+=(plant.hip-leg.rotation.x)*brace
+     knee.rotation.x+=(plant.knee-knee.rotation.x)*brace
+     ankle.rotation.x+=(plant.ankle-ankle.rotation.x)*brace
+    }
+    // Brace both gauntlets, extend the free palm or put the bow across the chest.
+    const lead=rider||(mage?s<0:s>0)
+    if(lead){
+     arm.rotation.x+=(-1.18+.19*kick-arm.rotation.x)*ward
+     arm.rotation.y+=(-s*(rider?.28:.41)-arm.rotation.y)*ward
+     arm.rotation.z+=(s*(rider?-.21:.03)-arm.rotation.z)*ward
+     elbow.rotation.x+=(-.8-.32*kick-elbow.rotation.x)*ward
+    }else if(!mage){
+     arm.rotation.x+=(-.79-arm.rotation.x)*ward
+     arm.rotation.z+=(-.14-arm.rotation.z)*ward
+     elbow.rotation.x+=(-.97-elbow.rotation.x)*ward
+    }
    }
    if(riding){
     // Solve in board space. The stance fans out from the hips, then
@@ -271,7 +322,7 @@ export function createExpansionRig(scene:Scene,id:'Embermage'|'Thornwalker'|'Rif
    aimArm(0,new Vector3(.045,height,.61),new Vector3(-1,-.6,0))
    const hand=limbs[0]!.hand,orientation=new Quaternion()
    hand.computeWorldMatrix(true).multiply(local).decompose(undefined,orientation)
-   weapon.rotationQuaternion=orientation.conjugate().multiply(Quaternion.RotationYawPitchRoll(Math.PI,.16*(1-lift),.28*(1-lift)))
+   weapon.rotationQuaternion=orientation.conjugate().multiply(Quaternion.RotationYawPitchRoll(Math.PI,.16*(1-lift),(.28-.97*ward)*(1-lift)))
    const tension=ease((t-.085)/.21)
    const nock=new Vector3(0,0,.12+.445*tension*(1-release))
    const anchor=Vector3.TransformCoordinates(new Vector3(0,0,.12+.445*tension+.14*release),weapon.computeWorldMatrix(true).multiply(local))

@@ -40,3 +40,11 @@
 
 ## Fifth increment
 - Independent headless inspection: finite geometry/indices/transforms and preserved sockets on all three characters; six Rift Rider sole points within 0.1 mm during 180-frame pose test; Frostweaver 510 settled idle/walk/sprint frames at 6 mm blade contact after correcting plate triangulation/normals and grounded pose; eight visible Runesmith weapon combinations. Targeted arsenal test covers grips, swaps and finisher classes. Not a live artistic/performance rating.
+
+## Sixth increment
+- Independent pre-change isolated flat-ground L50 Ironclad auto attack (no player input, no adds/films) defeated Sentinel in 9.4 seconds without a hit and Beast in 14.5 after one hit. Earlier charge could hit player 9m behind current warning; regression now verifies no trailing damage and retained cover protection. Evade return values verified for recovery opening.
+- Fresh stationary starter simulations first choice at 25.1s Ironclad / 21.0s Embermage, wave four at 45.2s / 35.1s, 22 kills each, both ended full HP. Early waves deliberately forgiving; late encounter challenge and enjoyment unverified. 16 targeted campaign checks including revised mastery expectation passed.
+- Guard rendering probe 85 frames × 11 forms finite; ward first-tick opacity 47.33% vs 32.97% prior blend; recoil 0.129 scene units, disappears on release. Five focused rig checks. No hardware or live art proof.
+- 30 combined campaign pressure/rhythm/combat checks, four boss rotation/telegraph/cover tests, max production build passed. Full legacy regression not rerun.
+- Private v12 deployment succeeded, same URL: https://ashwrought-phase16.cutemerit1024.chatgpt.site . v12 includes fifth increment only; no live interaction acceptance.
+- Independent post-change isolated L50 repeat (same 4m start, no input/adds/films or run upgrades, Movement.update and knockback enabled): Sentinel 14.5s and 2 hits, 151/212 HP remaining; Beast 25.5s and 3 hits, 101/212 HP remaining. Both still defeated by idle auto-attack, so improved pressure is **not** a final challenge approval. Prefer further attack-pattern/counterplay depth over health inflation.

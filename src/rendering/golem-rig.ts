@@ -1,3 +1,4 @@
+import {guardWeight,guardKick} from './guard-pose'
 import {grip} from './grip'
 // Original Runegolem development model; not the selected external GLB.
 // Rounded irregular stone anatomy, blue rune seams, weighted hammer action.
@@ -88,12 +89,15 @@ export function createGolemRig(scene:Scene){
   slide+=(Number(!!m.traversal?.slide&&m.grounded&&!m.dashRemaining)-slide)*dtBlend
   if(!ground&&m.grounded)land=1;ground=m.grounded;land=Math.max(0,land-dt*3.4)
   if(m.grounded&&!m.dashRemaining)gait=advanceGait(gait,Math.hypot(m.position.x-m.previous.x,m.position.z-m.previous.z),dt,Math.min(1,speed/7))
-  const stride=pace*(1-air)*(1-tuck),wind=c?.swinging?Math.sin(Math.PI*c.swingProgress)**2:0,pulse=(c?.shieldPose??0)/.4,guard=c?.blockBlend??0
+  const stride=pace*(1-air)*(1-tuck),wind=c?.swinging?Math.sin(Math.PI*c.swingProgress)**2:0,pulse=(c?.shieldPose??0)/.4,guard=guardWeight(c),impact=guardKick(c)
   death+=(Number(!!c?.defeated)-death)*(1-Math.exp(-3*dt))
   hips.position.y=.97-.075*stride-.19*land-.20*tuck-.62*death
   hips.rotation.z=death*1.32;hips.rotation.x=m.rolling&&m.dashRemaining>0?Math.PI*2*(1-m.dashRemaining/m.dodgeDuration):0
   torso.rotation.set(.1+.1*stride+.22*castRecover(c)+.25*land,.18*(c?.swingDirection??1)*wind*(1-(c?.swingProgress??0)),.055*Math.sin(gait*6.28)*stride)
   hips.position.y=slideHeight(hips.position.y,slide,1,.195);torso.rotation.x-=.25*slide
+  const brace=guard*(1-air)*(1-tuck)*(1-death)
+  hips.position.y-=brace*(.095+.045*impact)
+  torso.rotation.x+=guard*(.105-.15*impact)
   head.rotation.x=-torso.rotation.x*.45
   for(const {s,leg,knee,ankle,arm,elbow} of limbs){
    const step=gaitStep(gait+(s===1?.5:0),.2),pose=legPose(.84-step.lift*stride,step.z*m.forward*stride)
@@ -101,6 +105,17 @@ export function createGolemRig(scene:Scene){
    leg.rotation.z=m.lateral*step.z*stride*1.28;kneeSlide(leg,knee,ankle,s,slide)
    arm.rotation.set(-.18+1.28*step.z*m.forward*stride-(s===1?1.9:1.05)*wind-.9*pulse-.62*guard,wind*(s===1?.68:-.20),s*(.20+.18*wind+.40*guard))
    elbow.rotation.x=-.35-.48*wind-.65*guard
+   if(guard>0){
+    // Lead with the stone fist and carry the hammer crosswise behind it.
+    arm.rotation.x+=((s<0?-1.25:-.99)+.22*impact-arm.rotation.x)*guard
+    arm.rotation.y=-s*.39*guard
+    arm.rotation.z+=(s*.06-arm.rotation.z)*guard
+    elbow.rotation.x+=(-.99-.39*impact-elbow.rotation.x)*guard
+    const planted=legPose(hips.position.y-.08-step.lift*stride,step.z*m.forward*stride-s*.139*(1-stride))
+    leg.rotation.x+=(planted.hip-leg.rotation.x)*brace
+    knee.rotation.x+=(planted.knee-knee.rotation.x)*brace
+    ankle.rotation.x+=(planted.ankle-ankle.rotation.x)*brace
+   }
    arm.rotation.x+=(c?.hurtPose??0)*1.5
   }
   const stroke=c?.combo??0,side=[0,1,-1,1,-1][stroke]!
@@ -111,7 +126,7 @@ export function createGolemRig(scene:Scene){
   if(c?.has(0)&&c.swinging&&stroke===1)limbs[0]!.arm.rotation.x-=1.48*contact
   if(c?.signature.time&&c.signature.age<1.15)for(const limb of limbs)limb.arm.rotation.x=-2.7+2.2*Math.min(1,c.signature.age**3)
   const right=limbs[1]!
-  grip(hammer,right.arm,right.elbow,.19-.53*wind+1.36*contact,side*.4*contact,-.18+side*(.51*wind-.73*contact))
+  grip(hammer,right.arm,right.elbow,.19-.53*wind+1.36*contact,side*.4*contact,-.18+side*(.51*wind-.73*contact)+1.32*guard)
   const tr=m.traversal,titan=c?.signature.time&&c.signature.pulses>0&&c.signature.wait>.13,slam=titan||tr?.plunge||tr?.blast||c?.heavy&&c.swinging||c&&c.impactTime>.04
   if(slam){
    const down=tr?.plunge?Math.min(1,tr.diveTime*3):titan||c?.impactTime||tr?.blast?1:Math.min(1,(c?.swingTime??0)/(c?.spec.attackHit??1))**2

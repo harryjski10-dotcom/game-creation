@@ -16,7 +16,18 @@ export class Round {
  get total(){return waveQuota(this.wave)}
  get remaining(){return Math.max(0,this.total-this.defeated)}
  get completed(){if(this.endless)return Math.floor(this.ticks/900);return this.phase==='first'||this.phase==='second'?this.wave-1:this.phase==='sentinel'||this.phase==='rest'?20:40}
- get activeCap(){if(this.endless)return Math.min(22,4+Math.floor(this.wave*.8));return Math.min(this.total, this.wave<=3?3:Math.min(12,4+Math.floor(this.wave/3)))}
+ get activeCap(){
+  if(this.endless)return Math.min(22,4+Math.floor(this.wave*.8))
+  // Introduce one new slot at a time after the three tutorial waves.
+  return Math.min(Math.max(3,this.wave),4+Math.floor(this.wave/3),12)
+ }
+ get reinforcementDelay(){return this.endless?.52:this.wave<=3?1.15:.85}
+ // Extend collection during the existing respite, with no extra XP or currency.
+ // Derive the radius from saved ticks so resuming cannot award the same drop twice.
+ get pickupSweep(){
+  if(this.endless||!this.fighting||this.breakTicks<=0)return 0
+  return Math.min(8,(WAVE_BREAK-this.breakTicks)/15)
+ }
  step(kills=0){
   if(this.phase==='rest'){
    if(++this.ticks>=18720){this.phase='second';this.ticks=18000;this.breakTicks=0}

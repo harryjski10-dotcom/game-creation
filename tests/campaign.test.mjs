@@ -97,8 +97,11 @@ test('mastery thresholds and run-only Ascension reset',()=>{
  const c=new Combat()
  c.run.mastery=4500;assert.equal(c.run.masteryLevel,10)
  c.run.mastery=19000;assert.equal(c.run.masteryLevel,20)
+ // Phase 16.5 grants permanent mastery strength before the temporary Blade modifier.
+ const mastered=1.05*(1+.009*19)
+ assert.equal(c.strength,mastered)
  c.path='fortress';c.style='blade'
- assert.equal(c.strength,1.1)
- c.reset();assert.equal(c.path,'none');assert.equal(c.strength,1)
+ assert.equal(c.strength,mastered*1.1)
+ c.reset();assert.equal(c.path,'none');assert.equal(c.strength,mastered)
  assert.equal(c.run.masteryLevel,20)
 })

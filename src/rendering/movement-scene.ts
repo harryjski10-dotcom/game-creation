@@ -20,7 +20,7 @@ import {drawCourse} from './lab-course'
 import {kitFor,course,bank,stations,type Preset} from '../gameplay/movement-lab'
 import { Gates, arenaRadius, arenaX, north, exitZ } from '../gameplay/gates';
 import { gateways } from './gates';
-import {Boss,crystalSites,campaignBossHP} from '../gameplay/boss'
+import {Boss,crystalSites,campaignBossHP,campaignHealth} from '../gameplay/boss'
 import {summonView} from './summons'
 import {bossView} from './boss-view'
 import {BossCinematic} from '../gameplay/boss-cinematic'
@@ -344,7 +344,11 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
     swarm.endless=round.endless;swarm.wave=round.wave
     swarmView??=createSwarmView(scene)
     spawnWait=0
-    if(!round.breakTicks)swarm.seedNear(movement.position,Math.min(3,round.remaining,round.activeCap),6,12)
+    if(!round.breakTicks){
+      const added=swarm.seedNear(movement.position,Math.min(3,round.remaining,round.activeCap),6,12)
+      // Give the opening group a head start before the first reinforcements.
+      if(added&&!round.endless)spawnWait=round.reinforcementDelay
+    }
   }
   function encounter(dt:number,pos:{x:number,y:number,z:number}){
     if(!round?.endless||!swarm)return
@@ -378,7 +382,7 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
     relocate(valley,-72)
     valley.position={x:48,y:world.floor(48,-72),z:-72}
     valley.previous={...valley.position};snap()
-    startBoss('sentinel',campaignBossHP.sentinel)
+    startBoss('sentinel',campaignHealth('sentinel',combat.run.masteryLevel))
   }
   function campaign(resume:boolean,style:Combat['style']='balanced',showIntro=false,character:CharacterId=combat.character,endless=false,excluded=4){
     const survival=resume&&endless?saves.profile.survival:null
@@ -398,7 +402,7 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
       if(round.phase==='beast'||round.phase==='exit'){
         gates.stage='arena';relocate(arena,-22)
         if(round.phase==='exit')gates.victorious()
-        else startBoss('beast',campaignBossHP.beast)
+        else startBoss('beast',campaignHealth('beast',combat.run.masteryLevel))
       }else if(round.phase==='sentinel')midway()
       else{
         valley.position={x:saved.x,y:world.floor(saved.x,saved.z),z:saved.z}
@@ -529,7 +533,7 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
       if(!sandbox)return false
       campaign(false);clearSwarm()
       if(kind==='sentinel'){round!.phase='sentinel';round!.ticks=18000;midway()}
-      else{round!.phase='beast';round!.ticks=36000;gates.stage='arena';relocate(arena,-22);startBoss('beast',campaignBossHP.beast)}
+      else{round!.phase='beast';round!.ticks=36000;gates.stage='arena';relocate(arena,-22);startBoss('beast',campaignHealth('beast',combat.run.masteryLevel))}
       checkpoint(true);return true
     },
     devIntro(){
@@ -714,7 +718,7 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
       if((gates.stage as string)==='complete'){
         cinematic.start('completion',{x:arenaX,y:0,z:exitZ},reducedFX);rig.update(movement,dt,false,combat);return
       }
-      if(!inside&&gates.inside){relocate(arena,-22);if(round){round.phase='beast';startBoss('beast',campaignBossHP.beast)}else if(bossTrial){combat.baseHP=trialHP;combat.hp=combat.maxHP;crystals.clear();startBoss('beast',bossHP)}}
+      if(!inside&&gates.inside){relocate(arena,-22);if(round){round.phase='beast';startBoss('beast',campaignHealth('beast',combat.run.masteryLevel))}else if(bossTrial){combat.baseHP=trialHP;combat.hp=combat.maxHP;crystals.clear();startBoss('beast',bossHP)}}
 
       const killsBefore=combat.kills
       const fighting=round?.fighting
@@ -724,7 +728,7 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
         else if(!swarm||swarm.wave!==round.wave)populate()
         spawnWait-=dt
         const need=(round.endless?round.activeCap:Math.min(round.remaining,round.activeCap))-(swarm?.actors.length??0)
-        if(swarm&&need>0&&spawnWait<=0){swarm.seedNear(pos,Math.min(need,3),7,13);spawnWait=round.endless?.52:.85}
+        if(swarm&&need>0&&spawnWait<=0){swarm.seedNear(pos,Math.min(need,3),7,13);spawnWait=round.reinforcementDelay}
       }
       if(gates.stage!=='sealed'&&swarm)clearSwarm();
       encounter(dt,pos)
@@ -732,12 +736,13 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
         const b=boss,ground=gates.inside?()=>0:world.floor
         if(!round?.endless&&b.kind==='sentinel'&&swarm){miniSpawnWait-=dt;if(miniSpawnWait<=0&&swarm.actors.length<2){swarm.seedNear(pos,1,8,12);miniSpawnWait=10}}
         swarm?.step(dt,movement.position,false,true,combat.elapsed,false)
-        b.step(dt,movement.position,ground,(n,src,root)=>{if(combat.bossStrike(movement,n,src,b.data?.shape==='front')&&root)b.stun=root})
+        combat.prepareGuard(movement,intent)
+        b.step(dt,movement.position,ground,(n,src,root)=>{const hit=combat.bossStrike(movement,n,src,b.data?.shape==='front');if(hit&&root)b.stun=root;return hit})
         const targetSet=swarm??bossTargets
         if(b.hp>0)targetSet.actors.push(b.actor)
         const extra=companion
         if(extra){
-          extra.step(dt,movement.position,ground,(n,src)=>{combat.bossStrike(movement,n,src,extra.data?.shape==='front')})
+          extra.step(dt,movement.position,ground,(n,src)=>combat.bossStrike(movement,n,src,extra.data?.shape==='front'))
           if(extra.hp>0)targetSet.actors.push(extra.actor)
         }
         combat.step(dt,movement,intent,targetSet)
@@ -772,7 +777,7 @@ export function createMovementScene(engine: Engine,lab=false,bossTrial=false,san
       scanInteractions()
       if((swarm||round)&&!combat.defeated){
         const targets=swarm??(gates.inside?bossTargets:peaceTargets)
-        combat.run.collect(pos,(a,b)=>targets.lineClear(a,b),magic.owned.has('universal.magnet')?3:0)
+        combat.run.collect(pos,(a,b)=>targets.lineClear(a,b),(magic.owned.has('universal.magnet')?3:0)+(round?.pickupSweep??0))
       }
       if(round&&!combat.defeated&&(fighting||round.phase==='rest'&&(!boss||boss.finished))){
         const before=round.phase,completed=round.completed

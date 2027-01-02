@@ -18,6 +18,7 @@ export function bossView(scene:Scene,shadow?:ShadowGenerator){
  const bright=new StandardMaterial('ancient warning edge',scene);bright.emissiveColor=Color3.FromHexString('#ffb24b');bright.disableLighting=true
  const disk=CreateCylinder('attack area',{height:.035,diameter:2,tessellation:48},scene);disk.material=m
  const ring=CreateTorus('warning perimeter',{diameter:2,thickness:.033,tessellation:32},scene);ring.material=bright
+ const chargeStart=CreateCylinder('charge contact warning',{height:.035,diameter:2,tessellation:32},scene);chargeStart.material=m
  const lane=CreateBox('charge warning',{width:1,height:.035,depth:1},scene);lane.material=m
  const vineMat=new StandardMaterial('elder knot root',scene);vineMat.diffuseColor=Color3.FromHexString('#758943');vineMat.emissiveColor=new Color3(.075,.09,.035)
  const vines=Array.from({length:24},(_,i)=>{const mesh=CreateCylinder('vine knot '+i,{height:.72,diameterTop:.08,diameterBottom:.24,tessellation:5},scene);mesh.material=vineMat;return mesh})
@@ -55,7 +56,7 @@ export function bossView(scene:Scene,shadow?:ShadowGenerator){
    for(const axis of ['x','y','z'] as const){const d=j.node.rotation[axis]-j.rotation[axis];j.node.rotation[axis]=j.rotation[axis]+Math.atan2(Math.sin(d),Math.cos(d))*w}
   }
  }
- const all=[disk,ring,lane,...vines,contact,...waves,...debris,...roots,...wisps];for(const mesh of all){mesh.setEnabled(false);mesh.isPickable=false}
+ const all=[disk,ring,lane,chargeStart,...vines,contact,...waves,...debris,...roots,...wisps];for(const mesh of all){mesh.setEnabled(false);mesh.isPickable=false}
  for(const model of Object.values(models)){for(const mesh of model.root.getChildMeshes()){shadow?.addShadowCaster(mesh);if(!mesh.name.includes('ember')&&!mesh.material?.name?.includes('light'))registerSilhouette(scene,mesh as Mesh,'boss')}model.root.setEnabled(false)}
  return (boss:Boss|undefined,offset:number,player:{x:number,y:number,z:number},reduced=false)=>{
   for(const [kind,model] of Object.entries(models))model.root.setEnabled(boss?.kind===kind)
@@ -86,7 +87,7 @@ export function bossView(scene:Scene,shadow?:ShadowGenerator){
   }
   const w=boss.warning
   if(w){disk.setEnabled(true);ring.setEnabled(true);disk.position.set(w.x+offset,w.y+.06,w.z);ring.position.set(w.x+offset,w.y+.09,w.z);disk.scaling.set(w.radius,1,w.radius);ring.scaling.set(w.radius,1,w.radius);m.alpha=.07+.12*Math.min(1,w.progress)
-   if(w.shape==='charge'){const dx=w.x-p.x,dz=w.z-p.z;lane.setEnabled(true);lane.position.set((w.x+p.x)/2+offset,p.y+.06,(w.z+p.z)/2);lane.rotation.y=Math.atan2(dx,dz);lane.scaling.set(w.radius*2,1,Math.hypot(dx,dz))}
+   if(w.shape==='charge'){const dx=w.x-p.x,dz=w.z-p.z;chargeStart.setEnabled(true);chargeStart.position.set(p.x+offset,p.y+.06,p.z);chargeStart.scaling.set(w.radius,1,w.radius);lane.setEnabled(true);lane.position.set((w.x+p.x)/2+offset,p.y+.06,(w.z+p.z)/2);lane.rotation.y=Math.atan2(dx,dz);lane.scaling.set(w.radius*2,1,Math.hypot(dx,dz))}
   }
   if(boss.stun>0)vines.forEach((v,i)=>{const tier=Math.floor(i/8),a=i%8*Math.PI/4+tier*.52+boss.time*.18;v.setEnabled(true);v.position.set(player.x+offset+Math.sin(a)*(.65-tier*.10),player.y+.34+tier*.51,player.z+Math.cos(a)*(.65-tier*.1));v.rotation.set(Math.cos(a)*.41,.15,-Math.sin(a)*.41)})
  }

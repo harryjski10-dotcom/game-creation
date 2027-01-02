@@ -165,6 +165,16 @@ export class Combat {
   // Visibility and collision were already checked by the attack. Removal is
   // deferred until all targets have been evaluated.
  }
+ // Accept guard during the recovery tail, never before the attack releases.
+ // Shared pre-impact check also lets a newly pressed guard catch a boss strike this tick.
+ prepareGuard(m:Movement,input:{block?:boolean}){
+  const eligible=!!input.block&&!this.vaulting&&!m.traversal?.plunge&&!m.traversal?.blast&&m.dashRemaining<=0&&this.shieldPose<=0
+  if(eligible&&this.swinging&&!this.tempest&&this.swingTime>=this.spec.attackHit+.08){
+   this.swingTime=-1;this.freezeFrames=0;this.attackBuffer=0
+  }
+  this.blocking=eligible&&!this.swinging
+  if(!this.blocking)this.guardAge=0
+ }
  bossStrike(m:Movement,amount:number,source:Point,direct=false){
   // Boss weapon blows require an active guard. Ground effects still demand movement.
   const hp=this.hp
@@ -446,7 +456,7 @@ export class Combat {
     this.effect('gust',{...m.position,y:m.position.y+.6},1.5,.3,Math.atan2(m.velocity.x,m.velocity.z))
    }
   }
-  this.blocking=!!input.block&&!this.vaulting&&!this.swinging&&!smashing&&m.dashRemaining<=0&&this.shieldPose<=0
+  this.prepareGuard(m,input)
   this.guardAge=this.blocking?this.guardAge+dt:0
   this.blockBlend+=(Number(this.blocking)-this.blockBlend)*(1-Math.exp(-(this.blocking?24:16)*dt));this.blockImpact=Math.max(0,this.blockImpact-dt);this.hurtPose=Math.max(0,this.hurtPose-dt)
   const chord=this.monk&&!!input.attack&&!!input.block

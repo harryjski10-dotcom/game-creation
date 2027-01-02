@@ -10,6 +10,27 @@ export type Actor={friendly?:number,elite?:boolean,bossDamage?:(n:number)=>numbe
 export type AttackEvent={actor:Actor,action:string}
 const crowdMix:Kind[]=[...roster,'Hollowling','Hollowling','Hollowling','Hollowling','Hollowling','Hollowling','Duskfang','Hollowling','Thornstalker','Ruinboar','Hollowling','Duskfang','Sporekeeper','Hollowling']
 export const waveRoster:Kind[]=['Hollowling','Duskfang','Barkbound','Thornstalker','Blightwisp','Ruinboar','Sporekeeper']
+// After the seven introductions, alternate packs that ask for different responses.
+// Keep front-line Hollowlings between specialists and reserve the final stretch
+// of each pack for a second threat instead of always leading with a Sporekeeper.
+const packs:readonly Kind[][]=[
+ ['Barkbound','Duskfang','Blightwisp','Ruinboar'],
+ ['Thornstalker','Hollowling','Barkbound','Thornstalker'],
+ ['Ruinboar','Duskfang','Ruinboar','Blightwisp'],
+ ['Sporekeeper','Barkbound','Thornstalker','Duskfang'],
+ ['Duskfang','Blightwisp','Sporekeeper','Barkbound']
+]
+function campaignKind(wave:number,id:number):Kind{
+ if(wave<=7){
+  if(id===0)return waveRoster[wave-1]!
+  if(id%3!==0)return 'Hollowling'
+  return waveRoster[Math.floor(id/3)%wave]!
+ }
+ const pack=packs[(wave-8)%packs.length]!
+ // Later waves introduce a specialist every two spawns instead of three.
+ const spacing=wave>20?2:3
+ return id%spacing===0?pack[Math.floor(id/spacing)%pack.length]!:'Hollowling'
+}
 const size=2
 const FLOW_CACHE_LIMIT=16384
 const neighbours=[[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[-1,1],[1,-1],[1,1]] as const
@@ -189,7 +210,8 @@ export class Swarm {
   this.rebuild(target);this.flowWait=.6
   const added=this.fillNear(target,count,minRadius,maxRadius)
   // Retry on a wider ring if the normal spawn band has no accessible land.
-  return this.endless&&!added?this.fillNear(target,count,5,22):added
+  if(added||!this.wave)return added
+  return this.fillNear(target,count,this.endless?5:minRadius,22)
  }
  private fillNear(target:Point,count:number,minRadius:number,maxRadius:number){
   const start=this.actors.length,limit=Math.min(this.max,SWARM_LIMIT)
@@ -198,7 +220,11 @@ export class Swarm {
    const x=target.x+r*Math.sin(angle),z=target.z+r*Math.cos(angle)
    if(!this.distances.has(key(x,z)))continue
    const available=Math.min(this.wave,waveRoster.length)
-   const preferred=this.wave?(this.lastSpawnWave!==this.wave?waveRoster[available-1]!:this.endless&&this.wave>8&&this.serial%2===0?waveRoster[2+Math.floor(this.serial/2)%5]!:this.serial%3===0?waveRoster[Math.floor(this.serial/3)%available]!:'Hollowling'):crowdMix[this.serial%crowdMix.length]!
+   const preferred=!this.wave?crowdMix[this.serial%crowdMix.length]!:
+    !this.endless?campaignKind(this.wave,this.serial):
+    this.lastSpawnWave!==this.wave?waveRoster[available-1]!:
+    this.wave>8&&this.serial%2===0?waveRoster[2+Math.floor(this.serial/2)%5]!:
+    this.serial%3===0?waveRoster[Math.floor(this.serial/3)%available]!:'Hollowling'
    // Preserve access to narrow spawn bands with a lightweight fallback.
    const wide=radii[preferred]>.5
    const fallback=this.wave>0&&wide&&(!this.wideDistances.size||n>=(this.endless?18:28))
@@ -249,7 +275,7 @@ export class Swarm {
      for(let t=.45;t<dist;t+=.6)if(!this.free(x+(target.x-x)*t/dist,z+(target.z-z)*t/dist,.16,a.y)){clear=false;break}
    }
    a.freeze=Math.max(0,a.freeze-dt);a.root=Math.max(0,a.root-dt);a.slow=Math.max(0,a.slow-dt)
-   const cap=this.wave?Math.min(ATTACK_SLOTS,1+Math.floor(this.wave/3)):ATTACK_SLOTS
+   const cap=!this.wave?ATTACK_SLOTS:!this.endless&&this.wave<=3?1:Math.min(ATTACK_SLOTS,1+Math.floor(this.wave/3))
    const routed=route!==target
    const pace=this.endless?Math.min(1.45,.8+.023*this.wave):this.wave&&this.wave<=3?.78:1
    const action=a.freeze>0?undefined:m.tick(dt*pace*(a.slow>0?.45:1),target.x,target.z,a.blocked&&m.phase==='attack',route,clear&&(!routed)&&(!combat||slots<cap))

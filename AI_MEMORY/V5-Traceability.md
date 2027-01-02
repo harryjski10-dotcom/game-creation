@@ -2,7 +2,7 @@
 
 [Authoritative directive](V5-Final-Full-Directive.md) · [Index](INDEX.md) · [Phase 17](Phase-17.md) · [Evidence](Playtest-Evidence.md) · [Issues](Known-Issues.md) · [Quality gates](Quality-Scorecard.md)
 
-Evidence covers `4e178f0` through the recovered integration `9e958b5` and latest [fourth increment](Playtest-Evidence.md#fourth-increment), including of [Phase 16.5](Phase-16.5.md). The recovered build restores separate resumable Endless saves and Shift sprint with Ctrl dodge. Earlier abandonment and key-binding results apply to their original builds. This register tracks scope and verification. The directive retains the full requirements. Update affected rows when accepting changes.
+Evidence covers `4e178f0` through the recovered integration `9e958b5` and latest [sixth increment](Playtest-Evidence.md#sixth-increment), including of [Phase 16.5](Phase-16.5.md). The recovered build restores separate resumable Endless saves and Shift sprint with Ctrl dodge. Earlier abandonment and key-binding results apply to their original builds. This register tracks scope and verification. The directive retains the full requirements. Update affected rows when accepting changes.
 
 **Activated** and **Recovered** record one-time actions. **Ongoing** duties recur throughout development. **Conditional** duties apply when creating the indicated content. **Partial** identifies specific evidence with work remaining. **Open** means acceptance evidence is outstanding.
 
@@ -33,7 +33,7 @@ Evidence covers `4e178f0` through the recovered integration `9e958b5` and latest
 | 16 | Character improvement | Partial | Ironclad heraldry restored. All twelve forms still require final identity, motion and gameplay checks. |
 | 17 | Character skins | Partial | Five palettes per form passed isolated restoration checks. Sovereign preview retains base geometry. Design equipment variations. |
 | 18 | Animation architecture | Partial | [Phase 16](Phase-16.md) preserves weapon and pose work. Test reusable state transitions, overrides and rig compatibility. |
-| 19 | Animation quality | Partial | Ironclad guard and forward strike probes passed at rest and two travel speeds. Verify transitions visually across forms. |
+| 19 | Animation quality | Partial | Ironclad guard and forward strike probes passed; 11 defensive rigs have improved bracing and recoil with finite matrices. Verify transitions visually. |
 | 20 | Development laboratories | Partial | Visual and HUD labs retained. [Evidence](Playtest-Evidence.md) covers isolated probes. Review lab usability and coverage. |
 
 ## Eldergrove and gameplay
@@ -45,7 +45,7 @@ Evidence covers `4e178f0` through the recovered integration `9e958b5` and latest
 | 23 | Graphics and rendering | Partial | Shield and plume readability improved. Evaluate broader lighting, materials, water, foliage and frame cost. |
 | 24 | Eldergrove environment | Open | Keep [Eldergrove](Art-Direction-Overhaul.md) intact. Review navigation, composition, landmarks and exploration in play. |
 | 25 | Abilities | Partial | [16.5](Phase-16.5.md) records 241 powers, 15 recipes and five earned slots per form. Review distinct effects, synergies and balance. |
-| 26 | Enemies and bosses | Partial | Synthetic spawning and charge cover passed. Diagonal slope arrows and Sentinel range retested. Continue V5-10 and map checks. |
+| 26 | Enemies and bosses | Partial | Campaign tactical packs and gradual reinforcement, mastery-aware boss HP, true swept charge, phase damage and real evade openings tested. Continue difficulty, navigation, art and live checks. |
 | 27 | Progression and economy | Partial | Recovered level 50 progression. Max and normal profiles use distinct save keys. Verify mastery pacing and crafting. |
 | 28 | Genuine Endless mode | Partial | [Finite stress runs](Playtest-Evidence.md#second-increment) predate restored save support. Accelerated dual-boss resume passed. Check sustained live play and pacing. |
 | 29 | UI and menus | Partial | Max home, Equipment, Records and Escape verified in Chromium. Review remaining pages, controller focus and accessibility. |
@@ -145,3 +145,5 @@ Evidence covers `4e178f0` through the recovered integration `9e958b5` and latest
 Supplement applied: §16 Windstrider directional jumps, §42 Gravecaller formation and §12 native Smooth default have targeted technical evidence; §§21–36 representative ground-impact production remains partial (needs final visual/audio acceptance). All wider modelling, abilities, battle feel and quality gates remain active.
 
 Fifth increment: original Rift Rider equipment/board, Frostweaver skates and eight Runesmith weapon forms, corresponding movement and arsenal interfaces integrated under artistic supplement. Headless geometry/attachment checks passed; live artistic, controller and wider 8+ acceptance remain open. All 89 sections stay in scope.
+
+Sixth increment: campaign reward rhythm and defensive pose/guard response, mastery-aware boss scaling and charge telegraph fairness under §§19, 25–27. Private v12 includes through fifth increment; sixth remains review branch only.

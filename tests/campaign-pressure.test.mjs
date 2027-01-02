@@ -76,3 +76,41 @@ test('pooled shots discard green and critical effects on reuse',()=>{
  c.expire(0);c.launch(shot)
  assert.ok(!c.playerProjectiles[0].green&&!c.playerProjectiles[0].critical)
 })
+
+test('a newly pressed guard protects on the current boss tick and cancels only after release',()=>{
+ const {c,m}=setup()
+ c.prepareGuard(m,{block:true})
+ c.bossStrike(m,28,{...origin,z:5},true)
+ assert.equal(c.maxHP-c.hp,7)
+ c.prepareGuard(m,{block:false})
+ assert.equal(c.blocking,false)
+ c.swingTime=c.spec.attackHit-.01
+ c.prepareGuard(m,{block:true})
+ assert.ok(c.swinging&&!c.blocking)
+ c.swingTime=c.spec.attackHit+.10
+ c.prepareGuard(m,{block:true})
+ assert.ok(c.blocking&&!c.swinging)
+})
+test('Beast charge contacts the current movement segment, never the lane left behind',()=>{
+ const b=new Boss('beast',origin),player={...origin,z:11}
+ for(let n=0;n<600&&b.move!=='charge';n++)b.step(dt,player,()=>0,()=>{})
+ assert.equal(b.move,'charge')
+ let hits=0
+ for(let n=0;n<240&&b.move==='charge';n++){
+  // The player steps behind the trailing edge only after the boss has passed.
+  const p={...origin,x:b.p.z<10?20:0,z:5}
+  b.step(dt,p,()=>0,()=>{hits++})
+ }
+ assert.equal(hits,0)
+})
+test('boss recovery rewards a real evade, and health scales only for campaign mastery',async()=>{
+ const {campaignHealth,campaignBossHP}=await load('boss')
+ assert.equal(campaignHealth('sentinel',1),campaignBossHP.sentinel)
+ assert.ok(campaignHealth('beast',50)>campaignBossHP.beast*2)
+ for(const connected of [true,false]){
+  const b=new Boss('sentinel',origin,950,true)
+  for(let i=0;i<650&&b.move!=='stuck';i++)b.step(dt,{...origin,z:3},()=>0,()=>connected)
+  assert.equal(b.move,'stuck')
+  assert.equal(b.duration,connected?1.35:2.05)
+ }
+})
