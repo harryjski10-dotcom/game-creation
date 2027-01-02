@@ -71,3 +71,30 @@ test('elemental effect geometry is finite and reused and the Embermage authored 
   rig.update(move,dt,false,c);assert.ok(palm.rotation.x<idle-.25)
  }finally{scene.dispose();engine.dispose()}
 })
+
+test('reference-driven Embermage uses valid sculpt surfaces, UVs and animated joint attachments',()=>{
+ const engine=new NullEngine(),scene=new Scene(engine)
+ try{
+  const rig=createExpansionRig(scene,'Embermage'),c=new Combat(),move=new Movement()
+  c.selectCharacter('Embermage');move.setKit(characterKit('Embermage'))
+  const models=rig.root.getChildMeshes().filter(m=>m.metadata?.sculptOutline)
+  assert.equal(models.length,39);assert.ok(models.every(m=>m.parent))
+  assert.ok(!rig.root.getChildMeshes().some(m=>m.name.endsWith('fitted vest')))
+  const triangleCount=models.reduce((n,m)=>n+m.getIndices().length/3,0)
+  assert.ok(triangleCount>35000&&triangleCount<50000)
+  for(const m of models){
+   const pos=m.getVerticesData('position'),uv=m.getVerticesData('uv'),normal=m.getVerticesData('normal'),ix=m.getIndices()
+   assert.ok(pos.every(Number.isFinite)&&normal.every(Number.isFinite))
+   assert.equal(uv.length,pos.length/3*2)
+   assert.ok(uv.every(x=>x>=0&&x<=1)&&ix.every(i=>i<pos.length/3&&i>=0))
+  }
+  const head=models.find(m=>m.name.endsWith('sculpted swept hair'))
+  const palm=models.find(m=>m.name.endsWith('articulated palm L'))
+  rig.update(move,dt,true,c)
+  const idle=palm.computeWorldMatrix(true).getTranslation().clone(),origin=head.computeWorldMatrix(true).getTranslation()
+  c.swingTime=c.spec.attackHit;rig.update(move,dt,false,c)
+  assert.ok(Vector3.Distance(idle,palm.computeWorldMatrix(true).getTranslation())>.05)
+  assert.ok(origin.y>1.3&&origin.y<1.7)
+  assert.ok(models.every(m=>m.computeWorldMatrix(true).m.every(Number.isFinite)))
+ }finally{scene.dispose();engine.dispose()}
+})

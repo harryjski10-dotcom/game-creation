@@ -14,9 +14,13 @@ export function dress(root:TransformNode,c:Combat,preview:boolean){
  const palette=(forms[id].skins[skin]?.[1]??'').split(' ').filter(Boolean).map(h=>Color3.FromHexString('#'+h))
  const seen=new Set<object>()
  for(const mesh of root.getChildMeshes()){
-  const mat=mesh.material as unknown as {name:string,albedoColor?:Color3,diffuseColor?:Color3,emissiveColor?:Color3}
+  const mat=mesh.material as unknown as {name:string,metadata?:{sculptDye?:boolean},albedoColor?:Color3,diffuseColor?:Color3,emissiveColor?:Color3}
   if(!mat||seen.has(mat))continue
   seen.add(mat)
+  if(mat.metadata?.sculptDye&&mat.albedoColor){
+   const tint=skin>0?palette[0]:undefined
+   mat.albedoColor.copyFrom(tint?Color3.Lerp(Color3.White(),tint.toLinearSpace(),.38):Color3.White());continue
+  }
   // Only dye authored costume materials. Leave flesh, beard, leather, wood,
   // eye details, shadows and future unclassified finishes in their native colours.
   const name=mat.name.startsWith(id+' ')?mat.name.slice(id.length+1):mat.name

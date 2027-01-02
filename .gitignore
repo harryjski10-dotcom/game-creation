@@ -8,3 +8,6 @@ dist/
 *.log
 coverage/
 .DS_Store
+
+# Intermediate Blender sculpt exchange; regenerate from the tracked concept views.
+tools/character/embermage-reference/sculpt-mesh.json

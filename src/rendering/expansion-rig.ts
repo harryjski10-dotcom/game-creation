@@ -7,12 +7,18 @@ import type {Scene} from '@babylonjs/core/scene'
 import {TransformNode} from '@babylonjs/core/Meshes/transformNode'
 import {rigMesh} from './rig-mesh'
 import {emberHair,emberCrown} from './embermage-crafted'
+import {addEmberSculpt} from './embermage-sculpt'
 import {advanceGait,gaitStep,legPose,kneeSlide,slideHeight} from './ironclad-gait'
 import type {Movement} from '../gameplay/movement'
 import type {Combat} from '../gameplay/combat'
 export function createExpansionRig(scene:Scene,id:'Embermage'|'Thornwalker'|'Rift Rider'){
  const mage=id==='Embermage',rider=id==='Rift Rider',root=new TransformNode(id+' prototype',scene)
- const {joint,material,shell,tube,geom,flush}=rigMesh(scene,id,rider)
+ const native=rigMesh(scene,id,rider)
+ const {joint,material,flush}=native
+ let skipLegacy=mage
+ const shell=(...args:Parameters<typeof native.shell>)=>{if(!skipLegacy)native.shell(...args)}
+ const tube=(...args:Parameters<typeof native.tube>)=>{if(!skipLegacy)native.tube(...args)}
+ const geom=(...args:Parameters<typeof native.geom>)=>{if(!skipLegacy)native.geom(...args)}
  const cloth=material('outer fabric',mage?'#a33c48':rider?'#30495f':'#49644a','cloth',false,false,mage),inner=material('underlayer',mage?'#432947':rider?'#172a36':'#253e35','cloth',false,false,mage),
  trim=material('embroidery',mage?'#d8a454':rider?'#87baca':'#adba78','brass'),leather=material('leather','#564334','organic'),
  skin=material('skin',mage?'#d5a38c':'#b9906f','organic'),hair=material('hair',mage?'#68322f':'#564534','cloth',false,false,mage),
@@ -172,6 +178,14 @@ export function createExpansionRig(scene:Scene,id:'Embermage'|'Thornwalker'|'Rif
    forge('rift exhaust',board,light,[[-1.19,s*.238,.052,.004,.004],[-.966,s*.226,.021,.044,.045],[-.902,s*.225,.017,.061,.058]])
   }
   forge('prow gem',board,light,[[.59,0,.085,.004,.004],[.73,0,.111,.065,.033],[1.076,0,.207,.004,.005]])
+ }
+ if(mage){
+  const joints:Record<string,TransformNode>={hips,body,head,coat,weapon}
+  for(const {s,leg,knee,ankle,arm,elbow,hand} of limbs){
+   const tag=s<0?'L':'R';Object.assign(joints,{['leg'+tag]:leg,['knee'+tag]:knee,['ankle'+tag]:ankle,['arm'+tag]:arm,['elbow'+tag]:elbow,['hand'+tag]:hand})
+  }
+  addEmberSculpt(scene,joints)
+  skipLegacy=false
  }
  // Paired raised elements leave the aiming lane clear. Each guard uses
  // the character's own equipment material, including selected skin colours.
